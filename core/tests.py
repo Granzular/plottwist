@@ -1,13 +1,15 @@
 import io
 import json
+import os
 from pathlib import Path
+from runpy import run_path
 import subprocess
 import sys
 import tempfile
 import textwrap
 import time
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 from zipfile import ZipFile
 
 import httpx
@@ -16,20 +18,30 @@ from django.urls import resolve, reverse
 from groq import (
     APIConnectionError,
     APIResponseValidationError,
+    APIStatusError,
     APITimeoutError,
     AuthenticationError,
     BadRequestError,
+    Groq,
+    InternalServerError,
+    NotFoundError,
+    PermissionDeniedError,
     RateLimitError,
+    UnprocessableEntityError,
 )
 from groq.types.chat import ChatCompletion
 from PIL import Image, ImageDraw
 from pypdf import PdfReader
 from docx import Document
 
-from .translation import translate_matlab
+from .translation import TRANSLATION_INSTRUCTIONS, translate_matlab
 from .execution import execute_python, MAX_OUTPUT_BYTES, MAX_SOURCE_BYTES
 from .exports import export_figure, export_figures, export_matlab, export_python
 from . import artifacts
+
+
+def _diagnostics(logs):
+    return [json.loads(record.getMessage()) for record in logs.records]
 
 
 class HomepageTests(TestCase):
@@ -54,6 +66,7 @@ class HomepageTests(TestCase):
     GROQ_API_KEY='test-api-key',
     GROQ_MODEL='test-model',
     GROQ_TIMEOUT_SECONDS='12.5',
+    GROQ_MAX_COMPLETION_TOKENS='8192',
     GROQ_RESPONSE_FORMAT='json_schema',
 )
 class TranslationTests(SimpleTestCase):
@@ -65,116 +78,281 @@ class TranslationTests(SimpleTestCase):
         self.client = self.groq.return_value.__enter__.return_value
         self.respond(json.dumps({'python_code': 'x = 1\n', 'warnings': []}))
 
-    def respond(self, content, finish_reason='stop'):
+    def respond(self, content, finish_reason='stop', *, usage=None, **message_fields):
         self.client.chat.completions.create.return_value = ChatCompletion(
             id='mock-completion',
             object='chat.completion',
             created=0,
             model='test-model',
+            x_groq={'id': 'req_fixture'},
+            usage=usage,
             choices=[{
                 'index': 0,
                 'finish_reason': finish_reason,
-                'message': {'role': 'assistant', 'content': content},
+                'message': {'role': 'assistant', 'content': content, **message_fields},
             }],
         )
+
+    def translate_once(self, source='x = 1;'):
+        create = self.client.chat.completions.create
+        create.reset_mock()
+        result = translate_matlab(source)
+        create.assert_called_once()
+        return result
 
     def assert_failed(self, result):
         self.assertEqual(set(result), {'success', 'python_code', 'warnings', 'error'})
         self.assertIs(result['success'], False)
         self.assertEqual(result['python_code'], '')
         self.assertIsInstance(result['warnings'], list)
-        self.assertTrue(result['error'])
+        self.assertIsInstance(result['error'], str)
+        self.assertTrue(result['error'].strip())
 
     def test_success_and_configurable_request(self):
         source = 'x = 1;\nplot(x);'
         code = 'import matplotlib.pyplot as plt\nx = 1\nplt.plot([x])\n'
-        self.respond(json.dumps({'python_code': code, 'warnings': []}))
+        warning = 'A translation warning with private user details.'
+        self.respond(
+            json.dumps({'python_code': code, 'warnings': [warning]}),
+            usage={
+                'prompt_tokens': 100, 'completion_tokens': 40, 'total_tokens': 140,
+                'completion_tokens_details': {'reasoning_tokens': 20},
+                'prompt_tokens_details': {'cached_tokens': 10},
+            },
+        )
 
-        result = translate_matlab(source)
+        with self.assertLogs('core.translation', level='INFO') as logs:
+            result = self.translate_once(source)
 
         self.assertEqual(result, {
-            'success': True, 'python_code': code, 'warnings': [], 'error': None,
+            'success': True, 'python_code': code, 'warnings': [warning], 'error': None,
         })
         self.groq.assert_called_once_with(
             api_key='test-api-key', timeout=12.5, max_retries=0,
         )
         request = self.client.chat.completions.create.call_args.kwargs
         self.assertEqual(request['model'], 'test-model')
-        self.assertEqual(request['messages'][1], {'role': 'user', 'content': source})
+        self.assertEqual(request['messages'], [
+            {'role': 'system', 'content': TRANSLATION_INSTRUCTIONS},
+            {'role': 'user', 'content': source},
+        ])
+        self.assertEqual(request['temperature'], 0)
+        self.assertEqual(request['max_completion_tokens'], 8192)
+        self.assertNotIn('max_tokens', request)
         self.assertEqual(request['response_format']['type'], 'json_schema')
         schema = request['response_format']['json_schema']
         self.assertIs(schema['strict'], True)
         self.assertEqual(set(schema['schema']['required']), {'python_code', 'warnings'})
         self.assertIs(schema['schema']['additionalProperties'], False)
 
+        events = _diagnostics(logs)
+        self.assertEqual([entry['event'] for entry in events], [
+            'translation.started', 'translation.request_prepared', 'translation.provider_request_started',
+            'translation.provider_request_completed', 'translation.completed',
+        ])
+        started, prepared, _, provider, completed = events
+        self.assertRegex(started['correlation_id'], r'^[a-f0-9]{32}$')
+        self.assertEqual({entry['correlation_id'] for entry in events}, {started['correlation_id']})
+        self.assertEqual(started['source_chars'], len(source))
+        self.assertEqual(prepared['model'], 'test-model')
+        self.assertEqual(prepared['response_format'], 'json_schema')
+        self.assertIs(prepared['strict_json_schema'], True)
+        self.assertEqual(prepared['temperature'], 0)
+        self.assertEqual(prepared['timeout_seconds'], 12.5)
+        self.assertEqual(prepared['max_retries'], 0)
+        self.assertEqual(prepared['max_completion_tokens'], 8192)
+        self.assertEqual(provider['provider_request_id'], 'req_fixture')
+        self.assertEqual(provider['finish_reason'], 'stop')
+        self.assertEqual(provider['usage'], {
+            'prompt_tokens': 100, 'completion_tokens': 40, 'total_tokens': 140,
+            'reasoning_tokens': 20, 'cached_prompt_tokens': 10,
+        })
+        self.assertIs(completed['success'], True)
+        self.assertEqual(completed['python_chars'], len(code))
+        self.assertEqual(completed['warning_count'], 1)
+        self.assertGreaterEqual(completed['elapsed_ms'], provider['provider_elapsed_ms'])
+        self.assertIsNone(completed['failure_stage'])
+        self.assertIsNone(completed['failure_category'])
+        for private in ('test-api-key', 'plot(x);', 'import matplotlib.pyplot', warning):
+            self.assertNotIn(private, '\n'.join(logs.output))
+
     @override_settings(GROQ_RESPONSE_FORMAT='json_object')
     def test_json_object_mode_keeps_the_same_validated_contract(self):
-        self.assertTrue(translate_matlab('x = 1;')['success'])
+        self.assertTrue(self.translate_once()['success'])
         request = self.client.chat.completions.create.call_args.kwargs
         self.assertEqual(request['response_format'], {'type': 'json_object'})
         self.respond('{"python_code": "x = 1"}')
-        self.assert_failed(translate_matlab('x = 1;'))
+        result = self.translate_once()
+        self.assert_failed(result)
+        self.assertIn('expected format', result['error'])
+        self.respond(json.dumps({'python_code': '', 'warnings': ['Unsupported operation.']}))
+        result = self.translate_once()
+        self.assert_failed(result)
+        self.assertIn('Unsupported operation.', result['error'])
 
     def test_rejects_malformed_json_and_surrounding_prose(self):
+        private = 'generated_response_marker'
         for content in (
             '', '{', '{"python_code": "x = 1", "warnings": [],}',
             '```json\n{"python_code": "x = 1", "warnings": []}\n```',
             'Here is the translation: {"python_code": "x = 1", "warnings": []}',
+            f'{{"python_code": "{private}"',
         ):
             with self.subTest(content=content):
                 self.respond(content)
-                result = translate_matlab('x = 1;')
+                with self.assertLogs('core.translation', level='WARNING') as logs:
+                    result = self.translate_once()
                 self.assert_failed(result)
                 self.assertIn('invalid JSON', result['error'])
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['event'], 'translation.invalid_json')
+                self.assertEqual(failure['stage'], 'response_parsing')
+                self.assertEqual(failure['response_chars'], len(content))
+                self.assertTrue(failure['json_error'])
+                self.assertGreaterEqual(failure['json_error_position'], 0)
+                self.assertGreaterEqual(failure['json_error_line'], 1)
+                self.assertGreaterEqual(failure['json_error_column'], 1)
+                self.assertNotIn(private, logs.output[0])
 
-    def test_rejects_response_schema_violations(self):
-        payloads = [
-            None, [], 'x = 1', {},
-            {'python_code': 'x = 1'},
-            {'warnings': []},
-            {'python_code': 'x = 1', 'warnings': [], 'extra': 'unexpected'},
-            {'python_code': None, 'warnings': []},
-            {'python_code': 123, 'warnings': []},
-            {'python_code': 'x = 1', 'warnings': None},
-            {'python_code': 'x = 1', 'warnings': 'warning'},
-            {'python_code': 'x = 1', 'warnings': [123]},
-            {'python_code': 'x = 1', 'warnings': ['']},
-            {'python_code': 'x = 1', 'warnings': ['   ']},
-        ]
-        for payload in payloads:
+    def test_rejects_missing_and_unexpected_response_fields(self):
+        untrusted_name = 'untrusted_field_name_fixture'
+        for payload, category, details in (
+            (None, 'non_object_json', {'expected_type': 'dict', 'actual_type': 'NoneType'}),
+            ([], 'non_object_json', {'expected_type': 'dict', 'actual_type': 'list'}),
+            ('x = 1', 'non_object_json', {'expected_type': 'dict', 'actual_type': 'str'}),
+            ({untrusted_name: 1}, 'missing_fields', {'missing_fields': ['python_code', 'warnings']}),
+            ({'python_code': 'x = 1'}, 'missing_fields', {'missing_fields': ['warnings']}),
+            ({'warnings': []}, 'missing_fields', {'missing_fields': ['python_code']}),
+            ({'python_code': 'x = 1', 'warnings': [], untrusted_name: 'unexpected'},
+             'unexpected_fields', {'unexpected_field_count': 1}),
+        ):
             with self.subTest(payload=payload):
                 self.respond(json.dumps(payload))
-                self.assert_failed(translate_matlab('x = 1;'))
+                with self.assertLogs('core.translation', level='WARNING') as logs:
+                    result = self.translate_once()
+                self.assert_failed(result)
+                self.assertIn('expected format', result['error'])
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['event'], f'translation.{category}')
+                self.assertEqual(failure['stage'], 'response_validation')
+                self.assertEqual(failure['schema_issues'][0], {'category': category, **details})
+                self.assertNotIn(untrusted_name, logs.output[0])
 
-    def test_rejects_invalid_or_empty_generated_python(self):
-        for code in (
-            '', ' \t\n', '# Only a comment\n', 'def broken(', 'return 1',
-            'break', 'await work()', '    x = 1', '```python\nx = 1\n```', '\x00',
+    def test_rejects_invalid_response_field_values(self):
+        for payload, category, field, expected_type, actual_type in (
+            ({'python_code': None, 'warnings': []}, 'invalid_field_type', 'python_code', 'str', 'NoneType'),
+            ({'python_code': 123, 'warnings': []}, 'invalid_field_type', 'python_code', 'str', 'int'),
+            ({'python_code': 'x = 1', 'warnings': None}, 'invalid_field_type', 'warnings', 'list', 'NoneType'),
+            ({'python_code': 'x = 1', 'warnings': 'warning'}, 'invalid_field_type', 'warnings', 'list', 'str'),
+            ({'python_code': 'x = 1', 'warnings': [123]}, 'invalid_warnings', 'warnings', 'str', 'int'),
+            ({'python_code': 'x = 1', 'warnings': ['']}, 'invalid_warnings', 'warnings', 'nonempty str', 'str'),
+            ({'python_code': 'x = 1', 'warnings': ['   ']}, 'invalid_warnings', 'warnings', 'nonempty str', 'str'),
+        ):
+            with self.subTest(payload=payload):
+                self.respond(json.dumps(payload))
+                with self.assertLogs('core.translation', level='WARNING') as logs:
+                    result = self.translate_once()
+                self.assert_failed(result)
+                self.assertIn('invalid code or warnings', result['error'])
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['event'], f'translation.{category}')
+                details = failure['schema_issues'][0]
+                self.assertEqual(details['field'], field)
+                self.assertEqual(details['expected_type'], expected_type)
+                self.assertEqual(details['actual_type'], actual_type)
+                if category == 'invalid_warnings':
+                    self.assertEqual(details['item_index'], 0)
+
+    def test_rejects_invalid_generated_python(self):
+        for code, phase in (
+            ('def broken(', 'parse'), ('return 1', 'compile'), ('break', 'compile'),
+            ('await work()', 'compile'), ('    x = 1', 'parse'), ('```python\nx = 1\n```', 'parse'),
+            ('\x00', 'parse'),
         ):
             with self.subTest(code=code):
                 self.respond(json.dumps({'python_code': code, 'warnings': []}))
-                self.assert_failed(translate_matlab('x = 1;'))
+                with self.assertLogs('core.translation', level='WARNING') as logs:
+                    result = self.translate_once()
+                self.assert_failed(result)
+                self.assertIn('generated Python code is invalid', result['error'])
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['event'], 'translation.python_syntax_error')
+                self.assertEqual(failure['stage'], 'python_validation')
+                self.assertEqual(failure['syntax_phase'], phase)
+
+    def test_syntax_error_includes_line_number_without_source(self):
+        self.respond(json.dumps({'python_code': 'x = 1\nprivate_fixture = (', 'warnings': []}))
+        with self.assertLogs('core.translation', level='WARNING') as logs:
+            result = self.translate_once()
+        self.assert_failed(result)
+        self.assertIn('at line 2', result['error'])
+        failure, = _diagnostics(logs)
+        self.assertEqual(failure['syntax_line'], 2)
+        self.assertIsInstance(failure['syntax_column'], int)
+        self.assertNotIn('private_fixture', json.dumps(result) + str(logs.output))
+
+    def test_rejects_empty_or_comment_only_code(self):
+        for code, category, explanation in (
+            ('', 'empty_python', 'provider gave no usable explanation'),
+            (' \t\n', 'empty_python', 'provider gave no usable explanation'),
+            ('# Only a comment\n', 'unusable_python', 'contains only comments'),
+        ):
+            with self.subTest(code=code):
+                self.respond(json.dumps({'python_code': code, 'warnings': []}))
+                with self.assertLogs('core.translation', level='WARNING') as logs:
+                    result = self.translate_once()
+                self.assert_failed(result)
+                self.assertIn(explanation, result['error'])
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['event'], f'translation.{category}')
+                self.assertEqual(failure['python_chars'], len(code))
 
     def test_preserves_translation_warnings(self):
         warnings = ['Column orientation is ambiguous.', 'Unsupported toolbox function.']
         self.respond(json.dumps({'python_code': 'x = 1\n', 'warnings': warnings}))
-        result = translate_matlab('x = 1;')
+        result = self.translate_once()
         self.assertIs(result['success'], True)
         self.assertEqual(result['warnings'], warnings)
 
-    def test_retains_warnings_when_no_usable_code_is_generated(self):
+    def test_model_reported_translation_failure_includes_explanation(self):
         warnings = ['The required toolbox operation is unsupported.']
-        for code in ('', 'def broken('):
-            with self.subTest(code=code):
-                self.respond(json.dumps({'python_code': code, 'warnings': warnings}))
-                result = translate_matlab('unsupported_toolbox(x);')
-                self.assert_failed(result)
-                self.assertEqual(result['warnings'], warnings)
+        self.respond(json.dumps({'python_code': '', 'warnings': warnings}))
+        result = self.translate_once('unsupported_toolbox(x);')
+        self.assert_failed(result)
+        self.assertIn(warnings[0], result['error'])
+        self.assertEqual(result['warnings'], warnings)
+
+    def test_retains_warnings_on_python_validation_failure(self):
+        warnings = ['Column orientation is ambiguous.']
+        self.respond(json.dumps({'python_code': 'def broken(', 'warnings': warnings}))
+        result = self.translate_once()
+        self.assert_failed(result)
+        self.assertEqual(result['warnings'], warnings)
+
+    def test_model_diagnostics_omit_private_values(self):
+        warnings = [
+            'The provider returned test-api-key.',
+            '"Authorization": "Bearer private-token"',
+            'Traceback (most recent call last):\n  File "C:\\private\\runner.py"',
+            'The required toolbox operation is unsupported.',
+        ]
+        self.respond(json.dumps({'python_code': '', 'warnings': warnings}))
+        with self.assertLogs('core.translation', level='WARNING') as logs:
+            result = self.translate_once()
+        self.assert_failed(result)
+        self.assertEqual(result['warnings'], [warnings[-1]])
+        self.assertIn(warnings[-1], result['error'])
+        self.assertNotIn('private', json.dumps(result) + str(logs.output))
+        self.assertNotIn('test-api-key', json.dumps(result) + str(logs.output))
+        failure, = _diagnostics(logs)
+        self.assertEqual(failure['provider_request_id'], 'req_fixture')
+        self.assertEqual(failure['finish_reason'], 'stop')
+        self.assertGreaterEqual(failure['provider_elapsed_ms'], 0)
 
     def test_generated_python_is_not_executed(self):
         code = 'raise RuntimeError("Generated code was executed")\n'
         self.respond(json.dumps({'python_code': code, 'warnings': []}))
-        self.assertTrue(translate_matlab('x = 1;')['success'])
+        self.assertTrue(self.translate_once()['success'])
 
     def test_empty_or_invalid_matlab_input_does_not_call_groq(self):
         for source in ('', ' \n\t', None, 123):
@@ -185,14 +363,24 @@ class TranslationTests(SimpleTestCase):
     def test_missing_api_key_does_not_call_groq(self):
         for api_key in ('', '   ', None):
             with self.subTest(api_key=api_key), override_settings(GROQ_API_KEY=api_key):
-                result = translate_matlab('x = 1;')
+                with self.assertLogs('core.translation', level='INFO') as logs:
+                    result = translate_matlab('x = 1;')
                 self.assert_failed(result)
                 self.assertIn('no Groq API key', result['error'])
+                started, failure, completed = _diagnostics(logs)
+                self.assertEqual(started['event'], 'translation.started')
+                self.assertEqual(failure['event'], 'translation.invalid_configuration')
+                self.assertEqual(failure['setting'], 'GROQ_API_KEY')
+                self.assertEqual(failure['reason'], 'missing')
+                self.assertIs(completed['success'], False)
+                self.assertEqual(completed['failure_stage'], 'request_preparation')
+                self.assertEqual(completed['failure_category'], 'invalid_configuration')
         self.groq.assert_not_called()
 
     def test_invalid_configuration_does_not_call_groq(self):
         overrides = [
             {'GROQ_MODEL': ''},
+            {'GROQ_MODEL': None},
             {'GROQ_RESPONSE_FORMAT': 'text'},
             *({'GROQ_TIMEOUT_SECONDS': timeout} for timeout in (
                 '', 'not-a-number', None, '0', '-1', 'nan', 'inf',
@@ -200,64 +388,434 @@ class TranslationTests(SimpleTestCase):
         ]
         for values in overrides:
             with self.subTest(values=values), override_settings(**values):
-                self.assert_failed(translate_matlab('x = 1;'))
+                with self.assertLogs('core.translation', level='WARNING') as logs:
+                    self.assert_failed(translate_matlab('x = 1;'))
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['event'], 'translation.invalid_configuration')
+                self.assertEqual(failure['setting'], next(iter(values)))
+        self.groq.assert_not_called()
+
+    def test_completion_token_limit_from_environment(self):
+        name = 'GROQ_MAX_COMPLETION_TOKENS'
+        settings_path = Path(__file__).resolve().parent.parent / 'config' / 'settings.py'
+        for override, expected in ((None, 8192), (' 12288 ', 12288)):
+            with self.subTest(override=override):
+                with patch.dict(os.environ), patch('dotenv.load_dotenv'):
+                    if override is None:
+                        os.environ.pop(name, None)
+                    else:
+                        os.environ[name] = override
+                    configured_limit = run_path(str(settings_path))[name]
+
+                with override_settings(GROQ_MAX_COMPLETION_TOKENS=configured_limit):
+                    with self.assertLogs('core.translation', level='INFO') as logs:
+                        self.assertTrue(self.translate_once()['success'])
+                request = self.client.chat.completions.create.call_args.kwargs
+                prepared = next(event for event in _diagnostics(logs) if event['event'] == 'translation.request_prepared')
+                self.assertEqual(request['max_completion_tokens'], expected)
+                self.assertEqual(prepared['max_completion_tokens'], expected)
+
+    def test_invalid_completion_token_limit_does_not_call_groq(self):
+        for value in ('', ' ', None, '0', '-1', '1.5', '8192.0', 'bad-value', True, 8192.0):
+            with self.subTest(value=value), override_settings(GROQ_MAX_COMPLETION_TOKENS=value):
+                with self.assertLogs('core.translation', level='WARNING') as logs:
+                    result = translate_matlab('x = 1;')
+
+                self.assert_failed(result)
+                self.assertIn('completion token limit must be a positive integer', result['error'])
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['event'], 'translation.invalid_configuration')
+                self.assertEqual(failure['setting'], 'GROQ_MAX_COMPLETION_TOKENS')
         self.groq.assert_not_called()
 
     def test_provider_errors_are_useful_and_do_not_expose_details(self):
-        request = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
+        request = httpx.Request(
+            'POST', 'https://api.groq.com/openai/v1/chat/completions',
+            headers={'Authorization': 'Bearer private-token'},
+        )
         private = 'private provider details must not appear'
         errors = [
-            (AuthenticationError, 401, 'authentication failed'),
-            (RateLimitError, 429, 'rate-limited'),
-            (BadRequestError, 400, 'could not complete'),
+            (AuthenticationError, 401, 'authentication', 'authentication failed'),
+            (PermissionDeniedError, 403, 'permission_denied', 'access was denied'),
+            (RateLimitError, 429, 'rate_limit', 'rate-limited'),
+            (BadRequestError, 400, 'bad_request', 'rejected the request'),
+            (NotFoundError, 404, 'not_found', 'could not find the requested model'),
+            (APIStatusError, 408, 'timeout', 'Translation timed out.'),
+            (UnprocessableEntityError, 422, 'unprocessable_request', 'could not process the request'),
+            (InternalServerError, 500, 'provider_unavailable', 'temporarily unavailable'),
+            (InternalServerError, 503, 'provider_unavailable', 'temporarily unavailable'),
+            (APIStatusError, 409, 'conflict', 'could not complete the request'),
         ]
-        for error_type, status, expected in errors:
-            response = httpx.Response(status, request=request)
+        for error_type, status, category, expected in errors:
+            response = httpx.Response(status, request=request, headers={'x-request-id': 'req_fixture'})
             with self.subTest(status=status):
                 self.client.chat.completions.create.side_effect = error_type(
                     private, response=response, body={'error': private},
                 )
-                result = translate_matlab('x = 1;')
+                with self.assertLogs('core.translation', level='WARNING') as logs:
+                    result = self.translate_once()
                 self.assert_failed(result)
                 self.assertIn(expected, result['error'])
-                self.assertNotIn(private, json.dumps(result))
+                diagnostics = json.dumps(result) + str(logs.output)
+                self.assertNotIn(private, diagnostics)
+                self.assertNotIn('private-token', diagnostics)
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['event'], 'translation.provider_error')
+                self.assertEqual(failure['category'], category)
+                self.assertEqual(failure['exception_class'], error_type.__name__)
+                self.assertEqual(failure['http_status'], status)
+                self.assertEqual(failure['provider_request_id'], 'req_fixture')
+                self.assertGreaterEqual(failure['provider_elapsed_ms'], 0)
+                self.assertIs(failure['structured_output_related'], False)
+                self.assertEqual(failure['failed_generation'], {'present': False})
+                self.assertNotIn('req_fixture', json.dumps(result))
+                if status == 409:
+                    self.assertEqual(result['error'], 'The translation provider could not complete the request.')
 
-        for error in (
-            APIConnectionError(message=private, request=request),
-            APIResponseValidationError(httpx.Response(200, request=request), {'error': private}),
+    @override_settings(GROQ_MODEL='model-without-strict-output')
+    def test_bad_request_points_to_incompatible_configuration(self):
+        request = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
+        private = 'Private provider detail about unsupported json_schema'
+        self.client.chat.completions.create.side_effect = BadRequestError(
+            private, response=httpx.Response(400, request=request), body={'error': private},
+        )
+        result = self.translate_once()
+        self.assert_failed(result)
+        self.assertIn('Check the model and response format configuration', result['error'])
+        self.assertNotIn(private, json.dumps(result))
+
+    def test_groq_sdk_exposes_failed_generation_from_benchmark_error(self):
+        source = 'benchmark_signal = [1, 2, 3];'
+        generation = '{"python_code": "private_generated_code = 123", "warnings": ["' + source + '"],}'
+        provider_message = (
+            "Failed to generate JSON. Please adjust your prompt. See 'failed_generation' for more details."
+        )
+        sent_limits = []
+
+        def reject(request):
+            sent_limits.append(json.loads(request.content).get('max_completion_tokens'))
+            return httpx.Response(400, headers={'x-request-id': 'req_fixture'}, json={'error': {
+                'message': provider_message, 'code': 'json_validate_failed', 'type': 'invalid_request_error',
+                'param': None, 'failed_generation': generation, 'debug': 'private debug detail',
+            }})
+
+        with httpx.Client(transport=httpx.MockTransport(reject)) as http_client:
+            self.groq.side_effect = lambda **kwargs: Groq(http_client=http_client, **kwargs)
+            with self.assertLogs('core.translation', level='INFO') as logs:
+                result = translate_matlab(source)
+
+        self.assert_failed(result)
+        self.assertEqual(sent_limits, [8192])
+        self.assertIn('rejected the request', result['error'])
+        events = {entry['event']: entry for entry in _diagnostics(logs)}
+        failure = events['translation.provider_error']
+        self.assertEqual(failure['stage'], 'provider_structured_output')
+        self.assertEqual(failure['category'], 'provider_structured_output_validation')
+        self.assertEqual(failure['exception_class'], 'BadRequestError')
+        self.assertEqual(failure['http_status'], 400)
+        self.assertEqual(failure['provider_request_id'], 'req_fixture')
+        self.assertEqual(failure['provider_message'], provider_message)
+        self.assertEqual(failure['error_code'], 'json_validate_failed')
+        self.assertEqual(failure['error_type'], 'invalid_request_error')
+        self.assertIsNone(failure['param'])
+        self.assertIs(failure['structured_output_related'], True)
+        generation_details = failure['failed_generation']
+        self.assertEqual(generation_details['chars'], len(generation))
+        self.assertEqual(generation_details['category'], 'malformed_json')
+        self.assertEqual(generation_details['json_error'], 'Illegal trailing comma before end of object')
+        self.assertEqual(generation_details['json_error_position'], len(generation) - 2)
+        self.assertEqual(generation_details['json_error_line'], 1)
+        completed = events['translation.completed']
+        self.assertEqual(completed['failure_category'], failure['category'])
+        self.assertEqual(completed['failure_stage'], failure['stage'])
+        self.assertEqual({entry['correlation_id'] for entry in events.values()}, {failure['correlation_id']})
+        self.assertNotIn('translation.provider_request_completed', events)
+        for private in (source, 'private_generated_code', 'private debug detail', 'test-api-key'):
+            self.assertNotIn(private, json.dumps(result) + str(logs.output))
+        for internal in (provider_message, 'json_validate_failed', 'req_fixture', failure['correlation_id']):
+            self.assertNotIn(internal, json.dumps(result))
+
+    def test_failed_generation_is_classified_without_excerpts(self):
+        request = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
+        response = httpx.Response(400, request=request)
+        marker = 'private_generation_fixture'
+        valid = json.dumps({'python_code': marker, 'warnings': []})
+        for generation, category, details in (
+            ('Here is the translation.\n```json\n' + valid + '\n```',
+             'markdown_wrapped_json', {'json_error': 'Expecting value'}),
+            ('The translation could not be produced. ' + marker, 'non_json_text', {'json_error_position': 0}),
+            (json.dumps({'python_code': marker}), 'schema_violation', {'schema_issues': [
+                {'category': 'missing_fields', 'missing_fields': ['warnings']},
+            ]}),
+            (json.dumps({'python_code': False, 'warnings': [None], marker: 1}),
+             'schema_violation', {'schema_issues': [
+                 {'category': 'unexpected_fields', 'unexpected_field_count': 1},
+                 {'category': 'invalid_field_type', 'field': 'python_code',
+                  'expected_type': 'str', 'actual_type': 'bool'},
+                 {'category': 'invalid_warnings', 'field': 'warnings', 'item_index': 0,
+                  'expected_type': 'str', 'actual_type': 'NoneType'},
+             ]}),
+            (valid, 'schema_valid_locally', {'schema_issues': []}),
+            ('{"python_code": "x", ' + valid[1:], 'duplicate_json_fields', {'duplicate_field_count': 1}),
+            ('{"python_code": NaN, "warnings": []}', 'malformed_json', {'non_json_constant_count': 1}),
+            (' \t', 'empty', {}),
+            ({'python_code': marker}, 'unexpected_type', {'value_type': 'dict'}),
+            (marker * 12000, 'inspection_limit', {'inspection_limit_chars': 256 * 1024}),
         ):
+            with self.subTest(category=category):
+                self.client.chat.completions.create.side_effect = BadRequestError(
+                    'private exception', response=response,
+                    body={
+                        'error': {'code': 'json_validate_failed', 'param': 'response_format.json_schema'},
+                        'failed_generation': generation,
+                    },
+                )
+                with self.assertLogs('core.translation', level='WARNING') as logs:
+                    self.assert_failed(self.translate_once())
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['param'], 'response_format.json_schema')
+                recorded = failure['failed_generation']
+                self.assertIs(recorded['present'], True)
+                self.assertEqual(recorded['location'], 'body')
+                self.assertEqual(recorded['category'], category)
+                self.assertEqual(recorded['chars'], len(generation) if isinstance(generation, str) else None)
+                for field, expected in details.items():
+                    self.assertEqual(recorded[field], expected)
+                self.assertNotIn(marker, logs.output[0])
+
+    def test_missing_failed_generation_is_explicit_for_structured_output_failure(self):
+        request = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
+        self.client.chat.completions.create.side_effect = BadRequestError(
+            'private exception', response=httpx.Response(400, request=request),
+            body={'error': {'code': 'json_validate_failed'}},
+        )
+        with self.assertLogs('core.translation', level='WARNING') as logs:
+            self.assert_failed(self.translate_once())
+        failure, = _diagnostics(logs)
+        self.assertEqual(failure['category'], 'provider_structured_output_validation')
+        self.assertIs(failure['structured_output_related'], True)
+        self.assertEqual(failure['failed_generation'], {'present': False})
+
+    def test_bad_request_handles_flat_missing_and_mistyped_fields(self):
+        request = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
+        response = httpx.Response(400, request=request)
+        for body, shape, message, error_type, param in (
+            ({'message': 'The response format is unsupported.', 'parameter': 'messages[0].content'},
+             'flat', 'The response format is unsupported.', None, 'messages[0].content'),
+            ({'error': {'type': 'invalid_request_error', 'param': None, 'message': ['private item']}},
+             'nested', None, 'invalid_request_error', None),
+            ({'error': 'private error'}, 'invalid_error_envelope', None, None, None),
+            ('private raw response', 'non_object', None, None, None),
+            (['private raw response'], 'non_object', None, None, None),
+            (None, 'absent', None, None, None),
+        ):
+            with self.subTest(body=body):
+                self.client.chat.completions.create.side_effect = BadRequestError(
+                    'private exception', response=response, body=body,
+                )
+                with self.assertLogs('core.translation', level='WARNING') as logs:
+                    result = self.translate_once()
+
+                self.assert_failed(result)
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['event'], 'translation.provider_error')
+                self.assertEqual(failure['body_shape'], shape)
+                self.assertEqual(failure['body_type'], type(body).__name__)
+                self.assertEqual(failure['failed_generation'], {'present': False})
+                self.assertIsNone(failure['error_code'])
+                self.assertIsNone(failure['provider_request_id'])
+                self.assertEqual(failure['provider_message'], message)
+                self.assertEqual(failure['error_type'], error_type)
+                self.assertEqual(failure['param'], param)
+                self.assertNotIn('private', logs.output[0])
+
+    def test_bad_request_redacts_sensitive_message_content(self):
+        source = 'dsp_signal = fft(samples);\nplot(dsp_signal);'
+        request = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
+        response = httpx.Response(400, request=request)
+        for message, forbidden in (
+            ('Token test-api-key was rejected.', 'test-api-key'),
+            ('Authorization: Bearer private-token', 'private-token'),
+            ('Invalid key gsk_privatefixture', 'gsk_privatefixture'),
+            ('password: private-value', 'private-value'),
+            ('The access token is private-value.', 'private-value'),
+            ('The provider echoed plot(dsp_signal);', 'plot(dsp_signal);'),
+            ('The provider echoed fft(samples) in the error.', 'fft(samples)'),
+            ('request payload: private request body', 'private request body'),
+            ('The result was {"failed_generation": "private generated code"}', 'private generated code'),
+            ('Invalid input.\nprivate second line', 'private second line'),
+            ('The request for project "private project" failed.', 'private project'),
+            ('Invalid input private_unquoted_identifier', 'private_unquoted_identifier'),
+            ('The message is too long. ' + 'private' * 80, 'private'),
+        ):
+            with self.subTest(message=message):
+                self.client.chat.completions.create.side_effect = BadRequestError(
+                    'private exception', response=response,
+                    body={'error': {
+                        'message': message, 'code': 'test-api-key',
+                        'type': 'invalid_request_error', 'param': ['private parameter'],
+                    }},
+                )
+                with self.assertLogs('core.translation', level='WARNING') as logs:
+                    result = self.translate_once(source)
+
+                self.assert_failed(result)
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['provider_message'], '[redacted]')
+                self.assertIsNone(failure['error_code'])
+                self.assertEqual(failure['error_type'], 'invalid_request_error')
+                self.assertIsNone(failure['param'])
+                for private in (forbidden, 'test-api-key', 'private parameter', 'private exception'):
+                    self.assertNotIn(private, logs.output[0])
+
+    @override_settings(GROQ_MODEL='gsk_model_setting_fixture')
+    def test_diagnostics_omit_credential_like_config_and_unknown_error_identifiers(self):
+        request = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
+        self.client.chat.completions.create.side_effect = BadRequestError(
+            'private exception', response=httpx.Response(400, request=request),
+            body={'error': {
+                'code': 'sensitive_user_identifier', 'type': 'sensitive_type_identifier',
+                'param': 'sensitive.param_identifier',
+            }},
+        )
+        with self.assertLogs('core.translation', level='INFO') as logs:
+            self.assert_failed(self.translate_once())
+        events = {entry['event']: entry for entry in _diagnostics(logs)}
+        self.assertIsNone(events['translation.request_prepared']['model'])
+        failure = events['translation.provider_error']
+        for field in ('error_code', 'error_type', 'param'):
+            self.assertIsNone(failure[field])
+        self.assertNotIn('sensitive', str(logs.output))
+        self.assertNotIn('gsk_model_setting_fixture', str(logs.output))
+
+    def test_connection_and_malformed_sdk_responses(self):
+        request = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
+        private = 'private provider details must not appear'
+        response = httpx.Response(200, request=request, headers={'x-request-id': 'secret fixture header'})
+        failures = (
+            (APIConnectionError(message=private, request=request), 'connection_error', 'Could not connect'),
+            (APIResponseValidationError(response, private), 'sdk_response_validation', 'invalid response'),
+            (json.JSONDecodeError(private, private, 0), 'invalid_provider_json', 'invalid JSON'),
+        )
+
+        for error, category, expected in failures:
             with self.subTest(error_type=type(error).__name__):
                 self.client.chat.completions.create.side_effect = error
-                result = translate_matlab('x = 1;')
+                with self.assertLogs('core.translation', level='WARNING') as logs:
+                    result = self.translate_once()
                 self.assert_failed(result)
-                self.assertNotIn(private, json.dumps(result))
+                self.assertIn(expected, result['error'])
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['category'], category)
+                self.assertIsNone(failure['provider_request_id'])
+                if category == 'invalid_provider_json':
+                    self.assertEqual(failure['json_error'], 'Unrecognized JSON parser error')
+                diagnostics = json.dumps(result) + str(logs.output)
+                self.assertNotIn(private, diagnostics)
+                self.assertNotIn('secret fixture header', diagnostics)
 
     def test_timeout_returns_a_safe_error(self):
         request = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
         self.client.chat.completions.create.side_effect = APITimeoutError(request=request)
-        result = translate_matlab('x = 1;')
+        with self.assertLogs('core.translation', level='WARNING') as logs:
+            result = self.translate_once()
         self.assert_failed(result)
-        self.assertIn('timed out', result['error'])
+        self.assertTrue(result['error'].startswith('Translation timed out.'))
+        failure, = _diagnostics(logs)
+        self.assertEqual(failure['category'], 'timeout')
+        self.assertIsNone(failure['http_status'])
 
     def test_incomplete_response_is_not_accepted(self):
-        for reason in ('length', 'tool_calls'):
+        for reason, explanation in (
+            ('length', 'output token limit'),
+            ('tool_calls', 'attempted a tool call'),
+            ('function_call', 'attempted a tool call'),
+        ):
             with self.subTest(reason=reason):
                 self.respond(json.dumps({'python_code': 'x = 1', 'warnings': []}), reason)
-                result = translate_matlab('x = 1;')
+                with self.assertLogs('core.translation', level='WARNING') as logs:
+                    result = self.translate_once()
                 self.assert_failed(result)
                 self.assertIn('incomplete', result['error'])
+                self.assertIn(explanation, result['error'])
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['finish_reason'], reason)
+
+    def test_unrecognized_finish_reason_is_incomplete_and_omitted_from_logs(self):
+        self.client.chat.completions.create.return_value = SimpleNamespace(choices=[
+            SimpleNamespace(finish_reason='private_fixture'),
+        ])
+        with self.assertLogs('core.translation', level='WARNING') as logs:
+            result = self.translate_once()
+        self.assert_failed(result)
+        self.assertIn('incomplete', result['error'])
+        failure, = _diagnostics(logs)
+        self.assertEqual(failure['event'], 'translation.incomplete_response')
+        self.assertEqual(failure['finish_reason'], 'unknown')
+        self.assertNotIn('private_fixture', json.dumps(result) + str(logs.output))
+
+    def test_refusal_metadata_is_classified_without_exposing_its_contents(self):
+        private = 'private refusal details'
+        self.respond(None, refusal=private)
+        with self.assertLogs('core.translation', level='WARNING') as logs:
+            result = self.translate_once()
+        self.assert_failed(result)
+        self.assertIn('blocked or refused', result['error'])
+        failure, = _diagnostics(logs)
+        self.assertEqual(failure['event'], 'translation.provider_refusal')
+        self.assertNotIn(private, json.dumps(result) + str(logs.output))
+
+        self.client.chat.completions.create.return_value = SimpleNamespace(choices=[
+            SimpleNamespace(finish_reason='content_filter'),
+        ])
+        result = self.translate_once()
+        self.assert_failed(result)
+        self.assertIn('blocked or refused', result['error'])
 
     def test_missing_completion_or_message_content(self):
         completions = [
             None, SimpleNamespace(choices=[]),
             SimpleNamespace(choices=[SimpleNamespace(finish_reason='stop')]),
         ]
-        for completion in completions:
+        for completion, category in zip(completions, ('invalid_choices', 'invalid_choices', 'invalid_content')):
             with self.subTest(completion=completion):
                 self.client.chat.completions.create.return_value = completion
-                self.assert_failed(translate_matlab('x = 1;'))
+                with self.assertLogs('core.translation', level='WARNING') as logs:
+                    result = self.translate_once()
+                self.assert_failed(result)
+                self.assertIn('invalid response', result['error'])
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['event'], f'translation.{category}')
         self.respond(None)
-        self.assert_failed(translate_matlab('x = 1;'))
+        result = self.translate_once()
+        self.assert_failed(result)
+        self.assertIn('invalid response', result['error'])
+
+    def test_unexpected_exception_returns_safe_failure(self):
+        private = 'private exception detail'
+        create = self.client.chat.completions.create
+        for target, expected_requests, stage, category in (
+            (create, 1, 'provider_request', 'internal_error'),
+            (self.groq, 0, 'request_preparation', 'request_preparation_error'),
+        ):
+            with self.subTest(expected_requests=expected_requests):
+                target.side_effect = RuntimeError(private)
+                create.reset_mock()
+                with self.assertLogs('core.translation', level='INFO') as logs:
+                    result = translate_matlab('x = 1;')
+                target.side_effect = None
+                self.assertEqual(create.call_count, expected_requests)
+                self.assert_failed(result)
+                self.assertIn('internal error', result['error'])
+                events = {entry['event']: entry for entry in _diagnostics(logs)}
+                failure = events[f'translation.{category}']
+                self.assertEqual(failure['stage'], stage)
+                self.assertEqual(failure['exception_class'], 'RuntimeError')
+                self.assertTrue(any(frame['function'] == '_translate_matlab' for frame in failure['stack']))
+                self.assertTrue(all(frame.keys() == {'module', 'function', 'line'} for frame in failure['stack']))
+                self.assertEqual(events['translation.completed']['failure_stage'], stage)
+                self.assertEqual(events['translation.completed']['failure_category'], category)
+                self.assertNotIn(private, json.dumps(result) + str(logs.output))
 
 
 @override_settings(EXECUTION_TIMEOUT_SECONDS='60')
@@ -746,12 +1304,23 @@ class WorkflowTests(TestCase):
         return data
 
     def test_success_runs_services_in_order_and_stores_only_private_files(self):
-        response = self.post()
+        with self.assertLogs('core.workflow', level='INFO') as logs:
+            response = self.post()
         result = response.json()
         self.assertEqual(response.status_code, 200)
         self.assertEqual(result['stage'], 'complete')
-        self.translate.assert_called_once_with('x = 1;')
+        self.translate.assert_called_once_with('x = 1;', correlation_id=ANY)
         self.execute.assert_called_once_with('print("DSP output")\n')
+        execution, completed = _diagnostics(logs)
+        self.assertEqual(execution['event'], 'workflow.execution_started')
+        self.assertEqual(completed['event'], 'workflow.completed')
+        self.assertEqual(completed['stage'], 'complete')
+        self.assertIs(completed['success'], True)
+        self.assertEqual(completed['figure_count'], 2)
+        self.assertEqual(execution['correlation_id'], completed['correlation_id'])
+        self.assertEqual(completed['correlation_id'], self.translate.call_args.kwargs['correlation_id'].hex)
+        self.assertNotIn(completed['correlation_id'], response.content.decode())
+        self.assertNotIn('DSP output', str(logs.output))
         self.assertEqual(result['stdout'], 'DSP output\n')
         self.assertEqual(result['warnings'], self.translate.return_value['warnings'])
         self.assertEqual(len(result['figures']), 2)
@@ -789,7 +1358,7 @@ class WorkflowTests(TestCase):
         self.assertEqual(response['Content-Disposition'], 'attachment; filename="generated.m"')
         self.assertEqual(response['Cache-Control'], 'private, no-store')
         self.assertEqual(self.content(response), source.encode('utf-8'))
-        self.translate.assert_called_once_with(source)
+        self.translate.assert_called_once_with(source, correlation_id=ANY)
         metadata = artifacts.load_result(result['execution_id'], self.client.session['plottwist_owner'])
         self.assertEqual(metadata['matlab_code'], source)
         self.assertEqual(self.client.get(reverse('core:home')).context['matlab_code'], source)
@@ -850,6 +1419,18 @@ class WorkflowTests(TestCase):
         self.execute.assert_not_called()
         self.assertIsNone(result['execution_id'])
 
+    def test_model_explanation_that_mentions_timeout_is_a_translation_failure(self):
+        warning = 'The MATLAB script checks whether a read timed out, which is unsupported.'
+        self.translate.return_value.update(
+            success=False, python_code='', error=f'No Python code was generated. {warning}',
+            warnings=[warning],
+        )
+        response = self.post()
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.json()['error_code'], 'translation_failed')
+        self.assertIn(warning, response.json()['error'])
+        self.execute.assert_not_called()
+
     def test_execution_failure_preserves_code_and_translation_warnings(self):
         self.execute.return_value.update(
             success=False, error='ValueError: DSP failed',
@@ -865,6 +1446,74 @@ class WorkflowTests(TestCase):
         self.assertEqual(result['stderr'], '')
         response = self.client.get(reverse('core:download_python', args=[result['execution_id']]))
         self.assertEqual(self.content(response), result['python_code'].encode())
+
+    @override_settings(
+        GROQ_API_KEY='workflow-groq-fixture',
+        GROQ_MODEL='openai/gpt-oss-120b',
+        GROQ_RESPONSE_FORMAT='json_schema',
+        GROQ_TIMEOUT_SECONDS='12.5',
+        GROQ_MAX_COMPLETION_TOKENS='8192',
+        EXECUTION_TIMEOUT_SECONDS='60',
+    )
+    def test_run_correlates_translation_and_execution_outcomes(self):
+        source = 'private_matlab_signal = 1;'
+        code = 'print("private_execution_output")\nraise ValueError("private_execution_error")\n'
+        self.translate.side_effect = translate_matlab
+        self.execute.side_effect = execute_python
+        with patch('core.translation.Groq') as groq:
+            create = groq.return_value.__enter__.return_value.chat.completions.create
+            create.return_value = SimpleNamespace(choices=[SimpleNamespace(
+                finish_reason='stop', message=SimpleNamespace(
+                    content=json.dumps({'python_code': code, 'warnings': []}),
+                ),
+            )])
+            with self.assertLogs('core', level='INFO') as execution_logs:
+                response = self.post({'matlab_code': source})
+
+            failed_generation = 'private_failed_generation'
+            request = httpx.Request('POST', 'https://api.groq.com/openai/v1/chat/completions')
+            create.side_effect = BadRequestError(
+                'private exception', response=httpx.Response(400, request=request),
+                body={'error': {'code': 'json_validate_failed', 'failed_generation': failed_generation}},
+            )
+            with (
+                override_settings(DEBUG=True),
+                patch('sys.stderr', new_callable=io.StringIO) as stderr,
+                self.assertLogs('core', level='INFO') as translation_logs,
+            ):
+                rejected = self.post({'matlab_code': source})
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()['python_code'], code)
+        self.assertIn('private_execution_error', response.json()['error'])
+        self.assertEqual(rejected.status_code, 502)
+        self.assertNotIn(failed_generation, stderr.getvalue())
+        self.assertNotIn(failed_generation, rejected.content.decode())
+        self.execute.assert_called_once_with(code)
+        execution = {entry['event']: entry for entry in _diagnostics(execution_logs)}
+        translation = {entry['event']: entry for entry in _diagnostics(translation_logs)}
+        self.assertIs(execution['translation.completed']['success'], True)
+        self.assertIn('workflow.execution_started', execution)
+        self.assertEqual(execution['workflow.completed']['stage'], 'execution')
+        self.assertEqual(execution['workflow.completed']['error_code'], 'execution_failed')
+        self.assertIs(execution['workflow.completed']['success'], False)
+        self.assertIs(translation['translation.completed']['success'], False)
+        self.assertNotIn('workflow.execution_started', translation)
+        self.assertEqual(translation['workflow.completed']['stage'], 'translation')
+        self.assertEqual(translation['workflow.completed']['error_code'], 'translation_failed')
+        for events, run_response in ((execution, response), (translation, rejected)):
+            correlation_id = events['workflow.completed']['correlation_id']
+            self.assertEqual({entry['correlation_id'] for entry in events.values()}, {correlation_id})
+            self.assertNotIn(correlation_id, run_response.content.decode())
+        self.assertNotEqual(
+            execution['workflow.completed']['correlation_id'], translation['workflow.completed']['correlation_id'],
+        )
+        self.assertNotIn('json_validate_failed', rejected.content.decode())
+        for sensitive in (
+            'private_matlab_signal', 'private_execution_output', 'private_execution_error',
+            'workflow-groq-fixture', 'private exception', failed_generation,
+        ):
+            self.assertNotIn(sensitive, str(execution_logs.output + translation_logs.output))
 
     def test_success_without_figures_is_not_an_error(self):
         self.execute.return_value['figures'] = []
@@ -1104,10 +1753,18 @@ class WorkflowTests(TestCase):
         self.assertEqual(response.json()['stage'], 'execution')
         self.assertEqual(response.json()['python_code'], self.translate.return_value['python_code'])
         self.execute.side_effect = RuntimeError('private execution details')
-        result = self.post().json()
+        with self.assertLogs('core.workflow', level='INFO') as logs:
+            result = self.post().json()
         self.assertEqual(result['stage'], 'execution')
         self.assertIn('Download Python', result['html'])
         self.assertNotIn('private execution details', result['error'])
+        _, failure, completed = _diagnostics(logs)
+        self.assertEqual(failure['event'], 'workflow.service_error')
+        self.assertEqual(failure['stage'], 'execution')
+        self.assertEqual(failure['exception_class'], 'RuntimeError')
+        self.assertTrue(failure['stack'])
+        self.assertEqual(failure['correlation_id'], completed['correlation_id'])
+        self.assertNotIn('private execution details', str(logs.output))
 
     def test_storage_failure_does_not_misrepresent_translation_or_drop_code(self):
         with patch('core.views.artifacts.save_result', side_effect=OSError('private filesystem')):

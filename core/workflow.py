@@ -2,7 +2,10 @@
 
 import logging
 import re
+from time import perf_counter
+from uuid import uuid4
 
+from .diagnostics import elapsed_ms, exception_details, log_event
 from .execution import MAX_SOURCE_BYTES, execute_python
 from .translation import translate_matlab
 
@@ -49,24 +52,46 @@ def run_matlab(source):
     invalid = validate_source(source)
     if invalid:
         return invalid
+
+    correlation_id = uuid4()
+    started = perf_counter()
+    result = _run_services(source, correlation_id)
+    log_event(
+        logger, logging.INFO if result['success'] else logging.WARNING, 'workflow.completed',
+        correlation_id, stage=result['stage'], success=result['success'], error_code=result['error_code'],
+        elapsed_ms=elapsed_ms(started), execution_seconds=result['execution_time'],
+        figure_count=len(result['figures']),
+    )
+    return result
+
+
+def _run_services(source, correlation_id):
     result = empty_result('translation')
     try:
-        translation = translate_matlab(source)
+        translation = translate_matlab(source, correlation_id=correlation_id)
     except Exception as exc:
-        logger.warning('Translation stage failed (%s)', type(exc).__name__)
+        log_event(
+            logger, logging.ERROR, 'workflow.service_error', correlation_id,
+            stage='translation', **exception_details(exc),
+        )
         result.update(error='Translation is unavailable. Try again later.', error_code='translation_failed')
         return result
     result['warnings'] = [safe_text(warning) for warning in translation['warnings']]
     if not translation['success']:
         error = safe_text(translation['error'])
-        result.update(error=error, error_code='timeout' if 'timed out' in error.lower() else 'translation_failed')
+        error_code = 'timeout' if error.startswith('Translation timed out.') else 'translation_failed'
+        result.update(error=error, error_code=error_code)
         return result
 
     result.update(stage='execution', python_code=translation['python_code'])
+    log_event(logger, logging.INFO, 'workflow.execution_started', correlation_id, stage='execution')
     try:
         execution = execute_python(result['python_code'])
     except Exception as exc:
-        logger.warning('Execution stage failed (%s)', type(exc).__name__)
+        log_event(
+            logger, logging.ERROR, 'workflow.service_error', correlation_id,
+            stage='execution', **exception_details(exc),
+        )
         result.update(error='Python execution could not complete. Try again.', error_code='execution_failed')
         return result
     result.update(

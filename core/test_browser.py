@@ -42,7 +42,7 @@ def _browser_executable():
     return next((path for path in candidates if path and Path(path).is_file()), None)
 
 
-def _translation(source):
+def _translation(source, *, correlation_id=None):
     """Mock translation only; the workflow still executes a real Python child."""
     marker = source.strip()
     if marker == 'FAIL_TRANSLATION':
