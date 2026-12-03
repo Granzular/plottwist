@@ -128,6 +128,7 @@ Refer to `.env.example` for the expected configuration variables.
 | `GROQ_API_KEY` | Existing Groq credential variable; required for translation, optional for Django startup. |
 | `GROQ_MODEL` | Defaults to `openai/gpt-oss-120b`, which supports strict structured output. |
 | `GROQ_TIMEOUT_SECONDS` | Positive finite request timeout in seconds; defaults to `30`. Automatic SDK retries are disabled. |
+| `GROQ_MAX_COMPLETION_TOKENS` | Positive integer completion-token limit. Defaults to `8192`. |
 | `GROQ_RESPONSE_FORMAT` | Defaults to `json_schema`; use `json_object` for models without strict JSON Schema support. |
 | `EXECUTION_TIMEOUT_SECONDS` | Positive finite child-process timeout, defaulting to `60` seconds; includes library startup and PNG rendering. |
 | `ARTIFACT_TTL_SECONDS` | Positive result lifetime, defaulting to `900` seconds (15 minutes). |
@@ -171,7 +172,7 @@ Every call returns a dictionary with:
 
 The provider must return exactly `python_code` and `warnings` in JSON. The default model uses strict [Groq structured output](https://console.groq.com/docs/structured-outputs); a model configured for `json_object` still undergoes the same local validation. Choose a response format supported by your model; unsupported model/format combinations fail cleanly without automatic fallback requests. Arbitrary prose, markdown fences, incomplete responses, schema violations, and invalid/empty Python are rejected.
 
-Translation instructions prioritize NumPy, Matplotlib, and SciPy for elementary DSP, including MATLAB indexing, colon sampling, matrix versus element-wise operations, and figure/subplot organization. Unsupported essential operations should yield no code and an explanatory warning rather than fabricated results.
+Translation instructions prioritize NumPy, Matplotlib, and SciPy for elementary DSP, including MATLAB indexing, colon sampling, matrix versus element-wise operations, and figure/subplot organization. The provider contract calls for empty code and an explanatory warning when translation is blocked. The service surfaces the first usable warning in `error` and retains usable warnings in `warnings`. Empty code without an explanation is reported separately. Syntax errors include the generated Python line number when available.
 
 The service parses and compiles Python for syntax validation only. It never executes the source or imports generated dependencies. Success does not prove mathematical correctness, complete MATLAB compatibility, or execution safety; generated source remains untrusted. The function and result contract allow the Groq implementation to be replaced without coupling callers to a provider or execution engine.
 
