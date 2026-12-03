@@ -176,6 +176,45 @@ class TranslationTests(SimpleTestCase):
         for private in ('test-api-key', 'plot(x);', 'import matplotlib.pyplot', warning):
             self.assertNotIn(private, '\n'.join(logs.output))
 
+    def test_prompt_targets_locked_runtime_versions(self):
+        for target in ('Python 3.13', 'NumPy 2.5.5', 'SciPy 1.18.1', 'Matplotlib 3.11.2'):
+            with self.subTest(target=target):
+                self.assertIn(target, TRANSLATION_INSTRUCTIONS)
+        prompt = ' '.join(TRANSLATION_INSTRUCTIONS.split())
+        self.assertIn('documented APIs and signatures for these exact versions', prompt)
+        self.assertIn('obsolete arguments or APIs removed from the target versions', prompt)
+
+    def test_prompt_covers_benchmark_four_plot_requirements(self):
+        prompt = ' '.join(TRANSLATION_INSTRUCTIONS.split())
+        for instruction in (
+            'Never pass the removed use_line_collection argument',
+            'Plot zeros as circles (o) and poles as crosses (x)',
+            'Draw the unit circle and both the real and imaginary axes',
+            'equal aspect ratio',
+            'with a legend or equivalent labels',
+            'discrete-time unit impulse with value 1 at sample zero',
+            'signal.lfilter(b, a, impulse) from zero initial state',
+            'requested response length and sample order',
+            'five distinct Python figures in the same order',
+        ):
+            with self.subTest(instruction=instruction):
+                self.assertIn(instruction, prompt)
+
+    def test_prompt_retains_matlab_semantics_and_names_dsp_equivalents(self):
+        prompt = ' '.join(TRANSLATION_INSTRUCTIONS.split())
+        for instruction in (
+            '1-based indexing to 0-based indexing', 'column-major linear indexing',
+            'interpret end', 'colon expressions with their inclusive endpoint',
+            'Distinguish matrix operations', 'from element-wise operations',
+            "conjugate transpose (') from nonconjugate transpose (.')",
+            'complex-valued calculations', 'sample rate, sample count, time axes, signal generation',
+            'signal.freqz', 'signal.lfilter(b, a, x)', 'np.convolve', 'signal.butter',
+            'signal.bilinear', 'np.fft.fft and np.fft.fftshift',
+            'FFT length, normalization, and transform axis', 'keep frequency bins aligned',
+        ):
+            with self.subTest(instruction=instruction):
+                self.assertIn(instruction, prompt)
+
     @override_settings(GROQ_RESPONSE_FORMAT='json_object')
     def test_json_object_mode_keeps_the_same_validated_contract(self):
         self.assertTrue(self.translate_once()['success'])
@@ -271,8 +310,12 @@ class TranslationTests(SimpleTestCase):
         ):
             with self.subTest(code=code):
                 self.respond(json.dumps({'python_code': code, 'warnings': []}))
-                with self.assertLogs('core.translation', level='WARNING') as logs:
+                with (
+                    patch('core.translation.PythonPostProcessor.process') as process,
+                    self.assertLogs('core.translation', level='WARNING') as logs,
+                ):
                     result = self.translate_once()
+                process.assert_not_called()
                 self.assert_failed(result)
                 self.assertIn('generated Python code is invalid', result['error'])
                 failure, = _diagnostics(logs)
@@ -290,6 +333,123 @@ class TranslationTests(SimpleTestCase):
         self.assertEqual(failure['syntax_line'], 2)
         self.assertIsInstance(failure['syntax_column'], int)
         self.assertNotIn('private_fixture', json.dumps(result) + str(logs.output))
+
+    def test_returns_corrected_python_in_the_translation_contract(self):
+        code = 'import matplotlib.pyplot as plt\nplt.stem([1], use_line_collection=True, label="samples")\n'
+        processed = 'import matplotlib.pyplot as plt\nplt.stem([1], label="samples")\n'
+        warnings = ['Approximate the filter response length.']
+        self.respond(json.dumps({'python_code': code, 'warnings': warnings}))
+
+        with self.assertLogs('core.translation', level='INFO') as logs:
+            result = self.translate_once()
+
+        self.assertEqual(result, {'success': True, 'python_code': processed, 'warnings': warnings, 'error': None})
+        events = {entry['event']: entry for entry in _diagnostics(logs)}
+        self.assertEqual(events['translation.python_post_processed']['original_python_chars'], len(code))
+        self.assertEqual(events['translation.completed']['python_chars'], len(processed))
+        self.assertNotIn('label="samples"', str(logs.output))
+
+    def test_revalidates_processed_python_syntax(self):
+        warnings = ['Approximate the filter response length.']
+        self.respond(json.dumps({'python_code': 'x = 1\n', 'warnings': warnings}))
+        for corrupted, phase in (('def invalid(', 'parse'), ('return 1', 'compile')):
+            with self.subTest(phase=phase):
+                with (
+                    patch('core.translation.PythonPostProcessor.process', return_value=corrupted),
+                    self.assertLogs('core.translation', level='WARNING') as logs,
+                ):
+                    result = self.translate_once()
+
+                self.assert_failed(result)
+                self.assertEqual(result['warnings'], warnings)
+                failure, = _diagnostics(logs)
+                self.assertEqual(failure['event'], 'translation.python_syntax_error')
+                self.assertEqual(failure['stage'], 'python_post_validation')
+                self.assertEqual(failure['syntax_phase'], phase)
+
+    def test_post_processing_failure_keeps_diagnostics_private(self):
+        warnings = ['Approximate the filter response length.']
+        self.respond(json.dumps({'python_code': 'private_fixture = 1\n', 'warnings': warnings}))
+        with (
+            patch('core.translation.PythonPostProcessor.process', side_effect=RuntimeError('private failure')),
+            self.assertLogs('core.translation', level='ERROR') as logs,
+        ):
+            result = self.translate_once()
+
+        self.assert_failed(result)
+        self.assertIn('internal error', result['error'])
+        self.assertEqual(result['warnings'], warnings)
+        failure, = _diagnostics(logs)
+        self.assertEqual(failure['event'], 'translation.python_post_processing_error')
+        self.assertEqual(failure['stage'], 'python_post_processing')
+        self.assertEqual(failure['exception_class'], 'RuntimeError')
+        self.assertNotIn('private', str(logs.output) + json.dumps(result))
+
+    def test_reports_multiple_matplotlib_incompatibilities_in_source_order(self):
+        code = textwrap.dedent('''\
+            import matplotlib.pyplot as plt
+            fig, ax = plt.subplots()
+            if True:
+                plt.stem(
+                    [1], use_line_collection=private_flag(),
+                )
+            fig.axes[0].stem([1], **{
+                "use_line_collection": private_keyword_value,
+            })
+            plt.stem([2], use_line_collection=False)
+        ''')
+        warnings = ['Approximate the filter response length.']
+        self.respond(json.dumps({'python_code': code, 'warnings': warnings}))
+        with self.assertLogs('core.translation', level='WARNING') as logs:
+            result = self.translate_once()
+
+        self.assert_failed(result)
+        self.assertEqual(result['warnings'], warnings)
+        self.assertIn('use_line_collection at line 5 in matplotlib.pyplot.stem()', result['error'])
+        self.assertIn('use_line_collection at line 8 in matplotlib.axes.Axes.stem()', result['error'])
+        failure, = _diagnostics(logs)
+        self.assertEqual(failure['compatibility_issues'], [
+            {'api': 'matplotlib.pyplot.stem', 'argument': 'use_line_collection', 'line': 5},
+            {'api': 'matplotlib.axes.Axes.stem', 'argument': 'use_line_collection', 'line': 8},
+        ])
+        self.assertNotIn('private_keyword_value', result['error'] + str(logs.output))
+
+    def test_valid_stem_calls_and_unrelated_keyword_uses_pass_unchanged(self):
+        code = textwrap.dedent('''\
+            import matplotlib.pyplot as plt
+            from matplotlib.pyplot import stem
+
+            class OtherPlot:
+                def stem(self, *, use_line_collection):
+                    return use_line_collection
+
+            fig, ax = plt.subplots()
+            stem([1], label="direct")
+            plt.stem([1], bottom=0)
+            ax.stem([1], orientation="horizontal")
+
+            def draw_other(ax):
+                ax.stem(use_line_collection=True)
+
+            def stem(*, use_line_collection):
+                return use_line_collection
+
+            draw_other(OtherPlot())
+            stem(use_line_collection=False)
+        ''')
+        self.respond(json.dumps({'python_code': code, 'warnings': []}))
+        with self.assertLogs('core.translation', level='INFO') as logs:
+            result = self.translate_once()
+
+        self.assertEqual(result, {'success': True, 'python_code': code, 'warnings': [], 'error': None})
+        self.assertNotIn('translation.python_api_incompatibility', [event['event'] for event in _diagnostics(logs)])
+
+    def test_valid_deep_expression_passes_unchanged(self):
+        code = 'x = ' + ' + '.join(['1'] * 1000) + '\n'
+        self.respond(json.dumps({'python_code': code, 'warnings': []}))
+        with self.assertLogs('core.translation', level='INFO'):
+            result = self.translate_once()
+        self.assertEqual(result, {'success': True, 'python_code': code, 'warnings': [], 'error': None})
 
     def test_rejects_empty_or_comment_only_code(self):
         for code, category, explanation in (
@@ -1514,6 +1674,47 @@ class WorkflowTests(TestCase):
             'workflow-groq-fixture', 'private exception', failed_generation,
         ):
             self.assertNotIn(sensitive, str(execution_logs.output + translation_logs.output))
+
+    @override_settings(
+        GROQ_API_KEY='workflow-groq-fixture',
+        GROQ_MODEL='test-model',
+        GROQ_RESPONSE_FORMAT='json_schema',
+        GROQ_TIMEOUT_SECONDS='12.5',
+        GROQ_MAX_COMPLETION_TOKENS='8192',
+        EXECUTION_TIMEOUT_SECONDS='60',
+    )
+    def test_run_executes_and_exports_corrected_python(self):
+        original = (
+            'import matplotlib.pyplot as plt\n'
+            'plt.stem([0, 1], [2, 3], use_line_collection=True)\n'
+            'fig, ax = plt.subplots()\n'
+            'ax.stem([0, 1], [2, 3], use_line_collection=False, linefmt="r-")\n'
+        )
+        expected = (
+            'import matplotlib.pyplot as plt\n'
+            'plt.stem([0, 1], [2, 3])\n'
+            'fig, ax = plt.subplots()\n'
+            'ax.stem([0, 1], [2, 3], linefmt="r-")\n'
+        )
+        self.translate.side_effect = translate_matlab
+        self.execute.side_effect = execute_python
+        with patch('core.translation.Groq') as groq:
+            create = groq.return_value.__enter__.return_value.chat.completions.create
+            create.return_value = SimpleNamespace(choices=[SimpleNamespace(
+                finish_reason='stop', message=SimpleNamespace(
+                    content=json.dumps({'python_code': original, 'warnings': []}),
+                ),
+            )])
+            response = self.post()
+
+        result = response.json()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(result['python_code'], expected)
+        self.assertEqual(len(result['figures']), 2)
+        self.assertNotIn('use_line_collection', result['html'])
+        self.execute.assert_called_once_with(expected)
+        download = self.client.get(reverse('core:download_python', args=[result['execution_id']]))
+        self.assertEqual(self.content(download), expected.encode('utf-8'))
 
     def test_success_without_figures_is_not_an_error(self):
         self.execute.return_value['figures'] = []

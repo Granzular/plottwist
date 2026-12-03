@@ -27,6 +27,9 @@ after that outcome.
 | `translation.provider_refusal`, `translation.output_token_limit`, `translation.unexpected_tool_call`, `translation.incomplete_response` | Failure category and known finish reason or `unknown` |
 | `translation.non_object_json`, `translation.missing_fields`, `translation.unexpected_fields`, `translation.invalid_field_type`, `translation.invalid_warnings` | Character count and `schema_issues` with expected field names, unexpected field count, type mismatches, or first invalid warning index as applicable |
 | `translation.empty_python`, `translation.unusable_python`, `translation.python_syntax_error`, `translation.python_validation_error` | Python character count and, where applicable, lack of statements, parse or compile phase, exception class, and syntax start and end line and column |
+| `translation.python_post_processed` | Original and processed Python character counts after successful syntax revalidation |
+| `translation.python_post_processing_error` | Original Python character count, exception class, and stack locations |
+| `translation.python_api_incompatibility` | Python character count and `compatibility_issues` with the recognized API, unsupported argument name, and generated-Python line |
 | `translation.completed` | Total elapsed milliseconds, success, Python character count on success, retained warning count, and failure stage and category |
 | `workflow.execution_started` | Start of execution after successful translation |
 | `workflow.service_error` | Translation or execution stage, exception class, and stack locations |
@@ -80,11 +83,46 @@ the success ID through `x_groq.id` and the error ID through the associated
 HTTP response header. A successful response with only a header ID, or a decoder
 exception with no attached response, can leave the provider ID unavailable.
 
+## Dependency API compatibility
+
+Benchmark 4 identified one dependency API incompatibility. Matplotlib 3.11.2
+raises `TypeError` when `use_line_collection` is passed to `pyplot.stem()` or
+`Axes.stem()`. Both entry points produced a `StemContainer` when tested without
+the keyword in the pinned environment. The benchmark files and project history
+yielded no other confirmed incompatibilities for the ruleset.
+
+After initial syntax validation, `PythonPostProcessor.process()` runs its tasks
+in order. The token-removal task reads `TOKEN_REMOVAL_RULES`, which pairs each
+keyword with the API names eligible for removal. The default list contains one
+rule for `use_line_collection` on `pyplot.stem()` and `Axes.stem()`. Callers can
+pass a different `token_removal_rules` list when constructing the class. The task
+shares the compatibility checker's AST resolution for Matplotlib imports,
+aliases, and recognizable figure, subplot, and indexing expressions.
+
+The task removes explicit keywords with literal values. It uses AST spans and
+token offsets to remove the argument and its separator while retaining the
+surrounding source, comments, and line endings. Computed values, `**kwargs`,
+and calls the resolver cannot identify are outside automatic correction.
+
+Translation parses and compiles the processed source again before checking for
+remaining incompatibilities. The compatibility check still reports explicit
+unsupported keywords and keys in literal `**{...}` arguments in source order.
+The `python_post_validation` stage identifies syntax failures in processed code.
+Unexpected processing errors return a safe translation failure and retain valid
+warnings. Successful translations return the processed Python for display,
+execution, and download.
+
 ## Verification
 
-Django's system check and the translation and workflow tests passed. The tests
-cover the token limit default, environment override, and validation.
-The installed Groq
+Django's system check and all 80 post-processor, translation, and workflow tests
+passed. A `/run/` test used mocked Groq output and the real Matplotlib 3.11.2
+subprocess, rendered two figures, and verified the corrected code in the response
+and download. An AST and comment comparison passed across 180 argument layouts.
+
+Before post-processing, all 69 translation and workflow tests passed. The
+tests cover the verified API incompatibility, alternate call forms, line
+numbers, unrelated calls, and unchanged valid source. They also cover the
+token limit default, environment override, and validation. The installed Groq
 SDK serialized `max_completion_tokens` when tested with a mocked HTTP 400
 response. A `/run/` test paired mocked Groq responses with a real Python
 subprocess and verified correlation and HTTP status mapping. It also verified

@@ -174,7 +174,9 @@ The provider must return exactly `python_code` and `warnings` in JSON. The defau
 
 Translation instructions prioritize NumPy, Matplotlib, and SciPy for elementary DSP, including MATLAB indexing, colon sampling, matrix versus element-wise operations, and figure/subplot organization. The provider contract calls for empty code and an explanatory warning when translation is blocked. The service surfaces the first usable warning in `error` and retains usable warnings in `warnings`. Empty code without an explanation is reported separately. Syntax errors include the generated Python line number when available.
 
-The service parses and compiles Python for syntax validation only. It never executes the source or imports generated dependencies. Success does not prove mathematical correctness, complete MATLAB compatibility, or execution safety; generated source remains untrusted. The function and result contract allow the Groq implementation to be replaced without coupling callers to a provider or execution engine.
+Benchmark 4 generated Matplotlib `stem()` calls with `use_line_collection`, which Matplotlib 3.11.2 rejects, and omitted the unit circle from the pole-zero plot. The prompt covers both problems and specifies the impulse-response and five-figure requirements. The post-processor removes the obsolete keyword when the call and its literal value can be identified statically. Compatibility validation reports remaining recognized incompatibilities by generated-Python line number.
+
+The service parses and compiles the Python before and after post-processing and checks the resulting AST for verified dependency API incompatibilities. Validation is static, and the generated source remains untrusted. The function and result contract allow the Groq implementation to be replaced without coupling callers to a provider or execution engine.
 
 ## Python execution service
 

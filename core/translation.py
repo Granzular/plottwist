@@ -14,6 +14,8 @@ from groq import (
 )
 
 from .diagnostics import elapsed_ms, exception_details, log_event
+from .python_compatibility import find_compatibility_issues
+from .python_post_processor import PythonPostProcessor
 
 
 logger = logging.getLogger(__name__)
@@ -107,36 +109,85 @@ Return exactly one JSON object with two required fields:
 - warnings: a list of specific, meaningful warning strings; use [] when none.
 Do not include any other fields or text outside the JSON object.
 
-Scope: variables, numeric expressions, common mathematical functions, vector and
-matrix construction, colon expressions, basic indexing, element-wise operations,
-signal generation, basic plotting, multiple figures/subplots, and elementary DSP.
-Prefer NumPy for numerical operations, Matplotlib for plots, and scipy.signal or
-other SciPy functionality only when NumPy cannot reasonably provide the required
-DSP operation. Include necessary imports and avoid other dependencies.
+Target Python 3.13 with exactly NumPy 2.5.5, SciPy 1.18.1, and Matplotlib 3.11.2.
+Use the documented APIs and signatures for these exact versions, including their
+supported keyword arguments. Prefer current APIs and avoid copying historical
+examples that use obsolete arguments or APIs removed from the target versions.
+Omit optional arguments when the defaults match the MATLAB behavior.
 
-Preserve mathematical intent, units, sample rate, sample count, time axes, signal
-generation, and FFT normalization/dimension semantics. Preserve row/column shapes
-when they affect the result, and MATLAB's column-major linear indexing.
+The scope covers variables, numeric expressions, common mathematical functions,
+vectors and matrices, colon expressions, basic indexing, element-wise operations,
+signal generation, plotting with multiple figures and subplots, and elementary DSP.
+Use NumPy for array operations, SciPy for DSP, and Matplotlib for plots. Use
+import numpy as np, from scipy import signal, and import matplotlib.pyplot as plt
+where needed. Preserve statement order and source variable names where practical.
+Avoid unnecessary helpers and dependencies.
+
+Preserve the algorithm, units, sample rate, sample count, time axes, signal
+generation, and complex-valued calculations. Preserve row/column shapes when
+they affect the result, and MATLAB's column-major linear indexing.
 Convert 1-based indexing to 0-based indexing and interpret end using the relevant
 dimension. Translate colon expressions with their inclusive endpoint, step sign,
-and floating-point sampling behavior; avoid accidentally adding an extra sample.
+and floating-point sampling behavior. Avoid accidentally adding an extra sample.
 Distinguish matrix operations (*, /, \\, ^) from element-wise operations
 (.*, ./, .\\, .^). Use matrix multiplication/solves where appropriate, not a
 silent element-wise replacement or an unnecessary matrix inverse. Distinguish
 conjugate transpose (') from nonconjugate transpose (.').
 
-Translate MATLAB figure, subplot, plot, stem, labels, title, legend, grid, and hold
-operations appropriately; preserve figure separation and subplot organization.
-Leave figures available for later rendering; do not call interactive plt.show().
+Use the following DSP equivalents while preserving MATLAB behavior.
+- For stem, use Matplotlib's ax.stem(x, y) or plt.stem(x, y). Never pass the removed
+  use_line_collection argument with any value. Preserve explicit sample positions
+  and use 1 through N for the implicit positions in MATLAB stem(y).
+- For zplane, plot the supplied roots directly in the column-vector zeros/poles
+  form. For row-vector numerator/denominator coefficients, compute the zeros and
+  poles from the coefficient polynomials. Plot zeros as circles (o) and poles as
+  crosses (x). Draw the unit circle and both the real and imaginary axes. Use an
+  equal aspect ratio and limits that show the circle and roots. Label the axes
+  and distinguish poles and zeros with a legend or equivalent labels.
+- For impz, use a discrete-time unit impulse with value 1 at sample zero and zeros
+  elsewhere. Filter it with signal.lfilter(b, a, impulse) from zero initial state,
+  with numerator b and denominator a. Preserve the requested response length and
+  sample order. Use zero-based sample indices and convert them to time using the
+  supplied sample rate when applicable. If length is implicit, preserve MATLAB's
+  filter-dependent default or warn about an approximation. When MATLAB plots the
+  response, use a stem plot with the corresponding sample or time axis.
+- For freqz, use signal.freqz, which returns frequencies then complex response.
+  Map them to MATLAB's response-then-frequency order. Preserve the requested
+  frequency grid, half- or whole-circle range, and frequency units. Draw the
+  magnitude and phase plots explicitly when MATLAB uses the plotting form.
+- For filter, use signal.lfilter(b, a, x). Match MATLAB's filtering axis, including
+  the first nonsingleton dimension by default, and preserve initial and final
+  states where the source uses them. The default initial state is zero.
+- For conv, use np.convolve for vector convolution. Preserve the requested output
+  shape and alignment. Slice the full convolution when NumPy's same or valid mode
+  differs from MATLAB. The MATLAB same result has the length of the first input.
+- For butter, use signal.butter with the same order, filter type, and output form.
+  For digital designs, use Nyquist-normalized cutoffs or pass fs for cutoffs in
+  the same units as the sample rate. For MATLAB's analog 's' form, use analog=True
+  with cutoffs in radians per second.
+- For bilinear, use signal.bilinear for transfer-function coefficients and preserve
+  the sampling rate. Preserve explicitly requested frequency prewarping, which
+  SciPy's bilinear does not do automatically.
+- For fft and fftshift, use np.fft.fft and np.fft.fftshift. Preserve the FFT length,
+  normalization, and transform axis, including MATLAB's first nonsingleton
+  dimension by default. Derive physical frequencies from the sample rate and FFT
+  length. Preserve shift dimensions and keep frequency bins aligned with the
+  spectrum when constructing a centered frequency axis.
 
-Do not invent support or silently approximate unsupported MATLAB features,
-toolboxes, or ambiguous behavior. Report unsupported constructs and semantic
-ambiguities in warnings. If an essential operation cannot be translated
-faithfully, return an empty python_code and warnings explaining why. Never
-replace unsupported behavior with plausible-looking results or placeholder code.
+Preserve figure count and creation order. A source that creates five distinct
+figures should produce five distinct Python figures in the same order. Reuse
+existing figures when MATLAB selects them again. Preserve subplot arrangements,
+plot types, titles, labels, legends, grid, hold behavior, and any specified axis
+limits, scales, or aspect ratios. Preserve meaningful reference elements and the
+plotting intent when a plot needs to be constructed explicitly. Leave figures
+available for later rendering and do not call plt.show().
+
+Use warnings for genuine approximations, unsupported behavior, or semantic
+ambiguities. A different Python function name alone does not warrant a warning.
+If an essential operation cannot be translated faithfully, return an empty
+python_code and warnings explaining why. Never replace unsupported behavior with
+plausible-looking results or placeholder code.
 Do not run code, perform file/network/system operations, or export figures.
-generate code that works on the following software versions "python>=3.13", "matplotlib>=3.11.2","numpy>=2.5.5","scipy>=1.18.1"
-never generate deprecated python,matplotlib, numpy or scipy code as per the already stated versions.
 generated code should produce individually spaced plots or figures. favor flags like constrained_layout=True
 """
 
@@ -394,13 +445,53 @@ def _validate_translation(content, api_key, attempt):
     ]
 
     attempt.stage = 'python_validation'
+    _, failure = _validate_python(code, warnings, attempt)
+    if failure is not None:
+        return failure
+
+    attempt.stage = 'python_post_processing'
+    try:
+        processed = PythonPostProcessor().process(code)
+        if not isinstance(processed, str):
+            raise TypeError('The Python post-processor must return text.')
+    except Exception as exc:
+        return attempt.fail(
+            'python_post_processing_error', _INTERNAL_ERROR, warnings, level=logging.ERROR,
+            python_chars=len(code), **exception_details(exc),
+        )
+
+    attempt.stage = 'python_post_validation'
+    tree, failure = _validate_python(processed, warnings, attempt)
+    if failure is not None:
+        return failure
+    if processed != code:
+        attempt.log(
+            logging.INFO, 'python_post_processed', original_python_chars=len(code), python_chars=len(processed),
+        )
+
+    attempt.stage = 'python_validation'
+    compatibility_issues = find_compatibility_issues(tree)
+    if compatibility_issues:
+        details = '. '.join(
+            f"Unsupported argument {issue['argument']} at line {issue['line']} in {issue['api']}()"
+            for issue in compatibility_issues
+        )
+        return attempt.fail(
+            'python_api_incompatibility', f'{details}. Try translating again.', warnings,
+            python_chars=len(processed), compatibility_issues=compatibility_issues,
+        )
+
+    return {'success': True, 'python_code': processed, 'warnings': warnings, 'error': None}
+
+
+def _validate_python(code, warnings, attempt):
     # The system prompt encodes a blocked translation as empty code plus warnings.
     if not code.strip():
         error = (
             f'No Python code was generated. {warnings[0]}' if warnings else
             'No Python code was generated and the provider gave no usable explanation.'
         )
-        return attempt.fail('empty_python', error, warnings, python_chars=len(code))
+        return None, attempt.fail('empty_python', error, warnings, python_chars=len(code))
     syntax_phase = 'parse'
     try:
         tree = ast.parse(code)
@@ -410,7 +501,7 @@ def _validate_translation(content, api_key, attempt):
         compile(tree, '<translation>', 'exec')
     except SyntaxError as exc:
         location = f' at line {exc.lineno}' if exc.lineno else ''
-        return attempt.fail(
+        return None, attempt.fail(
             'python_syntax_error',
             f'The generated Python code is invalid{location}. Try translating again.', warnings,
             exception_class=type(exc).__name__, syntax_phase=syntax_phase, python_chars=len(code),
@@ -418,17 +509,17 @@ def _validate_translation(content, api_key, attempt):
             syntax_end_line=exc.end_lineno, syntax_end_column=exc.end_offset,
         )
     except (ValueError, RecursionError) as exc:
-        return attempt.fail(
+        return None, attempt.fail(
             'python_validation_error', _INVALID_PYTHON, warnings, exception_class=type(exc).__name__,
             syntax_phase=syntax_phase, python_chars=len(code),
         )
     if not tree.body:
-        return attempt.fail(
+        return None, attempt.fail(
             'unusable_python', 'The generated Python contains only comments. Try translating again.',
             warnings, reason='no_statements', python_chars=len(code),
         )
 
-    return {'success': True, 'python_code': code, 'warnings': warnings, 'error': None}
+    return tree, None
 
 
 def _read_translation(choice, finish_reason, api_key, attempt):
