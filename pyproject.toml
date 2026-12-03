@@ -1,6 +1,6 @@
 [project]
 name = "plottwist"
-version = "0.1.0"
+version = "1.0.0b1"
 description = "A Django workspace for MATLAB-to-Python translation and DSP visualization."
 readme = "README.md"
 authors = [

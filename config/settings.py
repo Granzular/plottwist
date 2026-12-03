@@ -56,7 +56,19 @@ ALLOWED_HOSTS = [
 GROQ_API_KEY = os.getenv('GROQ_API_KEY', '')
 GROQ_MODEL = os.getenv('GROQ_MODEL', 'openai/gpt-oss-120b').strip()
 GROQ_TIMEOUT_SECONDS = os.getenv('GROQ_TIMEOUT_SECONDS', '30')
+GROQ_MAX_COMPLETION_TOKENS = os.getenv('GROQ_MAX_COMPLETION_TOKENS', '8192')
 GROQ_RESPONSE_FORMAT = os.getenv('GROQ_RESPONSE_FORMAT', 'json_schema').strip()
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'workflow_diagnostics': {'class': 'logging.StreamHandler'}},
+    'loggers': {
+        'core': {'handlers': ['workflow_diagnostics'], 'propagate': False},
+        'core.translation': {'level': 'INFO'},
+        'core.workflow': {'level': 'INFO'},
+    },
+}
 
 # Includes numerical-library startup, source execution, and figure rendering.
 EXECUTION_TIMEOUT_SECONDS = os.getenv('EXECUTION_TIMEOUT_SECONDS', '60')
