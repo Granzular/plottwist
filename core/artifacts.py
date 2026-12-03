@@ -1,6 +1,7 @@
 """Private, expiring filesystem artifacts; session tokens identify their owner."""
 
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
+import errno
 import hashlib
 import json
 import math
@@ -9,6 +10,7 @@ from pathlib import Path
 import re
 import secrets
 import shutil
+import stat
 import tempfile
 import time
 from uuid import UUID, uuid4
@@ -16,6 +18,21 @@ from uuid import UUID, uuid4
 from django.conf import settings
 
 from .execution import MAX_FIGURES, MAX_FIGURE_BYTES, MAX_TOTAL_FIGURE_BYTES
+
+
+if os.name == 'nt':
+    import msvcrt
+else:
+    import fcntl
+
+
+_RUN_LOCK_NAME = re.compile(r'[0-9a-f]{64}\.run-lock')
+_LEGACY_LOCK_NAME = re.compile(r'[0-9a-f]{64}\.lock')
+_CREATE_LOCK = os.O_CREAT | os.O_EXCL | os.O_RDWR
+
+
+class RunInProgressError(Exception):
+    """The session already has a run lock."""
 
 
 def _root():
@@ -41,7 +58,7 @@ def _directory(execution_id):
     return directory
 
 
-def _lock_lifetime():
+def _legacy_lock_lifetime():
     try:
         duration = float(settings.GROQ_TIMEOUT_SECONDS) + float(settings.EXECUTION_TIMEOUT_SECONDS) + 60
         if not math.isfinite(duration):
@@ -51,7 +68,53 @@ def _lock_lifetime():
     return max(900, settings.ARTIFACT_TTL_SECONDS, duration)
 
 
-def cleanup_expired():
+def _legacy_lock_is_held(path):
+    try:
+        metadata = path.lstat()
+    except FileNotFoundError:
+        return False
+    if stat.S_ISREG(metadata.st_mode) and time.time() - metadata.st_mtime > _legacy_lock_lifetime():
+        path.unlink(missing_ok=True)
+        return False
+    return True
+
+
+def _lock_descriptor(descriptor, *, blocking=False):
+    if os.name == 'nt':
+        mode = msvcrt.LK_LOCK if blocking else msvcrt.LK_NBLCK
+        msvcrt.locking(descriptor, mode, 1)
+    else:
+        mode = fcntl.LOCK_EX if blocking else fcntl.LOCK_EX | fcntl.LOCK_NB
+        fcntl.flock(descriptor, mode)
+
+
+@contextmanager
+def _lock_changes(root):
+    """Serialize changes to lock files with a persistent guard file."""
+    guard = os.open(root / '.run-locks.guard', os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        _lock_descriptor(guard, blocking=True)
+        yield
+    finally:
+        os.close(guard)
+
+
+def _remove_abandoned_lock(path):
+    """Probe and unlink an abandoned lock while holding the guard."""
+    if not path.is_file(follow_symlinks=False):
+        return False
+    with path.open('r+b') as stream:
+        try:
+            _lock_descriptor(stream.fileno())
+        except OSError as exc:
+            if exc.errno in (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK):
+                return False
+            raise
+    path.unlink(missing_ok=True)
+    return True
+
+
+def cleanup_expired(*, include_locks=True):
     """Delete expired runs, abandoned writes, and stale locks within the private root."""
     root = _root()
     now = time.time()
@@ -60,11 +123,14 @@ def cleanup_expired():
         if path.is_symlink():
             continue
         try:
-            age = now - path.stat().st_mtime
-            if path.is_file() and path.suffix == '.lock':
-                if age > _lock_lifetime():
-                    path.unlink(missing_ok=True)
+            if include_locks and _RUN_LOCK_NAME.fullmatch(path.name):
+                with _lock_changes(root):
+                    _remove_abandoned_lock(path)
+            elif include_locks and _LEGACY_LOCK_NAME.fullmatch(path.name):
+                with _lock_changes(root):
+                    _legacy_lock_is_held(path)
             elif path.is_dir() and (re.fullmatch(r'[0-9a-f]{32}', path.name) or path.name.startswith('.writing-')):
+                age = now - path.stat().st_mtime
                 if age > settings.ARTIFACT_TTL_SECONDS and path.resolve().parent == root:
                     shutil.rmtree(path)
                     removed += 1
@@ -75,18 +141,30 @@ def cleanup_expired():
 
 @contextmanager
 def run_lock(owner):
-    """Atomic file creation prevents concurrent runs for the same browser session."""
-    cleanup_expired()
-    lock = _root() / f'{_owner_hash(owner)}.lock'
-    token = secrets.token_hex(16)
-    descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    try:
-        with os.fdopen(descriptor, 'w') as stream:
-            stream.write(token)
-        yield
-    finally:
-        if lock.exists() and not lock.is_symlink() and lock.read_text() == token:
-            lock.unlink(missing_ok=True)
+    """Hold a session lock until the run finishes or the worker exits."""
+    root = _root()
+    owner_hash = _owner_hash(owner)
+    lock = root / f'{owner_hash}.run-lock'
+    with ExitStack() as held:
+        with _lock_changes(root):
+            if _legacy_lock_is_held(root / f'{owner_hash}.lock'):
+                raise RunInProgressError
+            try:
+                descriptor = os.open(lock, _CREATE_LOCK, 0o600)
+            except FileExistsError:
+                if not _remove_abandoned_lock(lock):
+                    raise RunInProgressError from None
+                descriptor = os.open(lock, _CREATE_LOCK, 0o600)
+            held.callback(os.close, descriptor)
+            _lock_descriptor(descriptor)
+        try:
+            cleanup_expired(include_locks=False)
+            yield
+        finally:
+            with _lock_changes(root):
+                # Windows requires closing the descriptor before unlinking the file.
+                held.close()
+                lock.unlink(missing_ok=True)
 
 
 def save_result(result, source, owner):

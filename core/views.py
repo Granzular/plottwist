@@ -126,7 +126,7 @@ def run(request):
             if result['python_code']:
                 result = artifacts.save_result(result, source, owner)
                 request.session['plottwist_last_run'] = result['execution_id']
-    except FileExistsError:
+    except artifacts.RunInProgressError:
         result = workflow.empty_result(error='A run is already in progress. Please wait.', error_code='busy')
     except (OSError, ValueError):
         result.update(

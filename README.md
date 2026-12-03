@@ -311,14 +311,17 @@ session stores only an opaque owner token and last execution ID, with no plots,
 generated code, or new database models. Files survive separate requests/processes
 and server restarts within their lifetime. Atomic directory renaming prevents
 partially written runs from becoming visible. Exclusive owner-specific lock
-files reject concurrent runs from the same established browser session.
+files reject concurrent runs from the same established browser session. When
+Django finds an abandoned lock, the same request reclaims it and proceeds.
+[Run lock recovery](docs/run-locks.md)
 
 Every image/download read checks the session owner and fixed creation-time
 expiration. Unknown, expired, unauthorized results and invalid individual figure
 indices return 404. Invalid combined selections return 400 after ownership is
 checked. Knowing another execution's UUID is insufficient for access. Expired
-results are deleted on access, and new runs clean expired directories and stale
-locks. To remove expired artifacts while the application is idle, run or schedule:
+results are deleted on access, and new runs clean expired directories. To remove
+expired artifacts and abandoned run locks while the application is idle, run or
+schedule the cleanup command.
 
 ```bash
 uv run python manage.py cleanup_artifacts

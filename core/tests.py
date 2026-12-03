@@ -1552,7 +1552,7 @@ class WorkflowTests(TestCase):
         self.assertEqual(self.client.get(reverse('core:download_matlab', args=[uuid4()])).status_code, 404)
         with patch('core.artifacts.time.time', return_value=time.time() + 901):
             self.assertEqual(self.client.get(url).status_code, 404)
-        self.assertEqual(list(Path(self.temporary.name).iterdir()), [])
+        self.assertEqual(os.listdir(self.temporary.name), ['.run-locks.guard'])
         self.assertEqual(self.client.get(reverse('core:home')).status_code, 200)
         self.assertNotIn('plottwist_last_run', self.client.session)
 
@@ -1756,11 +1756,55 @@ class WorkflowTests(TestCase):
     def test_duplicate_request_is_rejected_while_session_lock_is_held(self):
         owner = self.client.session['plottwist_owner']
         with artifacts.run_lock(owner):
+            lock = next(Path(self.temporary.name).glob('*.run-lock'))
+            old_time = time.time() - artifacts._legacy_lock_lifetime() - 1
+            os.utime(lock, (old_time, old_time))
+            self.assertEqual(artifacts.cleanup_expired(), 0)
+            self.assertTrue(lock.exists())
             response = self.post()
             self.assertEqual(response.status_code, 409)
             self.assertEqual(response.json()['error_code'], 'busy')
-        self.assertEqual(list(Path(self.temporary.name).glob('*.lock')), [])
+        self.assertFalse(lock.exists())
         self.translate.assert_not_called()
+
+    def test_run_reclaims_a_lock_left_by_a_worker_exit(self):
+        owner = self.client.session['plottwist_owner']
+        script = textwrap.dedent('''
+            import os
+            from pathlib import Path
+            import sys
+
+            from django.conf import settings
+
+            settings.configure(EXECUTION_ARTIFACT_ROOT=Path(sys.argv[1]), ARTIFACT_TTL_SECONDS=900)
+            from core.artifacts import run_lock
+
+            with run_lock(sys.argv[2]):
+                os._exit(0)
+        ''')
+        subprocess.run([sys.executable, '-c', script, self.temporary.name, owner], check=True, timeout=15)
+        lock = next(Path(self.temporary.name).glob('*.run-lock'))
+
+        response = self.post()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['stage'], 'complete')
+        self.assertFalse(lock.exists())
+        self.translate.assert_called_once()
+
+    def test_legacy_run_lock_is_honored_until_expiry(self):
+        owner = self.client.session['plottwist_owner']
+        lock = Path(self.temporary.name) / f'{artifacts._owner_hash(owner)}.lock'
+        lock.write_text('a' * 32)
+        response = self.post()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()['error_code'], 'busy')
+        self.translate.assert_not_called()
+
+        old_time = time.time() - artifacts._legacy_lock_lifetime() - 1
+        os.utime(lock, (old_time, old_time))
+        self.assertEqual(self.post().status_code, 200)
+        self.assertFalse(lock.exists())
 
     def test_all_individual_download_formats_and_headers(self):
         result = self.post().json()
@@ -1886,7 +1930,7 @@ class WorkflowTests(TestCase):
                     {'selection': '1', 'indices': ['0']},
                 )
                 self.assertEqual(response.status_code, 404)
-            self.assertEqual(list(Path(self.temporary.name).iterdir()), [])
+            self.assertEqual(os.listdir(self.temporary.name), ['.run-locks.guard'])
 
     def test_figures_and_exports_are_session_private(self):
         result = self.post().json()
@@ -1915,7 +1959,7 @@ class WorkflowTests(TestCase):
         with patch('core.artifacts.time.time', return_value=future):
             response = self.client.get(reverse('core:download_python', args=[result['execution_id']]))
             self.assertEqual(response.status_code, 404)
-        self.assertEqual(list(Path(self.temporary.name).iterdir()), [])
+        self.assertEqual(os.listdir(self.temporary.name), ['.run-locks.guard'])
 
     def test_export_errors_are_safe(self):
         result = self.post().json()
@@ -1951,7 +1995,7 @@ class WorkflowTests(TestCase):
             artifacts.load_result('../outside', owner)
         with patch('core.artifacts.time.time', return_value=time.time() + 901):
             self.assertEqual(artifacts.cleanup_expired(), 1)
-        self.assertEqual(list(Path(self.temporary.name).iterdir()), [])
+        self.assertEqual(os.listdir(self.temporary.name), ['.run-locks.guard'])
 
     def test_timeouts_and_unexpected_service_errors_keep_the_correct_stage(self):
         self.translate.return_value.update(success=False, error='Translation timed out.', python_code='')
@@ -1985,7 +2029,7 @@ class WorkflowTests(TestCase):
         self.assertNotIn('private execution details', str(logs.output))
 
     def test_storage_failure_does_not_misrepresent_translation_or_drop_code(self):
-        with patch('core.views.artifacts.save_result', side_effect=OSError('private filesystem')):
+        with patch('core.views.artifacts.save_result', side_effect=FileExistsError('private filesystem')):
             response = self.post()
         self.assertEqual(response.status_code, 503)
         result = response.json()
