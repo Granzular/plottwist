@@ -131,3 +131,16 @@ response with DEBUG enabled.
 
 An earlier full suite run of 164 tests had two browser tests with 26 failures,
 all reproduced against an isolated copy of the checked-in baseline.
+
+## Generated figure spacing
+
+The translation prompt calls for a layout pass on each completed figure before
+rendering or saving. It prefers `fig.tight_layout()` and allows
+`plt.tight_layout()` for the current figure. It reserves `fig.subplots_adjust()`
+for additional spacing when needed and uses a single layout engine per figure.
+The prompt requires preserving MATLAB's figure order, subplot arrangement, and
+plot content, with figure resizing allowed when needed for readability.
+
+Django's system check and all 70 translation and workflow tests passed. The
+layout test checks the prompt text, and the request test checks the system
+message sent through the mocked Groq SDK.

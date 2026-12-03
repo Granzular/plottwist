@@ -176,10 +176,21 @@ Use the following DSP equivalents while preserving MATLAB behavior.
 
 Preserve figure count and creation order. A source that creates five distinct
 figures should produce five distinct Python figures in the same order. Reuse
-existing figures when MATLAB selects them again. Preserve subplot arrangements,
-plot types, titles, labels, legends, grid, hold behavior, and any specified axis
-limits, scales, or aspect ratios. Preserve meaningful reference elements and the
-plotting intent when a plot needs to be constructed explicitly. Leave figures
+existing figures when MATLAB selects them again. Preserve the number and
+arrangement of subplots, plot types and data, titles, axis labels, legends,
+annotations, grid, hold behavior, and any specified axis limits, scales, or
+aspect ratios. Preserve reference lines and other plotting elements even when
+constructing plots explicitly.
+
+For each figure, apply layout after constructing its subplots and adding their
+titles, labels, legends, and annotations. Do this before the figure is rendered
+or saved. Use fig.tight_layout() by default, or plt.tight_layout() when the
+intended figure is current. Use enough vertical and horizontal spacing between
+subplots to keep subplot titles, axis labels, tick labels, and legends readable
+and free of overlap. Keep the intended figure dimensions unless resizing is
+needed for readability. Use fig.subplots_adjust() only when additional manual
+spacing is needed and the layout engine supports it. If constrained_layout=True
+is needed, use it as the only layout engine for that figure. Leave figures
 available for later rendering and do not call plt.show().
 
 Use warnings for genuine approximations, unsupported behavior, or semantic
@@ -188,7 +199,6 @@ If an essential operation cannot be translated faithfully, return an empty
 python_code and warnings explaining why. Never replace unsupported behavior with
 plausible-looking results or placeholder code.
 Do not run code, perform file/network/system operations, or export figures.
-generated code should produce individually spaced plots or figures. favor flags like constrained_layout=True
 """
 
 TRANSLATION_SCHEMA = {

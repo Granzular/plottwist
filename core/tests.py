@@ -200,6 +200,23 @@ class TranslationTests(SimpleTestCase):
             with self.subTest(instruction=instruction):
                 self.assertIn(instruction, prompt)
 
+    def test_prompt_requires_per_figure_layout(self):
+        prompt = ' '.join(TRANSLATION_INSTRUCTIONS.split())
+        for instruction in (
+            'the number and arrangement of subplots',
+            'For each figure, apply layout after constructing its subplots',
+            'before the figure is rendered or saved',
+            'Use fig.tight_layout() by default',
+            'plt.tight_layout() when the intended figure is current',
+            'vertical and horizontal spacing between subplots',
+            'subplot titles, axis labels, tick labels, and legends readable and free of overlap',
+            'Keep the intended figure dimensions unless resizing is needed for readability',
+            'Use fig.subplots_adjust() only when additional manual spacing is needed',
+            'If constrained_layout=True is needed, use it as the only layout engine',
+        ):
+            with self.subTest(instruction=instruction):
+                self.assertIn(instruction, prompt)
+
     def test_prompt_retains_matlab_semantics_and_names_dsp_equivalents(self):
         prompt = ' '.join(TRANSLATION_INSTRUCTIONS.split())
         for instruction in (
