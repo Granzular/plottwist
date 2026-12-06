@@ -37,7 +37,7 @@ Implemented foundation:
 Planned functionality:
 
 - CSV export for supported numerical data.
-- Optional user accounts for saving generated plots.
+- Saved plot collections.
 
 ## Technology Stack
 
@@ -96,6 +96,12 @@ Set `DJANGO_SECRET_KEY` in `.env` to that value, enclosed in quotes. Django refu
 ```bash
 uv run python manage.py migrate
 ```
+
+For an existing development database created before `core.User`, follow the
+[database setup for the custom user model](docs/user-model.md#database-setup).
+
+Accounts use Django sessions, email verification codes, and optional Google sign-in.
+See [account configuration](docs/accounts.md) for SMTP, OAuth, and deployment setup.
 
 ### Start the development server
 

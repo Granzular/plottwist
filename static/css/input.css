@@ -63,6 +63,38 @@
         font-size: 14px; font-weight: 600; line-height: 1.5; text-decoration: none; cursor: pointer;
     }
     .site-button:hover { background: #254431; }
+    .account-page { width: min(100% - 32px, 480px); margin: 40px auto 56px; }
+    .account-page h1 { margin-bottom: 16px; font: 600 clamp(30px, 5vw, 40px)/1.15 var(--font-serif); }
+    .account-page :is(input, button, a):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+    .account-description { margin-bottom: 24px; color: var(--color-muted); }
+    .account-form { display: grid; gap: 16px; margin-block: 24px 8px; }
+    .account-form > button { justify-self: start; }
+    .account-field { display: grid; gap: 8px; min-width: 0; }
+    .account-field label { font-size: 14px; font-weight: 600; }
+    .account-field input:not([type="checkbox"]) {
+        width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--color-rule);
+        border-radius: 4px; background: white; font-size: 16px;
+    }
+    .account-field:has(input[type="checkbox"]) { grid-template-columns: auto 1fr; align-items: start; }
+    .account-field:has(input[type="checkbox"]) label { grid-column: 2; }
+    .account-field input[type="checkbox"] { grid-area: 1 / 1; width: 18px; height: 18px; margin: 2px 4px; }
+    .account-field .errorlist { grid-column: 1 / -1; }
+    .account-page .errorlist { color: #9b2424; font-size: 14px; }
+    .account-page .errorlist + .errorlist { margin-top: 8px; }
+    .account-help { color: var(--color-muted); font-size: 13px; }
+    .account-help ul { padding-inline-start: 16px; list-style: disc; }
+    .account-notice { margin-block: 16px; padding: 12px; border: 1px solid var(--color-rule); border-radius: 4px; }
+    .account-notice.error { color: #9b2424; border-color: #d89b9b; }
+    .account-links { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 12px; }
+    .account-google, .account-delete { padding-top: 16px; margin-top: 16px; border-top: 1px solid var(--color-rule); }
+    .account-page .account-outline { color: var(--color-accent); background: transparent; }
+    .account-page .account-outline:hover { background: var(--color-surface); }
+    .account-page .account-danger { background: #942525; border-color: #942525; }
+    .account-page .account-danger:hover { background: #751919; }
+    .account-details > div { border-bottom: 1px solid var(--color-rule); padding-block: 12px 4px; }
+    .account-details dt { font-weight: 600; }
+    .account-details dd { overflow-wrap: anywhere; }
+    .account-delete .text-link { color: #9b2424; }
     .text-link {
         display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
         color: var(--color-accent); font-size: 14px; font-weight: 500;

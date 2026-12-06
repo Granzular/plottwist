@@ -5,13 +5,19 @@
 {% block eyebrow %}Privacy Policy{% endblock %}
 {% block page_heading %}What happens to your code.{% endblock %}
 {% block page_lede %}This policy describes the current application’s data handling. It does not promise protections or retention practices for external providers or a particular hosting environment.{% endblock %}
-{% block page_meta %}<p class="document-meta">Last updated <time datetime="2026-11-25">25 November 2026</time></p>{% endblock %}
+{% block page_meta %}<p class="document-meta">Last updated <time datetime="2026-12-06">6 December 2026</time></p>{% endblock %}
 
 {% block document_content %}
 <section>
     <h2>Information you submit</h2>
     <p>The workspace accepts MATLAB source, including comments and strings. Code can contain personal or confidential information; avoid submitting passwords, API keys, private datasets, or material you are not permitted to share.</p>
-    <p>Typing in the editor alone does not submit the code. Pressing Run sends the source to the application for validation, translation, and execution. The current workspace has no account registration, contact form, or saved execution history.</p>
+    <p>Typing in the editor alone does not submit the code. Pressing Run sends the source to the application for validation, translation, and execution. You can use the workspace without an account.</p>
+</section>
+<section>
+    <h2>Accounts and email verification</h2>
+    <p>Plottwist stores your username, email address, password hash if you set a password, and standard account and session records. Verification emails are sent through the configured mail provider. Plottwist stores verification code digests and temporary account requests to complete verification and limit abuse.</p>
+    <p>If you sign in with Google, Plottwist receives your verified email address and stores the Google account identifier so you can sign in again. It does not retain Google profile claims or OAuth tokens.</p>
+    <p>Deleting your account removes its account records and authenticated sessions. Temporary workspace results follow the separate expiration policy below.</p>
 </section>
 <section>
     <h2>Translation and Groq</h2>
@@ -36,7 +42,7 @@
     <h2>Sessions, cookies, and your browser</h2>
     <p>Opening the workspace creates an opaque owner token in a Django session. After a stored run, the session also contains its execution ID. It does not contain MATLAB source, generated Python, or image bytes.</p>
     <p>Django stores session records in the configured database, which can be SQLite or PostgreSQL. A hosted database provider may process these records if the deployment uses one. The browser’s <code>{{ session_cookie_name }}</code> cookie identifies the session; <code>{{ csrf_cookie_name }}</code> supports Django’s request protection.</p>
-    <p>Django also provides authentication and admin tables for site administration. The workspace does not register users or store source code or plots in those tables.</p>
+    <p>Django stores account and administrative records separately from temporary workspace source and plots.</p>
     <p>The configured session lifetime on this server is {{ session_cookie_age_seconds }} seconds (the Django default is two weeks). Session expiry and result expiry are separate. Expired database session rows may remain until session cleanup is run.</p>
     <p>The optional workspace tour stores only a completion or dismissal preference in browser local storage, under <code>plottwist.workspaceTour.v1</code>. It does not store source code or results there. Clearing site storage removes this preference and can make the first-use invitation appear again.</p>
     <p>The current application includes no analytics or advertising trackers. Website styles, scripts, and screenshots are served as application static assets.</p>

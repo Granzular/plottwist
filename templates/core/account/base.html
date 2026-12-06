@@ -1,0 +1,14 @@
+{% extends 'core/public/base.html' %}
+
+{% block title %}{{ title|default:"Account settings" }} · plottwist{% endblock %}
+{% block description %}Manage your Plottwist account.{% endblock %}
+
+{% block public_content %}
+<section class="account-page" aria-labelledby="account-title">
+    <h1 id="account-title">{{ title|default:"Account settings" }}</h1>
+    {% for message in messages %}
+    <p class="account-notice {{ message.tags }}" role="{% if 'error' in message.tags %}alert{% else %}status{% endif %}">{{ message }}</p>
+    {% endfor %}
+    {% block account_content %}{% endblock %}
+</section>
+{% endblock %}

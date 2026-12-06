@@ -1,11 +1,22 @@
 from django.urls import path
 from django.views.generic import TemplateView
 
-from . import views
+from . import accounts, views
 
 app_name = 'core'
 
 urlpatterns = [
+    path('account/login/', accounts.sign_in, name='login'),
+    path('account/register/', accounts.register, name='register'),
+    path('account/logout/', accounts.sign_out, name='logout'),
+    path('account/', accounts.profile, name='profile'),
+    path('account/username/', accounts.change_username, name='change_username'),
+    path('account/email/', accounts.change_email, name='change_email'),
+    path('account/password/', accounts.change_password, name='change_password'),
+    path('account/password/reset/', accounts.password_reset, name='password_reset'),
+    path('account/delete/', accounts.delete_account, name='delete_account'),
+    path('account/verify/<str:purpose>/', accounts.verify, name='verify_account_code'),
+    path('account/verify/<str:purpose>/resend/', accounts.resend, name='resend_account_code'),
     path('workspace/', views.home, name='home'),
     path(
         '',

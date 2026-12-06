@@ -17,7 +17,11 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 
+from core import social
+
 urlpatterns = [
     path('', include('core.urls')),
     path('admin/', admin.site.urls),
+    path('account/google/login/', social.google_login, name='google_login'),
+    path('account/google/login/callback/', social.google_callback, name='google_callback'),
 ]
