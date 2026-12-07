@@ -50,6 +50,11 @@ if not SECRET_KEY:
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env_flag('DJANGO_DEBUG')
 
+# Public origin for canonical URLs, sitemap entries, and social metadata.
+SITE_URL = os.getenv('SITE_URL', 'https://plottwist-7b8e.onrender.com').strip().rstrip('/')
+if not SITE_URL.startswith('https://'):
+    raise ImproperlyConfigured('SITE_URL must be an absolute HTTPS URL.')
+
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]').split(',')
@@ -109,6 +114,7 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
+    'django.contrib.sitemaps',
     'config.staticfiles.StaticFilesConfig',
     'core.apps.CoreConfig',
     'allauth',
@@ -171,6 +177,7 @@ TEMPLATES = [
         'OPTIONS': {
             'context_processors': [
                 'django.template.context_processors.request',
+                'core.context_processors.site_metadata',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
             ],

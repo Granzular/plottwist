@@ -5,6 +5,21 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="{% block description %}An academic workspace for MATLAB code, generated Python, and DSP plots.{% endblock %}">
+    {% block robots %}{% endblock %}
+    <link rel="canonical" href="{{ site_url }}{{ request.path }}">
+    <meta property="og:site_name" content="plottwist">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ site_url }}{{ request.path }}">
+    <meta property="og:title" content="{% block social_title %}plottwist — MATLAB to Python{% endblock %}">
+    <meta property="og:description" content="{% block social_description %}An academic workspace for MATLAB code, generated Python, and DSP plots.{% endblock %}">
+    <meta property="og:image" content="{{ site_url }}{% static 'media/social-preview.svg' %}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="plottwist — MATLAB to Python. Code to plots.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{% block twitter_title %}plottwist — MATLAB to Python{% endblock %}">
+    <meta name="twitter:description" content="{% block twitter_description %}An academic workspace for MATLAB code, generated Python, and DSP plots.{% endblock %}">
+    <meta name="twitter:image" content="{{ site_url }}{% static 'media/social-preview.svg' %}">
     <title>{% block title %}plottwist — MATLAB to Python{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
     <link rel="icon" href="{% static 'favicon.png' %}">

@@ -68,6 +68,7 @@ def _result_response(request, result, source=''):
             'result': public, 'matlab_code': source, 'max_source_bytes': workflow.MAX_SOURCE_BYTES,
         }, status=status)
     response['Cache-Control'] = 'private, no-store'
+    response['X-Robots-Tag'] = 'noindex, nofollow'
     return response
 
 
