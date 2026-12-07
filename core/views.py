@@ -89,6 +89,7 @@ def home(request):
         'max_source_bytes': workflow.MAX_SOURCE_BYTES,
     })
     response['Cache-Control'] = 'private, no-store'
+    response['X-Robots-Tag'] = 'noindex, nofollow'
     return response
 
 

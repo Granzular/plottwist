@@ -46,8 +46,6 @@ def robots_txt(request):
     content = (
         'User-agent: *\n'
         'Allow: /\n'
-        'Disallow: /account/\n'
-        'Disallow: /workspace/\n'
         'Disallow: /run/\n'
         'Disallow: /results/\n'
         'Disallow: /admin/\n'
