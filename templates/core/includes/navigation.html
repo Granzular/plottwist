@@ -5,12 +5,11 @@
             <img src="{% static 'media/logo.png' %}" alt="" class="footer-logo inline-flex pt-2 -mr-2" width="42" height="42">plottwist
         </a>
         <div class="site-header-actions">
-            <button id="site-menu-toggle" class="site-menu-toggle border-0 p-2" type="button"
+            <button id="site-menu-toggle" class="site-menu-toggle" type="button"
                     aria-label="Toggle navigation" aria-controls="site-links" aria-expanded="true" hidden>
                 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
                     <path d="M2 5h14M2 9h14M2 13h14"/>
                 </svg>
-                <span>Menu</span>
             </button>
             {% if user.is_authenticated %}
             <form class="site-auth-action" method="post" action="{% url 'core:logout' %}">
