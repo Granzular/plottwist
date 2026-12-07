@@ -83,6 +83,12 @@ class AccountTests(TestCase):
         self.assertEqual(set(invalid.context["form"].errors), {"email", "username", "password2"})
         self.assertEqual(len(mail.outbox), 0)
 
+    def test_field_errors_are_associated_with_their_inputs(self):
+        response = self.register(email="not-an-email")
+        self.assertContains(response, 'aria-invalid="true"')
+        self.assertContains(response, 'aria-describedby="id_email_error"')
+        self.assertContains(response, 'id="id_email_error"')
+
     def test_duplicate_requests_share_public_response_and_database_settles_conflicts(self):
         other = Client()
         self.assertRedirects(

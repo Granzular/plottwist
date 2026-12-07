@@ -17,7 +17,7 @@
             <div class="account-help" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>
             {% endif %}
             {% if field.errors %}
-            <div class="account-field-errors" role="alert">{{ field.errors }}</div>
+            <div class="account-field-errors" id="{{ field.auto_id }}_error" role="alert">{{ field.errors }}</div>
             {% endif %}
         </div>
         {% endfor %}
