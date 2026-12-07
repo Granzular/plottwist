@@ -7,18 +7,18 @@
         <h2 id="account-details-title">Account details</h2>
         <dl class="account-details">
             <div>
-                <div>
-                    <dt>Username</dt>
-                    <dd>{{ user.username }}</dd>
-                </div>
-                <a class="text-link" href="{% url 'core:change_username' %}">Change username</a>
+                <dt>Username</dt>
+                <dd>
+                    <span>{{ user.username }}</span>
+                    <a class="text-link" href="{% url 'core:change_username' %}">Change username</a>
+                </dd>
             </div>
             <div>
-                <div>
-                    <dt>Email address</dt>
-                    <dd>{{ user.email }}</dd>
-                </div>
-                <a class="text-link" href="{% url 'core:change_email' %}">Change email address</a>
+                <dt>Email address</dt>
+                <dd>
+                    <span>{{ user.email }}</span>
+                    <a class="text-link" href="{% url 'core:change_email' %}">Change email address</a>
+                </dd>
             </div>
         </dl>
     </section>
