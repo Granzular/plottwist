@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+<title id="title">plottwist — MATLAB to Python. Code to plots.</title>
+<desc id="desc">An academic workspace for DSP coursework and scientific visualization.</desc>
+<defs><pattern id="grid" width="38" height="38" patternUnits="userSpaceOnUse"><path d="M38 0H0V38" fill="none" stroke="#d8d7ca" stroke-width="1"/></pattern></defs>
+<rect width="1200" height="630" fill="#f5f1e5"/><rect width="1200" height="630" fill="url(#grid)" opacity=".42"/>
+<g fill="none" stroke-linecap="round"><path d="M75 175C75 50 330 35 510 175S945 350 1120 185C1190 120 1100 30 1000 70" stroke="#174f43" stroke-width="16"/><path d="M80 205C160 390 380 340 550 190S940 5 1115 145" stroke="#e77c32" stroke-width="12"/></g>
+<g transform="translate(710 105)"><rect width="385" height="185" rx="5" fill="#fbfaf4" stroke="#b8c3b8" stroke-width="2"/><path d="M36 20V155H360M36 52H360M36 86H360M36 120H360M100 20V155M165 20V155M230 20V155M295 20V155" fill="none" stroke="#d9ddd2" stroke-width="1"/><path d="M38 92C65 92 70 35 105 35S145 150 180 150 220 35 255 35 295 150 330 150 345 90 360 90" fill="none" stroke="#174f43" stroke-width="4"/></g>
+<g transform="translate(95 130)" fill="#536b60" font-family="monospace" font-size="20"><text y="0">01  t = linspace(0, 1, 1000);</text><text y="36">02  y = sin(2*pi*5*t);</text><text y="72">03  plot(t, y);</text></g>
+<text x="600" y="440" text-anchor="middle" fill="#153f35" font-family="Georgia,serif" font-size="104" font-weight="bold">plottwist</text><path d="M120 475H1080" stroke="#174f43" stroke-width="2"/>
+<text x="600" y="525" text-anchor="middle" fill="#174f43" font-family="Georgia,serif" font-size="35" font-style="italic">MATLAB to Python. Code to plots.</text>
+<text x="600" y="575" text-anchor="middle" fill="#536b60" font-family="Arial,sans-serif" font-size="21">A workspace for DSP coursework and scientific visualization.</text></svg>

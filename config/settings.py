@@ -22,6 +22,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / '.env')
 
+
+def env_flag(name, default='False'):
+    return os.getenv(name, default).strip().lower() in {'1', 'true', 'yes', 'on'}
+
 # Configure caches before the execution worker or PDF downloads import Matplotlib.
 # These regenerable files use the OS temporary directory, including /tmp on Render.
 for cache_variable, cache_name in (
@@ -44,7 +48,12 @@ if not SECRET_KEY:
     raise ImproperlyConfigured('Set DJANGO_SECRET_KEY in the environment or root .env file.')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DJANGO_DEBUG', 'False').strip().lower() in {'1', 'true', 'yes', 'on'}
+DEBUG = env_flag('DJANGO_DEBUG')
+
+# Public origin for canonical URLs, sitemap entries, and social metadata.
+SITE_URL = os.getenv('SITE_URL', 'https://plottwist-7b8e.onrender.com').strip().rstrip('/')
+if not SITE_URL.startswith('https://'):
+    raise ImproperlyConfigured('SITE_URL must be an absolute HTTPS URL.')
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -62,8 +71,25 @@ GROQ_RESPONSE_FORMAT = os.getenv('GROQ_RESPONSE_FORMAT', 'json_schema').strip()
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
-    'handlers': {'workflow_diagnostics': {'class': 'logging.StreamHandler'}},
+    'filters': {'redact_oauth': {'()': 'config.log_filters.RedactOAuthCallback'}},
+    'formatters': {
+        'django.server': {
+            '()': 'django.utils.log.ServerFormatter',
+            'format': '[{server_time}] {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'workflow_diagnostics': {'class': 'logging.StreamHandler'},
+        'django.server': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'django.server',
+            'filters': ['redact_oauth'],
+        },
+    },
     'loggers': {
+        'django.server': {'handlers': ['django.server'], 'level': 'INFO', 'propagate': False},
+        'django.request': {'filters': ['redact_oauth']},
         'core': {'handlers': ['workflow_diagnostics'], 'propagate': False},
         'core.translation': {'level': 'INFO'},
         'core.workflow': {'level': 'INFO'},
@@ -88,9 +114,46 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
+    'django.contrib.sitemaps',
     'config.staticfiles.StaticFilesConfig',
     'core.apps.CoreConfig',
+    'allauth',
+    'allauth.account',
+    'allauth.socialaccount',
+    'allauth.socialaccount.providers.google',
 ]
+
+AUTH_USER_MODEL = 'core.User'
+LOGIN_URL = 'core:login'
+LOGIN_REDIRECT_URL = 'core:profile'
+SESSION_COOKIE_SECURE = env_flag('DJANGO_SECURE_COOKIES')
+CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+if env_flag('DJANGO_TRUST_PROXY_HTTPS'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+ACCOUNT_TRUSTED_PROXY_IPS = {
+    value.strip() for value in os.getenv('DJANGO_TRUSTED_PROXY_IPS', '').split(',')
+    if value.strip()
+}
+
+ACCOUNT_SIGNUP_FIELDS = ['email*', 'username*', 'password1*', 'password2*']
+ACCOUNT_LOGIN_METHODS = {'username', 'email'}
+SOCIALACCOUNT_ADAPTER = 'core.social.GoogleAccountAdapter'
+SOCIALACCOUNT_LOGIN_ON_GET = False
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = False
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = False
+SOCIALACCOUNT_EMAIL_VERIFICATION = 'none'  # The adapter requires Google's verified claim.
+SOCIALACCOUNT_STORE_TOKENS = False
+GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '')
+GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET', '')
+GOOGLE_OAUTH_ENABLED = bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)
+SOCIALACCOUNT_PROVIDERS = {
+    'google': {
+        'SCOPE': ['openid', 'email'],
+        'OAUTH_PKCE_ENABLED': True,
+        'APPS': [{'client_id': GOOGLE_CLIENT_ID, 'secret': GOOGLE_CLIENT_SECRET}]
+        if GOOGLE_OAUTH_ENABLED else [],
+    },
+}
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -100,6 +163,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'allauth.account.middleware.AccountMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -113,6 +177,7 @@ TEMPLATES = [
         'OPTIONS': {
             'context_processors': [
                 'django.template.context_processors.request',
+                'core.context_processors.site_metadata',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
             ],
@@ -213,8 +278,16 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+SMTP_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+MAILERS = {'default': {'BACKEND': os.getenv('DJANGO_EMAIL_BACKEND', SMTP_BACKEND)}}
+if MAILERS['default']['BACKEND'] == SMTP_BACKEND:
+    MAILERS['default']['OPTIONS'] = {
+        'host': os.getenv('DJANGO_EMAIL_HOST', 'localhost'),
+        'port': int(os.environ['DJANGO_EMAIL_PORT']) if os.getenv('DJANGO_EMAIL_PORT') else None,
+        'username': os.getenv('DJANGO_EMAIL_HOST_USER', ''),
+        'password': os.getenv('DJANGO_EMAIL_HOST_PASSWORD', ''),
+        'use_tls': env_flag('DJANGO_EMAIL_USE_TLS'),
+        'use_ssl': env_flag('DJANGO_EMAIL_USE_SSL'),
+        'timeout': 10,
+    }
+DEFAULT_FROM_EMAIL = os.getenv('DJANGO_DEFAULT_FROM_EMAIL', 'plottwist@localhost')
