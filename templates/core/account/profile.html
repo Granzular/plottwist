@@ -1,30 +1,46 @@
 {% extends 'core/account/base.html' %}
 
 {% block account_content %}
-    <dl class="account-details">
-        <div>
-            <dt>Username</dt>
-            <dd>{{ user.username }}</dd>
-            <dd><a class="text-link" href="{% url 'core:change_username' %}">Change username</a></dd>
+    <p class="account-description">Manage your sign-in details and account access.</p>
+
+    <section class="account-details-section" aria-labelledby="account-details-title">
+        <h2 id="account-details-title">Account details</h2>
+        <dl class="account-details">
+            <div>
+                <div>
+                    <dt>Username</dt>
+                    <dd>{{ user.username }}</dd>
+                </div>
+                <a class="text-link" href="{% url 'core:change_username' %}">Change username</a>
+            </div>
+            <div>
+                <div>
+                    <dt>Email address</dt>
+                    <dd>{{ user.email }}</dd>
+                </div>
+                <a class="text-link" href="{% url 'core:change_email' %}">Change email address</a>
+            </div>
+        </dl>
+    </section>
+
+    <section class="account-security-section" aria-labelledby="account-security-title">
+        <h2 id="account-security-title">Sign-in and security</h2>
+        <div class="account-security-links">
+            {% if user.has_usable_password %}
+            <a class="text-link" href="{% url 'core:change_password' %}">Change password</a>
+            {% else %}
+            <a class="text-link" href="{% url 'core:password_reset' %}">Set a password</a>
+            {% endif %}
+            <form method="post" action="{% url 'core:logout' %}">
+                {% csrf_token %}
+                <button class="text-link" type="submit">Sign out</button>
+            </form>
         </div>
-        <div>
-            <dt>Email address</dt>
-            <dd>{{ user.email }}</dd>
-            <dd><a class="text-link" href="{% url 'core:change_email' %}">Change email address</a></dd>
-        </div>
-    </dl>
-    <div class="account-links">
-        {% if user.has_usable_password %}
-        <a class="text-link" href="{% url 'core:change_password' %}">Change password</a>
-        {% else %}
-        <a class="text-link" href="{% url 'core:password_reset' %}">Set a password</a>
-        {% endif %}
-        <form method="post" action="{% url 'core:logout' %}">
-            {% csrf_token %}
-            <button class="text-link" type="submit">Sign out</button>
-        </form>
-    </div>
-    <div class="account-delete">
-        <a class="text-link" href="{% url 'core:delete_account' %}">Delete account</a>
-    </div>
+    </section>
+
+    <section class="account-delete" aria-labelledby="account-delete-title">
+        <h2 id="account-delete-title">Delete account</h2>
+        <p>Deleting your account permanently removes your account details and sign-in access.</p>
+        <a class="text-link" href="{% url 'core:delete_account' %}">Continue to account deletion</a>
+    </section>
 {% endblock %}

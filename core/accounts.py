@@ -46,6 +46,18 @@ START_ROUTES = {
 
 
 def account_form(request, form, title, button, **context):
+    for field in form:
+        described_by = field.field.widget.attrs.get("aria-describedby", "").split()
+        if field.help_text:
+            described_by.append(f"{field.auto_id}_helptext")
+        if field.errors:
+            described_by.append(f"{field.auto_id}_error")
+            field.field.widget.attrs["aria-invalid"] = "true"
+        else:
+            field.field.widget.attrs.pop("aria-invalid", None)
+        if described_by:
+            field.field.widget.attrs["aria-describedby"] = " ".join(dict.fromkeys(described_by))
+
     return render(request, "core/account/form.html", {
         "form": form, "title": title, "button": button, **context,
     })
