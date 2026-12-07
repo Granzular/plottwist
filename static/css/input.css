@@ -22,8 +22,23 @@
     .public-content section[id] { scroll-margin-top: 32px; }
     .site-header { border-bottom: 1px solid var(--color-rule); }
     .site-header-inner {
-        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        position: relative; display: flex; align-items: center; justify-content: space-between;
         gap: 16px 32px; width: min(100% - 64px, 1240px); min-height: 88px; margin-inline: auto;
+    }
+    .site-header-actions { display: flex; align-items: center; gap: 12px; }
+    .site-auth-action { flex-shrink: 0; }
+    .site-links {
+        position: absolute; top: calc(100% - 8px); right: 0; z-index: 20;
+        display: grid; gap: 2px; width: min(280px, calc(100vw - 32px));
+        padding: 8px; border: 1px solid var(--color-rule); border-radius: 4px;
+        background: var(--color-paper); box-shadow: 0 12px 28px rgb(34 42 36 / 12%);
+    }
+    .site-links a {
+        display: flex; align-items: center; min-height: 44px; padding: 8px 12px;
+        border-radius: 3px; color: var(--color-muted); font-size: 14px; text-decoration: none;
+    }
+    .site-links a:hover, .site-links a[aria-current="page"] {
+        color: var(--color-accent); background: var(--color-surface); text-decoration: none;
     }
     .site-wordmark {
         display: inline-flex; align-items: center; min-height: 44px; color: var(--color-accent);
@@ -40,8 +55,13 @@
     }
     .site-menu-toggle {
         display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-        min-height: 44px; padding: 8px 12px; border: 0; outline: none; box-shadow: none;
-        border-radius: 4px; color: var(--color-accent); font-size: 14px; cursor: pointer;
+        min-height: 44px; padding: 8px 12px; border: 1px solid var(--color-rule);
+        border-radius: 4px; background: transparent; color: var(--color-accent);
+        font-size: 14px; cursor: pointer;
+    }
+    .site-menu-toggle:hover { background: var(--color-surface); }
+    .site-menu-toggle:focus-visible, .site-auth-action:focus-visible {
+        outline: 2px solid var(--color-accent); outline-offset: 3px;
     }
     .site-menu-toggle:focus-visible svg { stroke-width: 2.5; }
     .site-header-compact .site-header-inner { width: calc(100% - 64px); max-width: 1536px; min-height: 56px; }
@@ -275,7 +295,7 @@
     .site-header-inner { min-height: 72px; gap: 0 16px; padding-block: 12px; }
     .site-header-compact .site-header-inner { width: calc(100% - 32px); }
     .site-wordmark { font-size: 28px; }
-    .site-links { flex-basis: 100%; gap: 0 24px; padding-block: 8px; border-top: 1px solid var(--color-rule); }
+    .site-links { top: calc(100% - 4px); }
     .landing-hero { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-block: 48px; }
     .hero-copy h1 { font-size: clamp(38px, 10.5vw, 56px); letter-spacing: -1.5px; }
     .hero-copy .eyebrow { font-size: 11px; letter-spacing: .7px; }
