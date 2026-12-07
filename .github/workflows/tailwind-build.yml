@@ -25,15 +25,18 @@ jobs:
 
     steps:
       - name: Check out triggering branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "22"
 
+      - name: Install Tailwind CSS and CLI
+        run: npm install --no-save --no-package-lock tailwindcss@4.1.18 @tailwindcss/cli@4.1.18
+
       - name: Build Tailwind CSS
-        run: npx --yes --package @tailwindcss/cli@4.1.18 tailwindcss -i ./static/css/input.css -o ./static/css/app.css
+        run: ./node_modules/.bin/tailwindcss -i ./static/css/input.css -o ./static/css/app.css
 
       - name: Commit generated stylesheet
         run: |
