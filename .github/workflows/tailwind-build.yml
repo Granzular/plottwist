@@ -32,21 +32,32 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install Tailwind CSS and CLI
-        run: npm install --no-save --no-package-lock tailwindcss@4.1.18 @tailwindcss/cli@4.1.18
+      - name: Install CSS and JavaScript build tools
+        run: npm install --no-save --no-package-lock tailwindcss@4.1.18 @tailwindcss/cli@4.1.18 esbuild@0.25.12
 
-      - name: Build Tailwind CSS
-        run: ./node_modules/.bin/tailwindcss -i ./static/css/input.css -o ./static/css/app.css
+      - name: Build minified CSS
+        run: ./node_modules/.bin/tailwindcss -i ./static/css/input.css -o ./static/css/app.css --minify
+
+      - name: Build minified JavaScript
+        run: |
+          ./node_modules/.bin/esbuild \
+            static/js/navigation.js \
+            static/js/theme.js \
+            static/js/account-forms.js \
+            static/js/hero-animation.js \
+            static/js/workspace-tour.js \
+            static/js/workspace.js \
+            --minify --target=es2020 --outdir=static/js/dist
 
       - name: Commit generated stylesheet
         run: |
-          if git diff --quiet -- static/css/app.css; then
+          if git diff --quiet -- static/css/app.css static/js/dist; then
             echo "Generated stylesheet is already up to date."
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add static/css/app.css
+          git add static/css/app.css static/js/dist
           git commit -m "chore(styles): rebuild generated Tailwind CSS"
           git push
