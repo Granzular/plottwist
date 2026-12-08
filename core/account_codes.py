@@ -139,12 +139,12 @@ def send_code(purpose, email, ip, *, user=None, payload=None, replaces=None):
     if not sent:
         if not delivery_error_logged:
             logger.error(
-            "Account-code email provider did not accept the message",
-            extra={
-                "purpose": purpose,
-                "email_provider": settings.EMAIL_PROVIDER,
-                "exception_type": "-",
-                "provider_code": "-",
+                "Account-code email provider did not accept the message",
+                extra={
+                    "purpose": purpose,
+                    "email_provider": settings.EMAIL_PROVIDER,
+                    "exception_type": "-",
+                    "provider_code": "-",
                     "error": "Email backend returned 0; no exception was raised.",
                 },
             )
