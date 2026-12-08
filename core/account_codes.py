@@ -119,6 +119,7 @@ def send_code(purpose, email, ip, *, user=None, payload=None, replaces=None):
     except Exception as exc:
         provider_code = (
             getattr(exc, "smtp_code", None)
+            or getattr(exc, "provider_code", None)
             or getattr(exc, "status_code", None)
             or getattr(exc, "code", None)
         )
@@ -134,7 +135,28 @@ def send_code(purpose, email, ip, *, user=None, payload=None, replaces=None):
         )
         sent = 0
     if not sent:
+        logger.error(
+            "Account-code email provider did not accept the message",
+            extra={
+                "purpose": purpose,
+                "email_provider": settings.EMAIL_PROVIDER,
+                "exception_type": "-",
+                "provider_code": "-",
+                "error": "Email backend returned 0; no exception was raised.",
+            },
+        )
         AccountCode.objects.filter(pk=challenge.pk).update(digest="", payload={})
+    else:
+        logger.info(
+            "Account-code email accepted by provider",
+            extra={
+                "purpose": purpose,
+                "email_provider": settings.EMAIL_PROVIDER,
+                "exception_type": "-",
+                "provider_code": "-",
+                "error": "-",
+            },
+        )
     return challenge, bool(sent)
 
 
