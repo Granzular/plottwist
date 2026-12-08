@@ -126,7 +126,7 @@ def send_code(purpose, email, ip, *, user=None, payload=None, replaces=None):
         )
         sent = 0
     if not sent:
-        AccountCode.objects.filter(pk=challenge.pk).update(digest="")
+        AccountCode.objects.filter(pk=challenge.pk).update(digest="", payload={})
     return challenge, bool(sent)
 
 
