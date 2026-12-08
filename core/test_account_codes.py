@@ -32,14 +32,14 @@ class AccountCodeEmailLoggingTests(TestCase):
     ):
         with self.assertLogs("core.account_codes", level="ERROR") as captured:
             challenge, sent = account_codes.send_code(
-                "signup", "person@example.com", "127.0.0.1"
+                "signup", "person@example.com", "127.0.0.1",
+                payload={"username": "person", "password": "encoded-password-hash"},
             )
 
         self.assertFalse(sent)
-        self.assertEqual(
-            AccountCode.objects.get(pk=challenge.pk).digest,
-            "",
-        )
+        failed_challenge = AccountCode.objects.get(pk=challenge.pk)
+        self.assertEqual(failed_challenge.digest, "")
+        self.assertEqual(failed_challenge.payload, {})
 
         output = "\n".join(captured.output)
         self.assertIn("SMTPAuthenticationError", output)
