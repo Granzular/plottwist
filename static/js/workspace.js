@@ -36,6 +36,7 @@ hljs.registerLanguage("python", python);
         {tag: tags.number, class: "cm-syntax-number"},
         {tag: tags.operator, class: "cm-syntax-operator"},
         {tag: tags.variableName, class: "cm-syntax-variable"},
+        {tag: tags.standard(tags.variableName), class: "cm-syntax-builtin"},
         {tag: tags.typeName, class: "cm-syntax-type"},
         {tag: tags.bool, class: "cm-syntax-constant"},
     ]);

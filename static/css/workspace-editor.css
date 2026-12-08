@@ -84,6 +84,8 @@
 #python-code .hljs-title.function_,
 #python-code .hljs-built_in { color: #315f83; }
 
+.matlab-editor .cm-syntax-builtin { color: #315f83; font-weight: 600; }
+
 #python-code code.hljs {
     display: block;
     overflow-wrap: normal;
@@ -118,6 +120,7 @@ html[data-theme="dark"] .matlab-editor .cm-syntax-number,
 html[data-theme="dark"] #python-code .hljs-number { color: #8cc4df; }
 
 html[data-theme="dark"] .matlab-editor .cm-syntax-variable,
+html[data-theme="dark"] .matlab-editor .cm-syntax-builtin,
 html[data-theme="dark"] #python-code .hljs-title,
 html[data-theme="dark"] #python-code .hljs-title.function_,
 html[data-theme="dark"] #python-code .hljs-built_in { color: #9dc6e6; }
