@@ -403,9 +403,17 @@ class PublicWebsiteBrowserTests(StaticLiveServerTestCase):
         self.assertLessEqual(state['right'], state['width'])
         self.assertLessEqual(state['bottom'], state['height'])
 
+    def _set_source(self, source):
+        self.devtools.evaluate(f'''
+            const editor = document.querySelector('#matlab-editor-input');
+            editor.focus();
+            document.execCommand('selectAll', false, null);
+            document.execCommand('insertText', false, {json.dumps(source)});
+        ''')
+
     def _run(self, source):
-        self.assertTrue(self.devtools.evaluate(f'''
-            document.querySelector('#matlab-code').value = {json.dumps(source)};
+        self._set_source(source)
+        self.assertTrue(self.devtools.evaluate('''
             document.querySelector('#run-form').requestSubmit();
             document.querySelector('#run-button').disabled;
         '''))
@@ -442,8 +450,8 @@ class PublicWebsiteBrowserTests(StaticLiveServerTestCase):
         self._assert_tour(1)
         self.assertEqual(self.devtools.evaluate('document.activeElement.id'), 'tour-next')
         # The source remains accessible while the nonmodal tour is open.
-        self.devtools.evaluate('document.querySelector("#matlab-code").focus()')
-        self.assertEqual(self.devtools.evaluate('document.activeElement.id'), 'matlab-code')
+        self.devtools.evaluate('document.querySelector("#matlab-editor-input").focus()')
+        self.assertEqual(self.devtools.evaluate('document.activeElement.id'), 'matlab-editor-input')
         self.assertFalse(self.devtools.evaluate('document.querySelector("#matlab-code").readOnly'))
         for step in range(2, 8):
             self._click('#tour-next')
@@ -493,7 +501,8 @@ class PublicWebsiteBrowserTests(StaticLiveServerTestCase):
                 document.querySelector('#python-panel .download-link'),
                 document.querySelector('[data-figure-index="0"] .download-link')];
             const output = [];
-            document.querySelector('#matlab-code').value = '% unsubmitted changes';
+            const editor = document.querySelector('#matlab-editor-input');
+            editor.focus(); document.execCommand('selectAll'); document.execCommand('insertText', false, '% unsubmitted changes');
             for (const link of links) {
                 const response = await fetch(link.href);
                 const data = await response.arrayBuffer();
@@ -581,7 +590,8 @@ class PublicWebsiteBrowserTests(StaticLiveServerTestCase):
         self._navigate('/workspace/')
         self.assertTrue(self.devtools.evaluate('document.querySelector("#tour-replay").hidden'))
         self.assertTrue(self.devtools.evaluate('document.querySelector("#tour-invitation").hidden'))
-        self.devtools.evaluate('document.querySelector("#matlab-code").value = "NO_FIGURES"; document.querySelector("#run-form").requestSubmit()')
+        self._set_source("NO_FIGURES")
+        self.devtools.evaluate('document.querySelector("#run-form").requestSubmit()')
         self._wait('location.pathname === "/run/" && document.readyState === "complete"', timeout=90)
         self.assertTrue(self.devtools.evaluate('document.querySelector("#results").textContent.includes("Execution completed without figures")'))
         self._assert_no_script_or_static_errors()

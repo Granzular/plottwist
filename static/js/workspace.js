@@ -1,3 +1,15 @@
+import { EditorState, Compartment } from "@codemirror/state";
+import { EditorView, keymap, lineNumbers } from "@codemirror/view";
+import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { bracketMatching, HighlightStyle, StreamLanguage, indentOnInput, syntaxHighlighting } from "@codemirror/language";
+import { octave } from "@codemirror/legacy-modes/mode/octave";
+import { tags } from "@lezer/highlight";
+import hljs from "highlight.js/lib/core";
+import python from "highlight.js/lib/languages/python";
+import "../css/workspace-editor.css";
+
+hljs.registerLanguage("python", python);
+
 (() => {
     const form = document.querySelector('#run-form');
     const source = document.querySelector('#matlab-code');
@@ -9,6 +21,66 @@
     const matlabDownload = document.querySelector('#matlab-download');
     const matlabDownloadHelp = document.querySelector('#matlab-download-help');
     let running = false;
+    let editorView = null;
+    const editable = new Compartment();
+
+    const focusSource = () => editorView ? editorView.focus() : source.focus();
+    const setEditorEditable = (value) => {
+        if (editorView) editorView.dispatch({effects: editable.reconfigure(EditorView.editable.of(value))});
+    };
+
+    const matlabHighlight = HighlightStyle.define([
+        {tag: tags.comment, class: "cm-syntax-comment"},
+        {tag: tags.keyword, class: "cm-syntax-keyword"},
+        {tag: tags.string, class: "cm-syntax-string"},
+        {tag: tags.number, class: "cm-syntax-number"},
+        {tag: tags.operator, class: "cm-syntax-operator"},
+        {tag: tags.variableName, class: "cm-syntax-variable"},
+        {tag: tags.standard(tags.variableName), class: "cm-syntax-builtin"},
+        {tag: tags.typeName, class: "cm-syntax-type"},
+        {tag: tags.bool, class: "cm-syntax-constant"},
+    ]);
+
+    const editorHost = document.querySelector('#matlab-editor');
+    if (editorHost) {
+        editorView = new EditorView({
+            state: EditorState.create({
+                doc: source.value,
+                extensions: [
+                    lineNumbers(),
+                    history(),
+                    indentOnInput(),
+                    bracketMatching(),
+                    keymap.of([...defaultKeymap, ...historyKeymap]),
+                    StreamLanguage.define(octave),
+                    syntaxHighlighting(matlabHighlight),
+                    editable.of(EditorView.editable.of(true)),
+                    EditorView.contentAttributes.of({
+                        "id": "matlab-editor-input",
+                        "aria-label": "MATLAB source",
+                        "aria-describedby": "source-help run-help",
+                        "spellcheck": "false",
+                        "autocapitalize": "off",
+                        "autocomplete": "off",
+                    }),
+                    EditorView.updateListener.of((update) => {
+                        if (update.docChanged) {
+                            source.value = update.state.doc.toString();
+                            updateCopyControls();
+                        }
+                    }),
+                ],
+            }),
+            parent: editorHost,
+        });
+        source.hidden = true;
+        source.required = false;
+    }
+
+    const highlightPython = () => {
+        const code = results.querySelector('#python-code code.language-python');
+        if (code && !code.dataset.highlighted) hljs.highlightElement(code);
+    };
 
     const copyTimers = new WeakMap();
     const copying = new WeakSet();
@@ -94,6 +166,7 @@
     });
     source.addEventListener('input', updateCopyControls);
     updateCopyControls();
+    highlightPython();
 
     // The current checkboxes are the selection state. Delegated handlers survive
     // result replacement without registering another set of event listeners.
@@ -142,18 +215,21 @@
     clearSource.hidden = false;
     clearSource.addEventListener('click', () => {
         if (running) return;
-        source.value = '';
+        if (editorView) {
+            editorView.dispatch({changes: {from: 0, to: editorView.state.doc.length, insert: ''}});
+        } else source.value = '';
         updateCopyControls();
         status.textContent = 'Source cleared. Enter MATLAB code to run.';
-        source.focus();
+        focusSource();
     });
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (running) return;
+        if (editorView) source.value = editorView.state.doc.toString();
         if (!source.value.trim()) {
             status.textContent = 'Enter MATLAB source code to run.';
-            source.focus();
+            focusSource();
             return;
         }
         if (new TextEncoder().encode(source.value).length > Number(form.dataset.maxBytes)) {
@@ -166,6 +242,7 @@
         button.disabled = true;
         clearSource.disabled = true;
         source.readOnly = true;
+        setEditorEditable(false);
         results.setAttribute('aria-busy', 'true');
         label.textContent = 'Running…';
         status.textContent = 'Translating and running your code…';
@@ -186,6 +263,7 @@
             if (typeof result.html !== 'string') throw new Error('The response could not be read. Try again.');
             // HTML is rendered by Django with autoescaping; provider text is never inserted directly.
             results.innerHTML = result.html;
+            highlightPython();
             updateCopyControls();
             updateSelection();
             matlabDownload.hidden = !result.matlab_download_url;
@@ -202,6 +280,7 @@
             button.disabled = false;
             clearSource.disabled = false;
             source.readOnly = false;
+            setEditorEditable(true);
             results.removeAttribute('aria-busy');
             label.textContent = 'Run';
         }
