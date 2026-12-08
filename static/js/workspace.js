@@ -1,7 +1,7 @@
 import { EditorState, Compartment } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentOnInput } from "@codemirror/commands";
-import { bracketMatching, HighlightStyle, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
+import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { bracketMatching, HighlightStyle, StreamLanguage, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { octave } from "@codemirror/legacy-modes/mode/octave";
 import { tags } from "@lezer/highlight";
 import hljs from "highlight.js/lib/core";
