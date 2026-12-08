@@ -101,11 +101,18 @@ const path = require('node:path');
         }
         await screenshot(name);
     };
+    const setSource = async value => evaluate(`(() => {
+        const editor = document.querySelector('#matlab-editor-input');
+        editor.focus();
+        document.execCommand('selectAll', false, null);
+        document.execCommand('insertText', false, ${JSON.stringify(value)});
+        return document.querySelector('#matlab-code').value;
+    })()`);
     const run = async marker => {
         // Read the synchronous busy state before a fast response can finish
         // between separate DevTools evaluations.
-        assert.equal(await evaluate(`document.querySelector('#matlab-code').value = ${JSON.stringify(marker)};
-            document.querySelector('#run-form').requestSubmit();
+        await setSource(marker);
+        assert.equal(await evaluate(`document.querySelector('#run-form').requestSubmit();
             document.querySelector('#run-button').disabled`), true);
         await waitFor('!document.querySelector("#run-button").disabled');
         await evaluate('document.querySelectorAll("#figure-workspace img").forEach(image => image.loading = "eager")');
@@ -158,7 +165,7 @@ const path = require('node:path');
         await key('Enter', 'Enter', 13);
         assert.equal(await evaluate('document.activeElement.id'), 'workspace');
         await key('Tab', 'Tab', 9);
-        assert.equal(await evaluate('document.activeElement.id'), 'matlab-code');
+        assert.equal(await evaluate('document.activeElement.id'), 'matlab-editor-input');
         assert.ok(await evaluate('getComputedStyle(document.querySelector("#run-form")).boxShadow !== "none"'));
 
         await evaluate(`window.originalFetch = window.fetch; window.runRequests = 0;
@@ -167,7 +174,10 @@ const path = require('node:path');
                 return window.originalFetch(...args);
             };
             window.submittedSource = '% Exact source π\\n\\n  x = [1, 2];  \\nplot(x);\\n';
-            document.querySelector('#matlab-code').value = window.submittedSource;
+            const editor = document.querySelector('#matlab-editor-input');
+            editor.focus();
+            document.execCommand('selectAll', false, null);
+            document.execCommand('insertText', false, window.submittedSource);
             document.querySelector('#run-form').requestSubmit();
             document.querySelector('#run-form').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));`);
         assert.equal(await evaluate('window.runRequests'), 1);
@@ -186,12 +196,12 @@ const path = require('node:path');
         await inspectLayout('desktop', 1280, 900, false);
         await inspectLayout('mobile', 360, 800, true);
         await inspectLayout('zoom', 640, 450, false);
-        await evaluate(`window.savedSource = document.querySelector('#matlab-code').value;
-            document.querySelector('#matlab-code').value = 'x = ' + '1234567890'.repeat(100)`);
-        assert.ok(await evaluate('document.querySelector("#matlab-code").scrollWidth > document.querySelector("#matlab-code").clientWidth'));
+        await evaluate(`window.savedSource = document.querySelector('#matlab-code').value`);
+        await setSource('x = ' + '1234567890'.repeat(100));
+        assert.ok(await evaluate('document.querySelector("#matlab-editor .cm-scroller").scrollWidth > document.querySelector("#matlab-editor .cm-scroller").clientWidth'));
         assert.ok(await evaluate('document.querySelector("#python-code").scrollWidth > document.querySelector("#python-code").clientWidth'));
         assert.ok(await evaluate('document.scrollingElement.scrollWidth <= innerWidth'));
-        await evaluate('document.querySelector("#matlab-code").value = window.savedSource');
+        await setSource(await evaluate('window.savedSource'));
         await call('Emulation.setDeviceMetricsOverride', {width: 1280, height: 900, deviceScaleFactor: 1, mobile: false});
 
         await evaluate('document.querySelector("#figure-select-1").focus()');
@@ -219,7 +229,10 @@ const path = require('node:path');
             const links = [document.querySelector('#matlab-download'),
                 document.querySelector('#python-panel .download-link'),
                 ...document.querySelectorAll('[data-figure-index="1"] a')];
-            document.querySelector('#matlab-code').value = '% unsent editor changes';
+            const editor = document.querySelector('#matlab-editor-input');
+            editor.focus();
+            document.execCommand('selectAll', false, null);
+            document.execCommand('insertText', false, '% unsent editor changes');
             const checks = [];
             for (const link of links) {
                 const response = await originalFetch(link.href);
@@ -292,7 +305,7 @@ const path = require('node:path');
         }
         await click('#clear-source');
         assert.equal(await evaluate('document.querySelector("#matlab-code").value'), '');
-        assert.equal(await evaluate('document.activeElement.id'), 'matlab-code');
+        assert.equal(await evaluate('document.activeElement.id'), 'matlab-editor-input');
         await evaluate('document.querySelector("#run-form").dispatchEvent(new Event("submit", {bubbles: true, cancelable: true}))');
         assert.equal(await evaluate('window.runRequests'), 5);
         assert.ok(await evaluate('document.querySelector("#run-help").textContent.includes("Enter MATLAB source")'));
