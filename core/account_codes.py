@@ -26,7 +26,9 @@ def _safe_email_error(error):
     """Return useful transport diagnostics without logging addresses or credentials."""
     message = str(error)
     options = settings.MAILERS.get("default", {}).get("OPTIONS", {})
-    for secret in (options.get("username"), options.get("password")):
+    for secret in (
+        options.get("username"), options.get("password"), settings.BREVO_API_KEY,
+    ):
         if secret:
             message = message.replace(secret, "[redacted]")
     message = _EMAIL_ADDRESS.sub("[redacted-email]", message)
