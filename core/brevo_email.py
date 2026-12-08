@@ -14,6 +14,10 @@ BREVO_TIMEOUT_SECONDS = 10
 class BrevoAPIError(Exception):
     """Raised when Brevo's transactional email API rejects or cannot send a message."""
 
+    def __init__(self, message, *, status_code=None):
+        super().__init__(message)
+        self.status_code = status_code
+
 
 def send_via_brevo_api(*, subject, text_body, html_body, recipient):
     api_key = settings.BREVO_API_KEY
@@ -51,7 +55,7 @@ def send_via_brevo_api(*, subject, text_body, html_body, recipient):
                 raise BrevoAPIError(f"Brevo API returned HTTP {response.status}.")
             return 1
     except HTTPError as exc:
-        raise BrevoAPIError(f"Brevo API returned HTTP {exc.code}.") from exc
+        raise BrevoAPIError(f"Brevo API returned HTTP {exc.code}.", status_code=exc.code) from exc
     except URLError as exc:
         # Do not include the underlying reason: it may contain connection details.
         raise BrevoAPIError("Could not connect to the Brevo API.") from exc
