@@ -24,7 +24,7 @@ class AccountCodeEmailLoggingTests(TestCase):
     @patch(
         "core.account_codes.send_account_code",
         side_effect=SMTPAuthenticationError(
-            535, b"Authentication failed for smtp-user@example.com smtp-secret"
+            535, b"Authentication failed for person@example.com using smtp-user@example.com smtp-secret"
         ),
     )
     def test_send_failure_is_logged_without_addresses_or_credentials(
