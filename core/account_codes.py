@@ -114,6 +114,7 @@ def send_code(purpose, email, ip, *, user=None, payload=None, replaces=None):
         ).update(used_at=timezone.now(), digest="", payload={}):
             raise CodeError("This request is no longer available.")
         challenge.save()
+    delivery_error_logged = False
     try:
         sent = send_account_code(purpose, email, code)
     except Exception as exc:
@@ -134,17 +135,19 @@ def send_code(purpose, email, ip, *, user=None, payload=None, replaces=None):
             },
         )
         sent = 0
+        delivery_error_logged = True
     if not sent:
-        logger.error(
+        if not delivery_error_logged:
+            logger.error(
             "Account-code email provider did not accept the message",
             extra={
                 "purpose": purpose,
                 "email_provider": settings.EMAIL_PROVIDER,
                 "exception_type": "-",
                 "provider_code": "-",
-                "error": "Email backend returned 0; no exception was raised.",
-            },
-        )
+                    "error": "Email backend returned 0; no exception was raised.",
+                },
+            )
         AccountCode.objects.filter(pk=challenge.pk).update(digest="", payload={})
     else:
         logger.info(
