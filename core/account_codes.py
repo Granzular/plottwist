@@ -104,7 +104,7 @@ def send_code(purpose, email, ip, *, user=None, payload=None, replaces=None):
     except Exception as exc:
         # Log diagnostic metadata, not exception text, which may contain addresses
         # or provider response details.
-        provider_code = getattr(exc, "smtp_code", None) or getattr(exc, "code", None)
+        provider_code = (getattr(exc, "smtp_code", None) or getattr(exc, "status_code", None)\n                        or getattr(exc, "code", None))
         logger.exception(
             "Account-code email delivery failed",
             extra={
