@@ -10,5 +10,14 @@
     "@tailwindcss/cli": "4.1.18",
     "esbuild": "0.25.12",
     "tailwindcss": "4.1.18"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.8.1",
+    "@codemirror/language": "^6.11.0",
+    "@codemirror/legacy-modes": "^6.5.1",
+    "@codemirror/state": "^6.5.2",
+    "@codemirror/view": "^6.36.5",
+    "@lezer/highlight": "^1.2.1",
+    "highlight.js": "^11.11.1"
   }
 }
