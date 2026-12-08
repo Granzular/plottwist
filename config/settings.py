@@ -79,8 +79,25 @@ LOGGING = {
             'style': '{',
         },
     },
+    'formatters': {
+        'diagnostics': {
+            'format': (
+                '%(asctime)s %(levelname)s %(name)s: %(message)s '
+                '| provider=%(email_provider)s purpose=%(purpose)s '
+                'exception=%(exception_type)s provider_code=%(provider_code)s '
+                'error=%(error)s'
+            ),
+            'defaults': {
+                'email_provider': '-', 'purpose': '-', 'exception_type': '-',
+                'provider_code': '-', 'error': '-',
+            },
+        },
+    },
     'handlers': {
-        'workflow_diagnostics': {'class': 'logging.StreamHandler'},
+        'workflow_diagnostics': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'diagnostics',
+        },
         'django.server': {
             'class': 'logging.StreamHandler',
             'formatter': 'django.server',
