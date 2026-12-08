@@ -627,7 +627,7 @@
     position: relative;
 }
 
-/* Theme tokens and dark-surface adjustments; CI emits minified static assets. */
+/* Theme tokens and dark-surface adjustments; the npm build emits minified static assets. */
 html[data-theme="dark"] {
     color-scheme: dark;
     --color-paper: #151b17;
