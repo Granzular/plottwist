@@ -229,3 +229,7 @@ __marimo__/
 staticfiles/
 media/
 !static/media/
+
+# Generated, production-ready JavaScript bundles
+!static/js/dist/
+!static/js/dist/**
