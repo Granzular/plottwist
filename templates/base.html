@@ -21,6 +21,17 @@
     <meta name="twitter:description" content="{% block twitter_description %}An academic workspace for MATLAB code, generated Python, and DSP plots.{% endblock %}">
     <meta name="twitter:image" content="{{ site_url }}{% static 'media/social-preview.svg' %}">
     <title>{% block title %}plottwist — MATLAB to Python{% endblock %}</title>
+    <script>
+        (() => {
+            const key = 'plottwist-theme';
+            let saved = null;
+            try { saved = localStorage.getItem(key); } catch (_) {}
+            const theme = saved === 'light' || saved === 'dark'
+                ? saved
+                : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.dataset.theme = theme;
+        })();
+    </script>
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
     <link rel="icon" href="{% static 'favicon.png' %}">
     {% block head %}{% endblock %}
@@ -28,7 +39,8 @@
 <body class="min-h-screen bg-paper font-sans text-ink antialiased">
     <a href="#{% block skip_target %}workspace{% endblock %}" class="skip-link sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:rounded focus:bg-white focus:px-4 focus:py-3 focus:text-ink focus:outline-2 focus:outline-accent">{% block skip_label %}Skip to workspace{% endblock %}</a>
     {% block content %}{% endblock %}
-    <script src="{% static 'js/navigation.js' %}" defer></script>
+    <script src="{% static 'js/dist/navigation.js' %}" defer></script>
+    <script src="{% static 'js/dist/theme.js' %}" defer></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

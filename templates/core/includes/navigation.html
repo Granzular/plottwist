@@ -5,8 +5,13 @@
             <img src="{% static 'media/logo.png' %}" alt="" class="footer-logo inline-flex pt-2 -mr-2" width="42" height="42">plottwist
         </a>
         <div class="site-header-actions">
+            <button id="site-theme-toggle" class="site-theme-toggle" type="button"
+                    aria-label="Switch to dark mode" title="Switch to dark mode">
+                <svg data-theme-icon="moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 15.3A8.5 8.5 0 0 1 8.7 3.8 8.5 8.5 0 1 0 20.2 15.3Z"/></svg>
+                <svg data-theme-icon="sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+            </button>
             <button id="site-menu-toggle" class="site-menu-toggle" type="button"
-                    aria-label="Toggle navigation" aria-controls="site-links" aria-expanded="true" hidden>
+                    aria-label="Toggle navigation" aria-controls="site-links" aria-expanded="false" hidden>
                 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
                     <path d="M2 5h14M2 9h14M2 13h14"/>
                 </svg>
