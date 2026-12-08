@@ -42,15 +42,33 @@ class BrevoEmailGatewayTests(SimpleTestCase):
         self.assertEqual(urlopen.call_args.kwargs["timeout"], 10)
 
     @patch("core.brevo_email.urlopen")
-    def test_http_rejection_is_reported_without_response_body(self, urlopen):
+    def test_http_rejection_exposes_safe_provider_diagnostics(self, urlopen):
         urlopen.side_effect = HTTPError(
-            "https://api.brevo.com/v3/smtp/email", 401, "Unauthorized", {}, BytesIO(b"private response"),
+            "https://api.brevo.com/v3/smtp/email", 401, "Unauthorized", {},
+            BytesIO(b'{"code":"unauthorized","message":"Invalid API key"}'),
         )
-        with self.assertRaisesRegex(BrevoAPIError, "HTTP 401"):
+        with self.assertRaisesRegex(BrevoAPIError, "HTTP 401") as caught:
             send_via_brevo_api(
                 subject="Subject", text_body="Text", html_body="<p>HTML</p>",
                 recipient="person@example.com",
             )
+        self.assertEqual(caught.exception.status_code, 401)
+        self.assertEqual(caught.exception.provider_code, "unauthorized")
+        self.assertIn("Invalid API key", str(caught.exception))
+
+    @patch("core.brevo_email.urlopen")
+    def test_provider_error_does_not_expose_api_key(self, urlopen):
+        urlopen.side_effect = HTTPError(
+            "https://api.brevo.com/v3/smtp/email", 400, "Bad Request", {},
+            BytesIO(b'{"code":"invalid_parameter","message":"Rejected test-brevo-api-key"}'),
+        )
+        with self.assertRaises(BrevoAPIError) as caught:
+            send_via_brevo_api(
+                subject="Subject", text_body="Text", html_body="<p>HTML</p>",
+                recipient="person@example.com",
+            )
+        self.assertNotIn("test-brevo-api-key", str(caught.exception))
+        self.assertIn("[redacted]", str(caught.exception))
 
     @patch("core.brevo_email.urlopen", side_effect=URLError("private connection detail"))
     def test_connection_error_is_sanitized(self, urlopen):
