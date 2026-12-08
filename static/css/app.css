@@ -2356,3 +2356,41 @@
     }
   }
 }
+
+
+/* Account form interactions */
+.account-password-control {
+  position: relative;
+  min-width: 0;
+}
+.account-password-control input {
+  padding-right: 52px !important;
+}
+.account-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  transform: translateY(-50%);
+  border-radius: 3px;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+.account-password-toggle:hover {
+  color: var(--color-accent);
+}
+.account-password-toggle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+.account-submit:disabled {
+  opacity: .72;
+  cursor: wait;
+}
+.account-form[aria-busy="true"] .account-submit {
+  position: relative;
+}
