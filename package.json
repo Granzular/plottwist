@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build:css": "tailwindcss -i ./static/css/input.css -o ./static/css/app.css --minify",
-    "build:js": "esbuild static/js/navigation.js static/js/theme.js static/js/account-forms.js static/js/hero-animation.js static/js/workspace-tour.js static/js/workspace.js --minify --target=es2020 --outdir=static/js/dist",
+    "build:js": "esbuild static/js/navigation.js static/js/theme.js static/js/account-forms.js static/js/hero-animation.js static/js/workspace-tour.js static/js/workspace.js --bundle --format=iife --platform=browser --minify --target=es2020 --outdir=static/js/dist",
     "build": "npm run build:css && npm run build:js"
   },
   "devDependencies": {
