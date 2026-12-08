@@ -65,6 +65,8 @@
     .site-header-compact .site-header-inner { width: calc(100% - 64px); max-width: 1536px; min-height: 56px; }
     @media (min-width: 768px) {
         .site-header-inner { flex-wrap: nowrap; gap: 16px; }
+        .site-links { order: 2; }
+        .site-header-actions { order: 3; }
         .site-links, .site-header-inner.js-ready .site-links {
             position: static; display: flex; flex: 1 1 auto; align-items: center; justify-content: center;
             flex-wrap: wrap; gap: 2px; width: auto; margin: 0; padding: 0;
