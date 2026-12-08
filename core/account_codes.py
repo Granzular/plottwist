@@ -20,7 +20,7 @@ RESEND_COOLDOWN = timedelta(seconds=60)
 MAX_ATTEMPTS = 5
 
 logger = logging.getLogger(__name__)
-_EMAIL_ADDRESS = re.compile(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}")
+_EMAIL_ADDRESS = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
 
 
 def _safe_email_error(error):
