@@ -19,6 +19,20 @@ RESEND_COOLDOWN = timedelta(seconds=60)
 MAX_ATTEMPTS = 5
 logger = logging.getLogger(__name__)
 
+logger = logging.getLogger(__name__)
+_EMAIL_ADDRESS = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
+
+
+def _safe_email_error(error):
+    """Return useful transport diagnostics without logging addresses or credentials."""
+    message = str(error)
+    options = settings.MAILERS.get("default", {}).get("OPTIONS", {})
+    for secret in (options.get("username"), options.get("password")):
+        if secret:
+            message = message.replace(secret, "[redacted]")
+    message = _EMAIL_ADDRESS.sub("[redacted-email]", message)
+    return message[:500]
+
 
 def request_ip(request):
     peer = request.META.get("REMOTE_ADDR", "")
