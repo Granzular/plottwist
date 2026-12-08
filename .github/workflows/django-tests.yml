@@ -1,0 +1,51 @@
+name: Django tests
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: django-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Run Django test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      DJANGO_SECRET_KEY: ci-test-secret-key-not-used-in-production
+      DJANGO_DEBUG: "False"
+      SITE_URL: https://plottwist-7b8e.onrender.com
+      DB_ENGINE: sqlite
+      MPLBACKEND: Agg
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install project dependencies
+        run: uv sync --frozen --all-groups
+
+      - name: Run Django test suite
+        run: uv run python manage.py test
