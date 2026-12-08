@@ -142,7 +142,7 @@ class AccountTests(TestCase):
             self.client.post(self.code_url("signup"), {"code": correct}), "expired",
         )
         AccountThrottle.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
-        with patch("core.account_codes.send_mail", side_effect=OSError("private transport details")):
+        with patch("core.account_codes.send_account_code", side_effect=OSError("private transport details")):
             self.assertContains(self.client.post(resend, follow=True), "couldn’t be sent")
         self.assertFalse(self.challenge("signup").digest)
         original.refresh_from_db()

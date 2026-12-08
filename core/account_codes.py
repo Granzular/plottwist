@@ -3,13 +3,13 @@ from datetime import timedelta
 from ipaddress import ip_address
 
 from django.conf import settings
-from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.debug import sensitive_variables
 
+from .account_emails import send_account_code
 from .models import AccountCode, AccountThrottle, User
 
 
@@ -98,13 +98,7 @@ def send_code(purpose, email, ip, *, user=None, payload=None, replaces=None):
             raise CodeError("This request is no longer available.")
         challenge.save()
     try:
-        sent = send_mail(
-            "Your Plottwist verification code",
-            f"Your Plottwist code is {code}. It expires in 10 minutes. "
-            "If you did not request a code, you can ignore this email.",
-            settings.DEFAULT_FROM_EMAIL,
-            [email],
-        )
+        sent = send_account_code(purpose, email, code)
     except Exception:
         # SMTP errors can contain addresses or message data.
         sent = 0
