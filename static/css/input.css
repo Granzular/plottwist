@@ -627,7 +627,7 @@
     position: relative;
 }
 
-/* Theme tokens and dark-surface adjustments */
+/* Theme tokens and dark-surface adjustments; CI emits the minified stylesheet. */
 html[data-theme="dark"] {
     color-scheme: dark;
     --color-paper: #151b17;
