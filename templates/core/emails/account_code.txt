@@ -1,0 +1,18 @@
+{{ heading }}
+
+{{ message }}
+
+Your verification code: {{ code }}
+
+This code expires in {{ expires_in_minutes }} minutes. Enter it on the Plottwist page where you started this request.
+
+{{ security_note }}
+
+Need help? {{ contact_email }}
+
+Website: {{ site_url }}
+Contact: {{ contact_url }}
+Privacy: {{ privacy_url }}
+Terms: {{ terms_url }}
+
+This is an automated account message from Plottwist. Please do not reply directly.
