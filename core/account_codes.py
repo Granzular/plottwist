@@ -1,5 +1,4 @@
 import logging
-import re
 import secrets
 from datetime import timedelta
 from ipaddress import ip_address
@@ -18,6 +17,7 @@ from .models import AccountCode, AccountThrottle, User
 CODE_LIFETIME = timedelta(minutes=10)
 RESEND_COOLDOWN = timedelta(seconds=60)
 MAX_ATTEMPTS = 5
+logger = logging.getLogger(__name__)
 
 logger = logging.getLogger(__name__)
 _EMAIL_ADDRESS = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
@@ -115,14 +115,19 @@ def send_code(purpose, email, ip, *, user=None, payload=None, replaces=None):
         challenge.save()
     try:
         sent = send_account_code(purpose, email, code)
-    except Exception as error:
-        logger.error(
-            "Account-code email delivery failed (purpose=%s, error_type=%s, "
-            "smtp_code=%s): %s",
-            purpose,
-            type(error).__name__,
-            getattr(error, "smtp_code", None),
-            _safe_email_error(error),
+    except Exception as exc:
+        # Log diagnostic metadata, not exception text, which may contain addresses
+        # or provider response details.
+        provider_code = (getattr(exc, "smtp_code", None) or getattr(exc, "status_code", None)\n                        or getattr(exc, "code", None))
+        logger.exception(
+            "Account-code email delivery failed",
+            extra={
+                "purpose": purpose,
+                "email_provider": settings.EMAIL_PROVIDER,
+                "exception_type": type(exc).__name__,
+                "provider_code": provider_code,
+            },
+            exc_info=False,
         )
         sent = 0
     if not sent:

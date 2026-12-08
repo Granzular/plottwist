@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from django.conf import settings
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
 from .account_emails import send_account_code
 
@@ -39,6 +39,18 @@ class AccountEmailTests(SimpleTestCase):
                 self.assertIn("10 minutes", html)
                 self.assertIn("Privacy", html)
                 self.assertIn("Terms", html)
+
+    @override_settings(EMAIL_PROVIDER="brevo_api")
+    @patch("core.account_emails.send_via_brevo_api", return_value=1)
+    def test_brevo_api_gateway_receives_both_email_formats(self, send_api):
+        sent = send_account_code("signup", "person@example.com", "012345")
+
+        self.assertEqual(sent, 1)
+        kwargs = send_api.call_args.kwargs
+        self.assertEqual(kwargs["recipient"], "person@example.com")
+        self.assertEqual(kwargs["subject"], "Verify your Plottwist email")
+        self.assertIn("012345", kwargs["text_body"])
+        self.assertIn("012345", kwargs["html_body"])
 
     def test_unknown_purpose_is_rejected(self):
         with self.assertRaises(KeyError):

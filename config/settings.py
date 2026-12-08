@@ -291,3 +291,11 @@ if MAILERS['default']['BACKEND'] == SMTP_BACKEND:
         'timeout': 10,
     }
 DEFAULT_FROM_EMAIL = os.getenv('DJANGO_DEFAULT_FROM_EMAIL', 'plottwist@localhost')
+
+# Select the transactional email transport without removing the SMTP configuration.
+EMAIL_PROVIDER = os.getenv('DJANGO_EMAIL_PROVIDER', 'smtp').strip().lower()
+if EMAIL_PROVIDER not in {'smtp', 'brevo_api'}:
+    raise ImproperlyConfigured("DJANGO_EMAIL_PROVIDER must be 'smtp' or 'brevo_api'.")
+
+BREVO_API_KEY = os.getenv('BREVO_API_KEY', '')
+BREVO_SENDER_NAME = os.getenv('BREVO_SENDER_NAME', 'Plottwist')

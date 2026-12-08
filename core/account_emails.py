@@ -3,6 +3,8 @@ from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.urls import reverse
 
+from .brevo_email import send_via_brevo_api
+
 
 _EMAIL_CONTENT = {
     "signup": {
@@ -50,6 +52,14 @@ def send_account_code(purpose, email, code):
     }
     text_body = render_to_string("core/emails/account_code.txt", context)
     html_body = render_to_string("core/emails/account_code.html", context)
+
+    if settings.EMAIL_PROVIDER == "brevo_api":
+        return send_via_brevo_api(
+            subject=content["subject"],
+            text_body=text_body,
+            html_body=html_body,
+            recipient=email,
+        )
 
     message = EmailMultiAlternatives(
         subject=content["subject"],
