@@ -78,8 +78,6 @@ LOGGING = {
             'format': '[{server_time}] {message}',
             'style': '{',
         },
-    },
-    'formatters': {
         'diagnostics': {
             'format': (
                 '%(asctime)s %(levelname)s %(name)s: %(message)s '
