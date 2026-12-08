@@ -379,7 +379,7 @@ Download the pinned Tailwind v4.1.18 standalone CLI once, then rebuild after cha
 ```powershell
 New-Item -ItemType Directory -Path .tools -Force
 Invoke-WebRequest -Uri https://github.com/tailwindlabs/tailwindcss/releases/download/v4.1.18/tailwindcss-windows-x64.exe -OutFile .tools/tailwindcss.exe
-.\.tools\tailwindcss.exe -i ./static/css/input.css -o ./static/css/app.css --minify
+.\\.tools\\tailwindcss.exe -i ./static/css/input.css -o ./static/css/app.css --minify
 ```
 
 On other platforms, use the matching standalone binary from the same [Tailwind release](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.1.18) with the same input/output arguments. Add `--watch` for template development. The local `.tools/` directory is ignored by Git. Starting Django needs only the compiled CSS already in the repository.
@@ -397,14 +397,14 @@ git diff --check
 ```
 
 The named workspace route is `core:home` at `/workspace/`; the public homepage is
-`core:public_home` at `/`. Tests cover service behavior and workflow/download integration, including
-exact MATLAB/Python source downloads, selected exports and original order, private
-ownership, expiration, input validation, CSRF, duplicate requests, stage-specific
-errors, and template rendering. Public tests also check shared navigation, screenshot
-paths, guide anchors, configured retention text, and optional tour markup. Translation
-is mocked without Groq API requests; execution service tests use actual subprocesses.
-Export tests inspect real PDF/DOCX documents. Read [AGENTS.md](AGENTS.md) for project
-development rules.
+`core:public_home` at `/`. Tests cover service behavior and workflow/download
+integration, including exact MATLAB/Python source downloads, selected exports and
+original order, private ownership, expiration, input validation, CSRF, duplicate
+requests, stage-specific errors, and template rendering. Public tests also check
+shared navigation, screenshot paths, guide anchors, configured retention text,
+and optional tour markup. Translation is mocked without Groq API requests;
+execution service tests use actual subprocesses. Export tests inspect real
+PDF/DOCX documents. Read [AGENTS.md](AGENTS.md) for project development rules.
 
 The public-page and tour browser checks use an installed Chromium browser and
 Python's standard library, with no Node.js or browser package requirement:
@@ -416,8 +416,8 @@ uv run python manage.py test core.test_public core.test_public_browser
 They cover desktop/tablet/mobile/zoom layouts, mobile navigation, keyboard focus,
 tour persistence and replay, live result replacement, selected PDF/DOCX downloads,
 blocked local storage, reduced motion, and native Run without JavaScript.
-Set `PLOTTWIST_PUBLIC_SCREENSHOTS` to a local directory to retain review screenshots.
 Browser checks explicitly skip if no supported browser is installed.
+Set `PLOTTWIST_PUBLIC_SCREENSHOTS` to a local directory to retain review screenshots.
 
 `core.test_browser` uses Django's live test server, an installed Chromium browser
 (Edge, Chrome, or Chromium), and Node.js 22+ with native DevTools/WebSocket calls;
@@ -446,4 +446,4 @@ The Run workflow and downloads are integrated. Accounts, saved plots, and CSV ex
 
 ## License
 
-License not yet selected.
+plottwist is licensed under the [MIT License](LICENSE).
