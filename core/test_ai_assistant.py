@@ -105,7 +105,7 @@ class AIAssistantTests(TestCase):
 
     def test_generated_control_flow_is_not_returned_as_supported_code(self):
         self.respond({
-            "matlab_code": "for k = 1:10\\ny(k) = k;\\nend",
+            "matlab_code": "for k = 1:10\ny(k) = k;\nend",
             "explanation": "This loop generates a sequence.",
             "notes": [],
         })
