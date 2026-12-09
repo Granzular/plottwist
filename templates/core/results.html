@@ -3,12 +3,12 @@
     <details id="python-details" class="group">
         <summary class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
             <span class="flex min-w-0 items-center gap-2">
-                <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4 shrink-0 text-muted transition-transform group-open:rotate-90"><use href="{% static 'vendor/lucide/sprite.svg' %}#chevron-right"></use></svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true" class="python-disclosure-chevron size-4 shrink-0 text-muted"><use href="{% static 'vendor/lucide/sprite.svg' %}#chevron-right"></use></svg>
                 <span id="python-heading" class="text-sm font-semibold">Generated Python</span>
                 <span class="font-mono text-xs text-muted">Optional</span>
             </span>
-            <span class="shrink-0 font-mono text-xs text-accent group-open:hidden">View code</span>
-            <span class="hidden shrink-0 font-mono text-xs text-muted group-open:inline">Hide code</span>
+            <span class="python-disclosure-expand shrink-0 font-mono text-xs text-accent">View code</span>
+            <span class="python-disclosure-collapse shrink-0 font-mono text-xs text-muted">Hide code</span>
         </summary>
         <div class="border-t border-rule">
             <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2">
