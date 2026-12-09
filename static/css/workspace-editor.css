@@ -124,3 +124,28 @@ html[data-theme="dark"] .matlab-editor .cm-syntax-builtin,
 html[data-theme="dark"] #python-code .hljs-title,
 html[data-theme="dark"] #python-code .hljs-title.function_,
 html[data-theme="dark"] #python-code .hljs-built_in { color: #9dc6e6; }
+
+
+/* Compact workspace save/restore dropdown. */
+#workspace-menu-panel {
+    color: var(--color-ink, #202820);
+    background: var(--color-paper, #fff);
+    box-shadow: 0 12px 30px rgb(20 35 24 / 14%);
+}
+#workspace-name[aria-invalid="true"] {
+    border-color: #b54747;
+    box-shadow: 0 0 0 1px #b54747;
+}
+#workspace-menu-toggle[aria-expanded="true"] {
+    border-color: var(--color-accent, #31543f);
+    color: var(--color-accent, #31543f);
+    background: var(--color-surface, #f5f7f5);
+}
+html[data-theme="dark"] #workspace-menu-panel {
+    background: var(--color-paper, #202820);
+    box-shadow: 0 12px 30px rgb(0 0 0 / 35%);
+}
+html[data-theme="dark"] #workspace-name {
+    color: var(--color-ink, #f2f4f2);
+    background: var(--color-paper, #202820);
+}
