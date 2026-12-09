@@ -260,16 +260,12 @@ html[data-theme="dark"] .workspace-actions-panel { box-shadow:0 14px 36px rgb(0 
 }
 
 
-/* Keep the generated-code panel proportionate on narrow screens. */
+/* Keep expanded code and figures usable on narrow screens. */
+#python-details > summary { -webkit-tap-highlight-color: transparent; }
+#python-details > summary:focus-visible { outline-offset: -3px; }
+#python-details[open] #python-code { max-height: min(32rem, 65dvh); }
 @media (max-width: 767px) {
-    #python-code {
-        min-height: 14rem;
-        max-height: 24rem;
-    }
-
-    #figure-workspace img {
-        max-height: 65dvh;
-    }
+    #figure-workspace img { max-height: 65dvh; }
 }
 
 /* Workspace name field follows the active theme. */
