@@ -46,7 +46,8 @@
     const closeAuthDialog = () => {
         authDialog.hidden = true;
         document.documentElement.classList.remove('overflow-hidden');
-        const target = authReturnFocus?.isConnected ? authReturnFocus : saveToggle;
+        const target = authReturnFocus?.isConnected && authReturnFocus.getClientRects().length
+            ? authReturnFocus : (moreToggle && moreToggle.getClientRects().length ? moreToggle : saveToggle);
         target.focus({preventScroll: true});
     };
 
@@ -66,7 +67,13 @@
             if (action.dataset.workspaceAction === 'clear') clearButton?.click();
             return;
         }
-        if (event.target.closest('a[href], #tour-replay')) setActionMenu(false);
+        if (event.target.closest('#tour-replay')) {
+            actionPanel.hidden = true;
+            [helpToggle, moreToggle].filter(Boolean).forEach(button => button.setAttribute('aria-expanded', 'false'));
+            menuTrigger = null;
+            return;
+        }
+        if (event.target.closest('a[href]')) setActionMenu(false);
     });
 
     document.addEventListener('click', event => {
