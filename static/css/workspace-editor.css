@@ -256,3 +256,8 @@ html[data-theme="dark"] .workspace-clear-desktop { color:#efaaaa; }
 html[data-theme="dark"] .workspace-clear-desktop:hover { border-color:#744848; background:#302324; color:#ffd0d0; }
 html[data-theme="dark"] .workspace-actions-panel { box-shadow:0 14px 36px rgb(0 0 0 / 42%); }
 @media (prefers-reduced-motion:reduce) { .workspace-toolbar-button,.workspace-run-button { transition:none; } }
+
+@media (max-width:767px) {
+ .workspace-run-button { grid-column:1; grid-row:1; }
+ .workspace-more-toggle { grid-column:2; grid-row:1; }
+}
