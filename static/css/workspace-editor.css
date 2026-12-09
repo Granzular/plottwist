@@ -173,6 +173,7 @@ html[data-theme="dark"] #python-code .hljs-built_in { color: #9dc6e6; }
 }
 .workspace-card-name {
     display: block;
+    flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
