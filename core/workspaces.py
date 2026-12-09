@@ -1,0 +1,160 @@
+"""Authenticated persistence endpoints for explicitly saved workspaces."""
+
+import json
+from io import BytesIO
+
+from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError, transaction
+from django.http import FileResponse, Http404, JsonResponse
+from django.views.decorators.http import require_GET, require_POST
+
+from . import artifacts
+from .models import Workspace, WorkspaceFigure
+
+
+def _payload(request):
+    if request.content_type != "application/json":
+        return None
+    try:
+        value = json.loads(request.body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+@login_required
+@require_GET
+def workspace_list(request):
+    items = Workspace.objects.filter(user=request.user).values(
+        "id", "name", "created_at", "updated_at"
+    )
+    return JsonResponse({"workspaces": list(items)})
+
+
+@login_required
+@require_POST
+def workspace_save(request):
+    payload = _payload(request)
+    if payload is None:
+        return JsonResponse({"error": "Invalid request."}, status=400)
+
+    name = payload.get("name")
+    execution_id = payload.get("execution_id")
+    source = payload.get("matlab_code")
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
+        return JsonResponse({"error": "Enter a workspace name (up to 100 characters)."}, status=400)
+    if not isinstance(source, str):
+        return JsonResponse({"error": "MATLAB source is required."}, status=400)
+    if len(source.encode("utf-8")) > 64 * 1024:
+        return JsonResponse({"error": "MATLAB source exceeds the size limit."}, status=413)
+    if not execution_id:
+        return JsonResponse({"error": "Run the current source before saving it."}, status=400)
+
+    try:
+        result = artifacts.load_result(execution_id, request.session.get("plottwist_owner"))
+    except (OSError, ValueError):
+        return JsonResponse(
+            {"error": "The run result has expired. Run the source again before saving."},
+            status=409,
+        )
+    if result.get("matlab_code") != source:
+        return JsonResponse(
+            {"error": "The source has changed since the last run. Run it again before saving."},
+            status=409,
+        )
+
+    workspace_id = payload.get("workspace_id")
+    try:
+        with transaction.atomic():
+            if workspace_id is not None:
+                try:
+                    workspace = Workspace.objects.select_for_update().get(
+                        pk=workspace_id, user=request.user
+                    )
+                except (Workspace.DoesNotExist, ValueError, TypeError):
+                    raise Http404("Workspace not found.")
+                workspace.name = name.strip()
+                workspace.matlab_code = source
+                workspace.python_code = result.get("python_code") or ""
+                workspace.save(update_fields=("name", "matlab_code", "python_code", "updated_at"))
+                workspace.figures.all().delete()
+            else:
+                workspace = Workspace.objects.create(
+                    user=request.user,
+                    name=name.strip(),
+                    matlab_code=source,
+                    python_code=result.get("python_code") or "",
+                )
+
+            figures = [
+                artifacts.read_figure(result, index)
+                for index in range(len(result.get("figures", [])))
+            ]
+            WorkspaceFigure.objects.bulk_create([
+                WorkspaceFigure(
+                    workspace=workspace,
+                    position=index,
+                    name=figure.get("name") or f"figure-{index + 1:03d}.png",
+                    image=figure["data"],
+                )
+                for index, figure in enumerate(figures)
+            ])
+    except IntegrityError:
+        return JsonResponse(
+            {"error": "You already have a workspace with that name."}, status=409
+        )
+    return JsonResponse({"id": workspace.pk, "name": workspace.name}, status=201)
+
+
+@login_required
+@require_GET
+def workspace_detail(request, workspace_id):
+    try:
+        workspace = Workspace.objects.get(pk=workspace_id, user=request.user)
+    except (Workspace.DoesNotExist, ValueError):
+        raise Http404("Workspace not found.")
+    figures = [
+        {
+            "position": figure.position,
+            "name": figure.name,
+            "url": f"/workspaces/{workspace.pk}/figures/{figure.position}/",
+        }
+        for figure in workspace.figures.all()
+    ]
+    return JsonResponse({
+        "id": workspace.pk,
+        "name": workspace.name,
+        "matlab_code": workspace.matlab_code,
+        "python_code": workspace.python_code,
+        "figures": figures,
+    })
+
+
+@login_required
+@require_GET
+def workspace_figure(request, workspace_id, position):
+    try:
+        figure = WorkspaceFigure.objects.get(
+            workspace_id=workspace_id, workspace__user=request.user, position=position
+        )
+    except (WorkspaceFigure.DoesNotExist, ValueError):
+        raise Http404("Figure not found.")
+    response = FileResponse(
+        BytesIO(bytes(figure.image)),
+        as_attachment=False,
+        filename=figure.name,
+        content_type="image/png",
+    )
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@login_required
+@require_POST
+def workspace_delete(request, workspace_id):
+    try:
+        workspace = Workspace.objects.get(pk=workspace_id, user=request.user)
+    except (Workspace.DoesNotExist, ValueError):
+        raise Http404("Workspace not found.")
+    workspace.delete()
+    return JsonResponse({"deleted": True})
