@@ -240,6 +240,7 @@ hljs.registerLanguage("python", python);
     const setMenuOpen = (open) => {
         menuPanel.hidden = !open;
         menuToggle.setAttribute('aria-expanded', String(open));
+        document.documentElement.classList.toggle('overflow-hidden', open);
         if (open) {
             loadSavedWorkspaces();
             workspaceName.focus();
@@ -275,15 +276,18 @@ hljs.registerLanguage("python", python);
             data.workspaces.forEach(item => {
                 const li = document.createElement('li');
                 const open = document.createElement('button');
+                const name = document.createElement('span');
                 open.type = 'button';
-                open.className = 'block w-full rounded px-2 py-2 text-left text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent';
-                open.textContent = item.name;
+                open.className = 'workspace-card';
+                name.className = 'workspace-card-name';
+                name.textContent = item.name;
+                open.append(name);
                 open.addEventListener('click', () => restoreWorkspace(item.id));
                 li.append(open);
                 savedList.append(li);
             });
             savedStatus.textContent = data.workspaces.length
-                ? 'Choose a saved workspace to restore it.'
+                ? 'Select a workspace to restore it.'
                 : 'No saved workspaces yet.';
         } catch (error) {
             savedStatus.textContent = error.message;
@@ -353,8 +357,11 @@ hljs.registerLanguage("python", python);
         setMenuOpen(false);
         menuToggle.focus();
     });
-    document.addEventListener('click', event => {
-        if (!menu.contains(event.target) && !menuPanel.hidden) setMenuOpen(false);
+    menuPanel.addEventListener('click', event => {
+        if (event.target === menuPanel) {
+            setMenuOpen(false);
+            menuToggle.focus();
+        }
     });
     menu.addEventListener('keydown', event => {
         if (event.key === 'Escape' && !menuPanel.hidden) {
