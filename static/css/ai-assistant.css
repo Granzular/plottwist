@@ -161,3 +161,32 @@
 }
 .ai-assistant-confirm-actions button:hover { filter: brightness(.96); }
 .ai-assistant-confirm-actions button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+
+/* Highlight.js MATLAB preview; code remains selectable and read-only. */
+.ai-assistant-code-wrap pre { margin: 0; }
+.ai-assistant-code-wrap code.hljs {
+    display: block;
+    min-width: max-content;
+    background: transparent;
+    padding: .8rem;
+    color: var(--color-ink);
+    font: 400 .78rem/1.65 var(--font-mono);
+    tab-size: 4;
+}
+.ai-assistant-code-wrap .hljs-comment,
+.ai-assistant-code-wrap .hljs-quote { color: var(--color-muted); font-style: italic; }
+.ai-assistant-code-wrap .hljs-keyword,
+.ai-assistant-code-wrap .hljs-literal,
+.ai-assistant-code-wrap .hljs-type { color: #8256a5; font-weight: 600; }
+.ai-assistant-code-wrap .hljs-string { color: #a34c36; }
+.ai-assistant-code-wrap .hljs-number { color: #397b9b; }
+.ai-assistant-code-wrap .hljs-built_in,
+.ai-assistant-code-wrap .hljs-title { color: #315f83; }
+html[data-theme="dark"] .ai-assistant-code-wrap .hljs-keyword,
+html[data-theme="dark"] .ai-assistant-code-wrap .hljs-literal,
+html[data-theme="dark"] .ai-assistant-code-wrap .hljs-type { color: #c5a4e6; }
+html[data-theme="dark"] .ai-assistant-code-wrap .hljs-string { color: #e4a18d; }
+html[data-theme="dark"] .ai-assistant-code-wrap .hljs-number { color: #8cc4df; }
+html[data-theme="dark"] .ai-assistant-code-wrap .hljs-built_in,
+html[data-theme="dark"] .ai-assistant-code-wrap .hljs-title { color: #9dc6e6; }
