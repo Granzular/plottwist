@@ -50,6 +50,7 @@
         currentSolution = null;
         result.hidden = true;
         code.textContent = '';
+        code.classList.remove('hljs');
         explanation.textContent = '';
         notes.replaceChildren();
         transfer.disabled = true;
@@ -58,6 +59,10 @@
     const renderSolution = solution => {
         currentSolution = solution;
         code.textContent = solution.matlab_code || 'No code was generated for this question.';
+        code.classList.remove('hljs');
+        if (solution.matlab_code && window.hljs?.getLanguage('matlab')) {
+            window.hljs.highlightElement(code);
+        }
         explanation.textContent = solution.explanation;
         notes.replaceChildren();
         solution.notes.forEach(note => {
