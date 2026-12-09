@@ -6,6 +6,7 @@ from io import BytesIO
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.http import FileResponse, Http404, JsonResponse
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from . import artifacts
@@ -47,6 +48,25 @@ def workspace_save(request):
         return JsonResponse({"error": "MATLAB source is required."}, status=400)
     if len(source.encode("utf-8")) > 64 * 1024:
         return JsonResponse({"error": "MATLAB source exceeds the size limit."}, status=413)
+    workspace_id = payload.get("workspace_id")
+    existing = None
+    if workspace_id is not None:
+        try:
+            existing = Workspace.objects.get(pk=workspace_id, user=request.user)
+        except (Workspace.DoesNotExist, ValueError, TypeError):
+            raise Http404("Workspace not found.")
+
+    # Renaming an unchanged restored snapshot does not need a fresh execution.
+    if not execution_id and existing and existing.matlab_code == source:
+        try:
+            existing.name = name.strip()
+            existing.save(update_fields=("name", "updated_at"))
+        except IntegrityError:
+            return JsonResponse(
+                {"error": "You already have a workspace with that name."}, status=409
+            )
+        return JsonResponse({"id": existing.pk, "name": existing.name}, status=200)
+
     if not execution_id:
         return JsonResponse({"error": "Run the current source before saving it."}, status=400)
 
@@ -63,16 +83,10 @@ def workspace_save(request):
             status=409,
         )
 
-    workspace_id = payload.get("workspace_id")
     try:
         with transaction.atomic():
-            if workspace_id is not None:
-                try:
-                    workspace = Workspace.objects.select_for_update().get(
-                        pk=workspace_id, user=request.user
-                    )
-                except (Workspace.DoesNotExist, ValueError, TypeError):
-                    raise Http404("Workspace not found.")
+            if existing:
+                workspace = existing
                 workspace.name = name.strip()
                 workspace.matlab_code = source
                 workspace.python_code = result.get("python_code") or ""
@@ -117,7 +131,7 @@ def workspace_detail(request, workspace_id):
         {
             "position": figure.position,
             "name": figure.name,
-            "url": f"/workspaces/{workspace.pk}/figures/{figure.position}/",
+            "url": reverse("core:workspace_figure", args=(workspace.pk, figure.position)),
         }
         for figure in workspace.figures.all()
     ]
