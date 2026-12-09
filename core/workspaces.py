@@ -10,10 +10,13 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from . import artifacts
+from . import workflow
 from .models import Workspace, WorkspaceFigure
 
 
 def _payload(request):
+    if int(request.META.get("CONTENT_LENGTH") or 0) > workflow.MAX_SOURCE_BYTES + 4096:
+        return None
     if request.content_type != "application/json":
         return None
     try:
@@ -29,7 +32,9 @@ def workspace_list(request):
     items = Workspace.objects.filter(user=request.user).values(
         "id", "name", "created_at", "updated_at"
     )
-    return JsonResponse({"workspaces": list(items)})
+    response = JsonResponse({"workspaces": list(items)})
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @login_required
@@ -46,7 +51,7 @@ def workspace_save(request):
         return JsonResponse({"error": "Enter a workspace name (up to 100 characters)."}, status=400)
     if not isinstance(source, str):
         return JsonResponse({"error": "MATLAB source is required."}, status=400)
-    if len(source.encode("utf-8")) > 64 * 1024:
+    if len(source.encode("utf-8")) > workflow.MAX_SOURCE_BYTES:
         return JsonResponse({"error": "MATLAB source exceeds the size limit."}, status=413)
     workspace_id = payload.get("workspace_id")
     existing = None
@@ -135,13 +140,15 @@ def workspace_detail(request, workspace_id):
         }
         for figure in workspace.figures.all()
     ]
-    return JsonResponse({
+    response = JsonResponse({
         "id": workspace.pk,
         "name": workspace.name,
         "matlab_code": workspace.matlab_code,
         "python_code": workspace.python_code,
         "figures": figures,
     })
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @login_required
@@ -155,7 +162,7 @@ def workspace_figure(request, workspace_id, position):
         raise Http404("Figure not found.")
     response = FileResponse(
         BytesIO(bytes(figure.image)),
-        as_attachment=False,
+        as_attachment=request.GET.get("download") == "1",
         filename=figure.name,
         content_type="image/png",
     )
