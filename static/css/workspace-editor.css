@@ -124,3 +124,73 @@ html[data-theme="dark"] .matlab-editor .cm-syntax-builtin,
 html[data-theme="dark"] #python-code .hljs-title,
 html[data-theme="dark"] #python-code .hljs-title.function_,
 html[data-theme="dark"] #python-code .hljs-built_in { color: #9dc6e6; }
+
+
+
+/* Responsive workspace modal and saved-workspace cards. */
+#workspace-menu-panel {
+    color: var(--color-ink, #202820);
+    background: rgb(15 23 18 / 52%);
+    overscroll-behavior: contain;
+}
+#workspace-menu-panel[hidden] { display: none; }
+#workspace-menu-panel [role="dialog"] {
+    width: min(100%, 32rem);
+    max-height: calc(100dvh - 2rem);
+    min-height: 0;
+}
+#workspace-name[aria-invalid="true"] {
+    border-color: #b54747;
+    box-shadow: 0 0 0 1px #b54747;
+}
+#workspace-menu-toggle {
+    border: 0;
+    box-shadow: none;
+}
+#workspace-menu-toggle:hover {
+    background: var(--color-surface, #f5f7f5);
+}
+.workspace-card {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    border: 1px solid var(--color-rule, #d9ded9);
+    border-radius: 0.5rem;
+    background: var(--color-surface, #f5f7f5);
+    padding: 0.85rem 0.9rem;
+    color: var(--color-ink, #202820);
+    text-align: left;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+.workspace-card:hover {
+    border-color: var(--color-accent, #31543f);
+    background: color-mix(in srgb, var(--color-accent, #31543f) 8%, var(--color-surface, #f5f7f5));
+}
+.workspace-card:focus-visible {
+    outline: 2px solid var(--color-accent, #31543f);
+    outline-offset: 2px;
+}
+.workspace-card-name {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+html[data-theme="dark"] #workspace-menu-panel [role="dialog"] {
+    background: var(--color-paper, #202820);
+}
+html[data-theme="dark"] .workspace-card {
+    border-color: var(--color-rule, #3b463e);
+    background: var(--color-surface, #29342d);
+}
+html[data-theme="dark"] .workspace-card:hover {
+    border-color: var(--color-accent, #8bb69a);
+    background: color-mix(in srgb, var(--color-accent, #8bb69a) 14%, var(--color-surface, #29342d));
+}
+@media (max-width: 420px) {
+    #workspace-menu-panel { padding: 0.75rem; }
+    #workspace-menu-panel [role="dialog"] { max-height: calc(100dvh - 1.5rem); }
+}

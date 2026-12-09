@@ -21,6 +21,7 @@ hljs.registerLanguage("python", python);
     const matlabDownload = document.querySelector('#matlab-download');
     const matlabDownloadHelp = document.querySelector('#matlab-download-help');
     let running = false;
+    let latestExecutionId = document.querySelector('#workspace-execution-id')?.value || '';
     let editorView = null;
     const editable = new Compartment();
 
@@ -223,6 +224,206 @@ hljs.registerLanguage("python", python);
         focusSource();
     });
 
+    // Saved workspaces are independent database snapshots; Run never saves them.
+    const saveButton = document.querySelector('#workspace-save');
+    const menu = document.querySelector('#workspace-menu');
+    const menuToggle = document.querySelector('#workspace-menu-toggle');
+    const menuPanel = document.querySelector('#workspace-menu-panel');
+    const menuClose = document.querySelector('#workspace-menu-close');
+    const workspaceName = document.querySelector('#workspace-name');
+    const workspaceId = document.querySelector('#workspace-id');
+    const savedList = document.querySelector('#workspace-list');
+    const savedStatus = document.querySelector('#workspace-list-status');
+    let currentWorkspaceName = '';
+    const csrfToken = form.querySelector('[name="csrfmiddlewaretoken"]').value;
+
+    const setMenuOpen = (open) => {
+        menuPanel.hidden = !open;
+        menuToggle.setAttribute('aria-expanded', String(open));
+        document.documentElement.classList.toggle('overflow-hidden', open);
+        if (open) {
+            loadSavedWorkspaces();
+            workspaceName.focus();
+        }
+    };
+
+    const requestJSON = async (url, options = {}) => {
+        const response = await fetch(url, {
+            credentials: 'same-origin',
+            ...options,
+            headers: {
+                'Accept': 'application/json',
+                ...(options.body ? {'Content-Type': 'application/json'} : {}),
+                'X-CSRFToken': csrfToken,
+                ...options.headers,
+            },
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'The workspace request failed.');
+        return data;
+    };
+
+    const loadSavedWorkspaces = async () => {
+        if (saveButton.dataset.authenticated !== 'true') {
+            savedStatus.textContent = 'Sign in to access saved workspaces.';
+            savedList.replaceChildren();
+            return;
+        }
+        savedStatus.textContent = 'Loading…';
+        try {
+            const data = await requestJSON(saveButton.dataset.listUrl);
+            savedList.replaceChildren();
+            data.workspaces.forEach(item => {
+                const li = document.createElement('li');
+                const open = document.createElement('button');
+                const name = document.createElement('span');
+                open.type = 'button';
+                open.className = 'workspace-card';
+                name.className = 'workspace-card-name';
+                name.textContent = item.name;
+                open.append(name);
+                open.addEventListener('click', () => restoreWorkspace(item.id));
+                li.append(open);
+                savedList.append(li);
+            });
+            savedStatus.textContent = data.workspaces.length
+                ? 'Select a workspace to restore it.'
+                : 'No saved workspaces yet.';
+        } catch (error) {
+            savedStatus.textContent = error.message;
+        }
+    };
+
+    const restoreWorkspace = async (id) => {
+        try {
+            const url = saveButton.dataset.detailUrl.replace(/0\/$/, String(id) + '/');
+            const data = await requestJSON(url);
+            if (editorView) {
+                editorView.dispatch({
+                    changes: {from: 0, to: editorView.state.doc.length, insert: data.matlab_code},
+                });
+            }
+            source.value = data.matlab_code;
+
+            const python = results.querySelector('#python-code code');
+            if (python) {
+                python.textContent = data.python_code || '# No generated Python was saved.';
+                delete python.dataset.highlighted;
+                hljs.highlightElement(python);
+            }
+            const pythonSource = results.querySelector('#python-source');
+            if (pythonSource) pythonSource.textContent = JSON.stringify(data.python_code || '');
+
+            const figures = results.querySelector('#figure-workspace');
+            if (figures) {
+                figures.replaceChildren();
+                const heading = document.createElement('h2');
+                heading.className = 'border-b border-rule px-4 py-3 text-base font-semibold';
+                heading.textContent = 'Saved figures (' + data.figures.length + ')';
+                figures.append(heading);
+                data.figures.forEach(figure => {
+                    const item = document.createElement('div');
+                    item.className = 'border-b border-rule p-4';
+                    const image = document.createElement('img');
+                    image.src = figure.url;
+                    image.alt = figure.name;
+                    image.className = 'mx-auto block h-auto max-h-[32rem] max-w-full';
+                    const download = document.createElement('a');
+                    download.href = figure.url + '?download=1';
+                    download.download = figure.name;
+                    download.textContent = 'Download PNG';
+                    download.className = 'mt-2 inline-flex min-h-10 items-center text-sm text-accent underline underline-offset-4';
+                    item.append(image, download);
+                    figures.append(item);
+                });
+            }
+
+            workspaceId.value = String(data.id);
+            currentWorkspaceName = data.name;
+            workspaceName.value = data.name;
+            latestExecutionId = '';
+            document.querySelector('#workspace-execution-id').value = '';
+            status.textContent = 'Restored ' + data.name + '. Run the source to generate a fresh result.';
+            setMenuOpen(false);
+            focusSource();
+            updateCopyControls();
+        } catch (error) {
+            savedStatus.textContent = error.message;
+        }
+    };
+
+    menuToggle.addEventListener('click', () => setMenuOpen(menuPanel.hidden));
+    menuClose.addEventListener('click', () => {
+        setMenuOpen(false);
+        menuToggle.focus();
+    });
+    menuPanel.addEventListener('click', event => {
+        if (event.target === menuPanel) {
+            setMenuOpen(false);
+            menuToggle.focus();
+        }
+    });
+    menu.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !menuPanel.hidden) {
+            setMenuOpen(false);
+            menuToggle.focus();
+            return;
+        }
+        if (event.key !== 'Tab' || menuPanel.hidden) return;
+        const focusable = [...menuPanel.querySelectorAll('button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')];
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    });
+
+    saveButton.addEventListener('click', async () => {
+        if (saveButton.dataset.authenticated !== 'true') {
+            const next = window.location.pathname + window.location.search;
+            window.location.assign(saveButton.dataset.loginUrl + '?next=' + encodeURIComponent(next));
+            return;
+        }
+        if (running) return;
+        const name = workspaceName.value.trim();
+        if (!name) {
+            workspaceName.setAttribute('aria-invalid', 'true');
+            workspaceName.focus();
+            savedStatus.textContent = 'Enter a name for this workspace.';
+            return;
+        }
+        workspaceName.removeAttribute('aria-invalid');
+        const payload = {
+            name,
+            workspace_id: workspaceId.value || null,
+            execution_id: latestExecutionId || null,
+            matlab_code: source.value,
+        };
+        saveButton.disabled = true;
+        savedStatus.textContent = 'Saving…';
+        try {
+            const data = await requestJSON(saveButton.dataset.saveUrl, {
+                method: 'POST',
+                body: JSON.stringify(payload),
+            });
+            workspaceId.value = String(data.id);
+            currentWorkspaceName = data.name;
+            workspaceName.value = data.name;
+            savedStatus.textContent = 'Saved ' + data.name + '.';
+            await loadSavedWorkspaces();
+            status.textContent = 'Workspace saved.';
+        } catch (error) {
+            savedStatus.textContent = error.message;
+        } finally {
+            saveButton.disabled = false;
+        }
+    });
+
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (running) return;
@@ -263,6 +464,8 @@ hljs.registerLanguage("python", python);
             if (typeof result.html !== 'string') throw new Error('The response could not be read. Try again.');
             // HTML is rendered by Django with autoescaping; provider text is never inserted directly.
             results.innerHTML = result.html;
+            latestExecutionId = result.execution_id || '';
+            document.querySelector('#workspace-execution-id').value = latestExecutionId;
             highlightPython();
             updateCopyControls();
             updateSelection();

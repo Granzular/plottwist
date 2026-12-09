@@ -105,3 +105,47 @@ class AccountThrottle(models.Model):
     key = models.CharField(max_length=64, primary_key=True)
     expires_at = models.DateTimeField(db_index=True)
     count = models.PositiveIntegerField(default=0)
+
+
+class Workspace(models.Model):
+    """A user's explicitly saved Plottwist workspace."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="workspaces"
+    )
+    name = models.CharField(max_length=100)
+    matlab_code = models.TextField()
+    python_code = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-updated_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user", "name"), name="core_workspace_user_name_unique"
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class WorkspaceFigure(models.Model):
+    """PNG output stored in the database with its saved workspace."""
+
+    workspace = models.ForeignKey(
+        Workspace, on_delete=models.CASCADE, related_name="figures"
+    )
+    position = models.PositiveSmallIntegerField()
+    name = models.CharField(max_length=255)
+    image = models.BinaryField()
+
+    class Meta:
+        ordering = ("position",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("workspace", "position"),
+                name="core_workspace_figure_position_unique",
+            ),
+        ]
