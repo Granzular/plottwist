@@ -1,7 +1,7 @@
 from django.urls import path
 from django.views.generic import TemplateView
 
-from . import accounts, views
+from . import accounts, views, workspaces
 
 app_name = 'core'
 
@@ -18,6 +18,11 @@ urlpatterns = [
     path('account/verify/<str:purpose>/', accounts.verify, name='verify_account_code'),
     path('account/verify/<str:purpose>/resend/', accounts.resend, name='resend_account_code'),
     path('workspace/', views.home, name='home'),
+    path('workspaces/', workspaces.workspace_list, name='workspace_list'),
+    path('workspaces/save/', workspaces.workspace_save, name='workspace_save'),
+    path('workspaces/<int:workspace_id>/', workspaces.workspace_detail, name='workspace_detail'),
+    path('workspaces/<int:workspace_id>/delete/', workspaces.workspace_delete, name='workspace_delete'),
+    path('workspaces/<int:workspace_id>/figures/<int:position>/', workspaces.workspace_figure, name='workspace_figure'),
     path(
         '',
         TemplateView.as_view(template_name='core/public/home.html'),
