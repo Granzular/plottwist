@@ -262,6 +262,10 @@ html[data-theme="dark"] .workspace-actions-panel { box-shadow:0 14px 36px rgb(0 
 
 /* Keep expanded code and figures usable on narrow screens. */
 #python-details > summary { -webkit-tap-highlight-color: transparent; }
+#python-details > summary::-webkit-details-marker { display: none; }
+#python-details[open] .python-disclosure-chevron { transform: rotate(90deg); }
+#python-details[open] .python-disclosure-expand { display: none; }
+#python-details:not([open]) .python-disclosure-collapse { display: none; }
 #python-details > summary:focus-visible { outline-offset: -3px; }
 #python-details[open] #python-code { max-height: min(32rem, 65dvh); }
 @media (max-width: 767px) {
