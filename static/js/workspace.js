@@ -92,6 +92,17 @@ hljs.registerLanguage("python", python);
         });
     };
 
+    window.addEventListener('plottwist:replace-matlab-source', (event) => {
+        const replacement = event.detail?.source;
+        if (typeof replacement !== 'string' || !editorView) return;
+        editorView.dispatch({
+            changes: {from: 0, to: editorView.state.doc.length, insert: replacement},
+        });
+        source.value = replacement;
+        updateCopyControls();
+        focusSource();
+    });
+
     const fallbackCopy = (text) => {
         const active = document.activeElement;
         const start = active.selectionStart;
