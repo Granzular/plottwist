@@ -106,8 +106,8 @@
         <section class="ai-assistant-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-assistant-title" tabindex="-1">
             <header class="ai-assistant-header">
                 <div>
-                    <p class="ai-assistant-kicker">DSP problem solver</p>
-                    <h2 id="ai-assistant-title">AI Assistant</h2>
+                    <p class="ai-assistant-kicker">MATLAB code generation</p>
+                    <h2 id="ai-assistant-title">DSP Problem Solver</h2>
                 </div>
                 <button type="button" class="ai-assistant-close" data-ai-assistant-close aria-label="Close AI Assistant">×</button>
             </header>
@@ -134,7 +134,14 @@
                         <ul id="ai-assistant-notes"></ul>
                     </div>
                     <div class="ai-assistant-result-footer">
-                        <button id="ai-assistant-transfer" type="button" disabled>Use code in MATLAB editor</button>
+                        <button id="ai-assistant-transfer" type="button" disabled>Replace MATLAB source</button>
+                    </div>
+                    <div id="ai-assistant-transfer-confirmation" class="ai-assistant-transfer-confirmation" role="group" aria-labelledby="ai-assistant-transfer-warning" hidden>
+                        <p id="ai-assistant-transfer-warning"><strong>Replace all MATLAB source?</strong> This will overwrite the entire contents of your editor. The previous source cannot be restored from the assistant.</p>
+                        <div class="ai-assistant-confirm-actions">
+                            <button id="ai-assistant-cancel-transfer" type="button">Cancel</button>
+                            <button id="ai-assistant-confirm-transfer" type="button">Replace source</button>
+                        </div>
                     </div>
                 </section>
             </div>
