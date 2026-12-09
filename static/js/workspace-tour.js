@@ -8,6 +8,7 @@
     const helpToggle = document.querySelector('#workspace-help-toggle');
     const saveToggle = document.querySelector('#workspace-menu-toggle');
     const guideLink = document.querySelector('#workspace-guide-link');
+    const saveButton = document.querySelector('#workspace-save');
     if (!workspace || !panel || !invitation || !replay) return;
 
     const storageKey = 'plottwist.workspaceTour.v1';
@@ -21,6 +22,7 @@
     }
 
     const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
+    const canSave = () => saveButton?.dataset.authenticated === 'true';
     const closeActionsMenu = () => {
         if (!actionsPanel || actionsPanel.hidden) return;
         actionsPanel.hidden = true;
@@ -50,9 +52,11 @@
             prepare: prepareMenuStep,
             selector: () => isMobile() ? document.querySelector('[data-workspace-action="save"]') : saveToggle,
             title: 'Save and restore workspaces',
-            text: () => isMobile()
-                ? 'Open Save workspace from More to name and save your current MATLAB source and generated results. Saved workspaces can be restored from the same dialog.'
-                : 'Use Save to name and store your current MATLAB source and generated results. Open the same dialog later to restore a saved workspace.',
+            text: () => !canSave()
+                ? 'Saving is tied to your account. Choose Save workspace here, then sign in when prompted. After signing in, you can name and save your MATLAB source and generated results, and restore them later.'
+                : isMobile()
+                    ? 'Open Save workspace from More to name and save your current MATLAB source and generated results. Saved workspaces can be restored from the same dialog.'
+                    : 'Use Save to name and store your current MATLAB source and generated results. Open the same dialog later to restore a saved workspace.',
         },
         {
             prepare: prepareMenuStep,
