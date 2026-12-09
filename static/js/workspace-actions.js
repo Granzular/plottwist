@@ -41,7 +41,7 @@
         authSignIn.href = loginUrl();
         authDialog.hidden = false;
         document.documentElement.classList.add('overflow-hidden');
-        authDialog.querySelector('.workspace-auth-dialog').focus({preventScroll: true});
+        authDismiss.focus({preventScroll: true});
     };
     const closeAuthDialog = () => {
         authDialog.hidden = true;
