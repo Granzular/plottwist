@@ -1,7 +1,7 @@
 from django.urls import path
 from django.views.generic import TemplateView
 
-from . import accounts, views, workspaces
+from . import accounts, ai_assistant_views, views, workspaces
 
 app_name = 'core'
 
@@ -45,6 +45,7 @@ urlpatterns = [
         TemplateView.as_view(template_name='core/public/terms.html'),
         name='terms',
     ),
+    path('ai-assistant/generate/', ai_assistant_views.generate, name='ai_assistant_generate'),
     path('run/', views.run, name='run'),
     path('results/<uuid:execution_id>/figures/<int:index>/', views.figure, name='figure'),
     path('results/<uuid:execution_id>/figures/<int:index>/download/<str:format>/',

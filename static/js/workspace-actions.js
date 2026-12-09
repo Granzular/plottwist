@@ -65,6 +65,9 @@
             setActionMenu(false);
             if (action.dataset.workspaceAction === 'save') saveToggle.click();
             if (action.dataset.workspaceAction === 'clear') clearButton?.click();
+            if (action.dataset.workspaceAction === 'ai-assistant') {
+                document.dispatchEvent(new Event('plottwist:open-ai-assistant'));
+            }
             return;
         }
         if (event.target.closest('#tour-replay')) {

@@ -1,0 +1,133 @@
+/* AI DSP Assistant modal */
+.ai-assistant-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: grid;
+    place-items: center;
+    overflow-y: auto;
+    padding: 1rem;
+    background: rgb(8 14 10 / 62%);
+    overscroll-behavior: contain;
+}
+.ai-assistant-overlay[hidden] { display: none; }
+.ai-assistant-dialog {
+    display: flex;
+    width: min(100%, 46rem);
+    max-height: min(90dvh, 54rem);
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--color-rule);
+    border-radius: 5px;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    box-shadow: 0 24px 70px rgb(0 0 0 / 26%);
+}
+.ai-assistant-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-bottom: 1px solid var(--color-rule);
+    padding: .9rem 1.15rem;
+}
+.ai-assistant-header h2 { margin: 0; font: 600 1.15rem/1.3 var(--font-serif); }
+.ai-assistant-kicker { margin: 0 0 .2rem; color: var(--color-accent); font: 600 .65rem/1.4 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+.ai-assistant-close {
+    display: grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    color: var(--color-muted);
+    font-size: 1.4rem;
+}
+.ai-assistant-close:hover { border-color: var(--color-rule); background: var(--color-surface); color: var(--color-ink); }
+.ai-assistant-body { min-height: 0; overflow-y: auto; padding: 1.15rem; overscroll-behavior: contain; }
+.ai-assistant-label { display: block; margin-bottom: .45rem; font-size: .82rem; font-weight: 650; }
+#ai-assistant-question {
+    display: block;
+    width: 100%;
+    min-height: 7.5rem;
+    resize: vertical;
+    border: 1px solid var(--color-rule);
+    border-radius: 3px;
+    background: var(--color-paper);
+    padding: .75rem;
+    color: var(--color-ink);
+    font: 400 .9rem/1.6 var(--font-sans);
+}
+#ai-assistant-question:focus { border-color: var(--color-accent); outline: 2px solid color-mix(in srgb, var(--color-accent) 22%, transparent); outline-offset: 1px; }
+#ai-assistant-generate,#ai-assistant-transfer {
+    display: inline-flex;
+    min-height: 2.65rem;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    border: 1px solid var(--color-accent);
+    border-radius: 3px;
+    background: var(--color-accent);
+    padding: .55rem .9rem;
+    color: var(--color-accent-foreground, #fff);
+    font-size: .85rem;
+    font-weight: 650;
+}
+#ai-assistant-generate:hover:not(:disabled),#ai-assistant-transfer:hover:not(:disabled) { filter: brightness(1.08); }
+#ai-assistant-generate:disabled,#ai-assistant-transfer:disabled { cursor: wait; opacity: .6; }
+.ai-assistant-actions { display: flex; justify-content: flex-end; margin-top: .7rem; }
+#ai-assistant-status { margin: .7rem 0 0; color: var(--color-muted); font-size: .82rem; line-height: 1.5; }
+#ai-assistant-status[data-kind="error"] { color: #b54747; }
+#ai-assistant-status[data-kind="success"] { color: var(--color-accent); }
+.ai-assistant-result { margin-top: 1.25rem; border-top: 1px solid var(--color-rule); padding-top: 1.1rem; }
+.ai-assistant-result[hidden] { display: none; }
+.ai-assistant-section + .ai-assistant-section { margin-top: 1rem; }
+.ai-assistant-section h3 { margin: 0 0 .45rem; font-size: .82rem; font-weight: 700; }
+.ai-assistant-code-wrap {
+    max-height: 13rem;
+    overflow: auto;
+    border: 1px solid var(--color-rule);
+    border-radius: 3px;
+    background: var(--color-surface);
+    overscroll-behavior: contain;
+}
+#ai-assistant-code {
+    display: block;
+    min-width: max-content;
+    margin: 0;
+    padding: .8rem;
+    color: var(--color-ink);
+    font: 400 .78rem/1.65 var(--font-mono);
+    tab-size: 4;
+    white-space: pre;
+}
+.ai-assistant-prose { color: var(--color-ink); font-size: .86rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+#ai-assistant-notes { margin: 0; padding-left: 1.2rem; color: var(--color-muted); font-size: .82rem; line-height: 1.6; }
+#ai-assistant-notes li + li { margin-top: .25rem; }
+.ai-assistant-result-footer { display: flex; justify-content: flex-end; margin-top: 1rem; border-top: 1px solid var(--color-rule); padding-top: .85rem; }
+.ai-assistant-auth { padding: 2rem 1rem; text-align: center; }
+.ai-assistant-auth h3 { margin: 0 0 .5rem; font: 600 1.35rem/1.25 var(--font-serif); }
+.ai-assistant-auth p { max-width: 34rem; margin: 0 auto 1rem; color: var(--color-muted); font-size: .9rem; line-height: 1.6; }
+.ai-assistant-auth a { display: inline-flex; min-height: 2.65rem; align-items: center; justify-content: center; border: 1px solid var(--color-accent); border-radius: 3px; background: var(--color-accent); padding: .55rem 1rem; color: var(--color-accent-foreground, #fff); font-size: .85rem; font-weight: 650; text-decoration: none; }
+.ai-assistant-dialog button:focus-visible,.ai-assistant-dialog a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+    .ai-assistant-overlay { align-items: center; padding: .6rem; }
+    .ai-assistant-dialog { width: 100%; max-height: calc(100dvh - 1.2rem); }
+    .ai-assistant-header { padding: .75rem .9rem; }
+    .ai-assistant-body { padding: .9rem; }
+    .ai-assistant-code-wrap { max-height: 10rem; }
+    #ai-assistant-code { font-size: .74rem; }
+    .ai-assistant-result-footer { position: sticky; bottom: 0; background: var(--color-paper); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ai-assistant-overlay { scroll-behavior: auto; }
+}
+
+.ai-assistant-toolbar-button { white-space: nowrap; }
+.ai-assistant-footer { display:flex; flex:0 0 auto; justify-content:flex-end; border-top:1px solid var(--color-rule); padding:.55rem 1.15rem; }
+.ai-assistant-footer button { min-height:2.35rem; border:1px solid var(--color-rule); border-radius:3px; padding:.4rem .8rem; color:var(--color-muted); font-size:.82rem; }
+.ai-assistant-footer button:hover { background:var(--color-surface); color:var(--color-ink); }
+@media (max-width:767px) { .ai-assistant-toolbar-button { display:none; } }
