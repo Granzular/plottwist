@@ -21,6 +21,7 @@ hljs.registerLanguage("python", python);
     const matlabDownload = document.querySelector('#matlab-download');
     const matlabDownloadHelp = document.querySelector('#matlab-download-help');
     let running = false;
+    let latestExecutionId = document.querySelector('#workspace-execution-id')?.value || '';
     let editorView = null;
     const editable = new Compartment();
 
@@ -223,6 +224,79 @@ hljs.registerLanguage("python", python);
         focusSource();
     });
 
+    // Saved workspaces are independent database snapshots; Run never saves them.
+    const saveButton = document.querySelector('#workspace-save');
+    const workspaceId = document.querySelector('#workspace-id');
+    const savedPanel = document.querySelector('#saved-workspaces');
+    const savedList = document.querySelector('#workspace-list');
+    const savedStatus = document.querySelector('#workspace-list-status');
+    const csrfToken = form.querySelector('[name="csrfmiddlewaretoken"]').value;
+
+    const requestJSON = async (url, options = {}) => {
+        const response = await fetch(url, {
+            credentials: 'same-origin', ...options,
+            headers: {'Accept': 'application/json', ...(options.body ? {'Content-Type': 'application/json'} : {}), 'X-CSRFToken': csrfToken, ...options.headers},
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'The workspace request failed.');
+        return data;
+    };
+
+    const loadSavedWorkspaces = async () => {
+        if (saveButton.dataset.authenticated !== 'true') { savedStatus.textContent = 'Sign in to view saved workspaces.'; return; }
+        savedStatus.textContent = 'Loading saved workspaces…';
+        try {
+            const data = await requestJSON(saveButton.dataset.listUrl);
+            savedList.replaceChildren();
+            data.workspaces.forEach(item => {
+                const li = document.createElement('li');
+                const open = document.createElement('button');
+                open.type = 'button'; open.className = 'text-accent underline underline-offset-4';
+                open.textContent = item.name; open.addEventListener('click', () => restoreWorkspace(item.id));
+                li.append(open); savedList.append(li);
+            });
+            savedStatus.textContent = data.workspaces.length ? 'Select a workspace to restore it into the editor.' : 'You have no saved workspaces yet.';
+        } catch (error) { savedStatus.textContent = error.message; }
+    };
+
+    const restoreWorkspace = async (id) => {
+        try {
+            const url = saveButton.dataset.detailUrl.replace(/0\/$/, String(id) + '/');
+            const data = await requestJSON(url);
+            if (editorView) editorView.dispatch({changes: {from: 0, to: editorView.state.doc.length, insert: data.matlab_code}});
+            source.value = data.matlab_code;
+            const python = results.querySelector('#python-code code');
+            if (python) { python.textContent = data.python_code || '# No generated Python was saved.'; delete python.dataset.highlighted; hljs.highlightElement(python); }
+            const figures = results.querySelector('#figure-workspace');
+            if (figures) {
+                figures.replaceChildren();
+                const heading = document.createElement('h2'); heading.className = 'border-b border-rule px-4 py-3 text-base font-semibold';
+                heading.textContent = 'Saved figures (' + data.figures.length + ')'; figures.append(heading);
+                data.figures.forEach(figure => { const image = document.createElement('img'); image.src = figure.url; image.alt = figure.name; image.className = 'mx-auto block h-auto max-h-[32rem] max-w-full p-4'; figures.append(image); });
+            }
+            workspaceId.value = String(data.id); latestExecutionId = '';
+            document.querySelector('#workspace-execution-id').value = '';
+            status.textContent = 'Restored ' + data.name + '. Run the source to generate a fresh result.';
+            savedPanel.open = false; focusSource(); updateCopyControls();
+        } catch (error) { savedStatus.textContent = error.message; }
+    };
+
+    saveButton.addEventListener('click', async () => {
+        if (saveButton.dataset.authenticated !== 'true') {
+            const next = window.location.pathname + window.location.search;
+            window.location.assign(saveButton.dataset.loginUrl + '?next=' + encodeURIComponent(next)); return;
+        }
+        if (running) return;
+        const name = window.prompt('Name this workspace:'); if (name === null) return;
+        const payload = {name: name.trim(), workspace_id: workspaceId.value || null, execution_id: latestExecutionId || null, matlab_code: source.value};
+        saveButton.disabled = true;
+        try {
+            const data = await requestJSON(saveButton.dataset.saveUrl, {method: 'POST', body: JSON.stringify(payload)});
+            workspaceId.value = String(data.id); savedStatus.textContent = 'Saved ' + data.name + '.'; savedPanel.open = true; await loadSavedWorkspaces();
+        } catch (error) { status.textContent = error.message; }
+        finally { saveButton.disabled = false; }
+    });
+    savedPanel.addEventListener('toggle', () => { if (savedPanel.open) loadSavedWorkspaces(); });
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (running) return;
@@ -263,6 +337,8 @@ hljs.registerLanguage("python", python);
             if (typeof result.html !== 'string') throw new Error('The response could not be read. Try again.');
             // HTML is rendered by Django with autoescaping; provider text is never inserted directly.
             results.innerHTML = result.html;
+            latestExecutionId = result.execution_id || '';
+            document.querySelector('#workspace-execution-id').value = latestExecutionId;
             highlightPython();
             updateCopyControls();
             updateSelection();
