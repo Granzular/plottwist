@@ -258,3 +258,30 @@ html[data-theme="dark"] .workspace-actions-panel { box-shadow:0 14px 36px rgb(0 
  .workspace-run-button { grid-column:1; grid-row:1; }
  .workspace-more-toggle { grid-column:2; grid-row:1; }
 }
+
+
+/* Keep the generated-code panel proportionate on narrow screens. */
+@media (max-width: 767px) {
+    #python-code {
+        min-height: 14rem;
+        max-height: 24rem;
+    }
+
+    #figure-workspace img {
+        max-height: 65dvh;
+    }
+}
+
+/* Workspace name field follows the active theme. */
+#workspace-name {
+    border-color: var(--color-rule, #d9ded9);
+    background: var(--color-paper, #fff);
+    color: var(--color-ink, #202820);
+}
+#workspace-name::placeholder {
+    color: var(--color-muted, #68736b);
+    opacity: 1;
+}
+#workspace-name:focus {
+    border-color: var(--color-accent, #31543f);
+}
