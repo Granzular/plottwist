@@ -651,7 +651,10 @@ html[data-theme="dark"] .account-field input:not([type="checkbox"]) {
     background-color: #202a23;
     color: var(--color-ink);
 }
-html[data-theme="dark"] .site-button:hover { background: #426b50; }
+html[data-theme="dark"] .site-button:hover { background: #a8d4b2; }
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme]) .site-button:hover { background: #a8d4b2; }
+}
 html[data-theme="dark"] .account-field input:not([type="checkbox"]) { border-color: var(--color-rule); }
 html[data-theme="dark"] .account-field input[aria-invalid="true"] { background: #302324; }
 html[data-theme="dark"] .account-notice.error,
