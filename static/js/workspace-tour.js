@@ -47,6 +47,7 @@
             text: 'Write or paste your script in the editable MATLAB source panel. The sampled sine wave is a useful first run.',
         },
         {
+            prepare: () => { if (isMobile()) openActionsMenu(); else closeActionsMenu(); },
             selector: '.workspace-toolbar', title: 'Your workspace controls',
             text: () => isMobile()
                 ? 'Run stays visible here. Open More for less frequent actions such as saving, clearing the source, and getting help.'
