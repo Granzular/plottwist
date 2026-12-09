@@ -22,7 +22,7 @@
         },
         {
             selector: '#run-button', title: 'One Run, two stages',
-            text: 'Run sends the source to Groq for translation, then starts Python execution in a separate process. Wait for the status beside Run.',
+            text: 'Run sends the source to Groq for translation, then starts Python execution in a separate process. Watch the status beneath the action bar.',
         },
         {
             selector: '#python-panel', title: 'Review the generated Python',
