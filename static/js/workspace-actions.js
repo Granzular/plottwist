@@ -28,7 +28,7 @@
         });
         if (open) {
             menuTrigger = trigger;
-            const first = actionPanel.querySelector('button:not([hidden]), a[href]');
+            const first = [...actionPanel.querySelectorAll('button:not([hidden]), a[href]')].find(item => item.getClientRects().length);
             first?.focus({preventScroll: true});
         } else if (trigger?.isConnected) {
             trigger.focus({preventScroll: true});
@@ -92,7 +92,7 @@
             closeAuthDialog();
         }
         if (event.key !== 'Tab' || actionPanel.hidden) return;
-        const focusable = [...actionPanel.querySelectorAll('button:not([hidden]), a[href]')];
+        const focusable = [...actionPanel.querySelectorAll('button:not([hidden]), a[href]')].filter(item => item.getClientRects().length);
         if (!focusable.length) return;
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
