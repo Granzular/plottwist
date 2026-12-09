@@ -33,7 +33,11 @@
         const trigger = isMobile() ? moreToggle : helpToggle;
         trigger?.click();
     };
-    const prepareMenuStep = () => {
+    const prepareSaveStep = () => {
+        if (isMobile()) openActionsMenu();
+        else closeActionsMenu();
+    };
+    const prepareHelpStep = () => {
         openActionsMenu();
     };
 
@@ -49,7 +53,7 @@
                 : 'Run is the primary action. Save opens your saved workspaces, Clear removes the current source, and Help contains the user guide and tour replay.',
         },
         {
-            prepare: prepareMenuStep,
+            prepare: prepareSaveStep,
             selector: () => isMobile() ? document.querySelector('[data-workspace-action="save"]') : saveToggle,
             title: 'Save and restore workspaces',
             text: () => !canSave()
@@ -59,7 +63,7 @@
                     : 'Use Save to name and store your current MATLAB source and generated results. Open the same dialog later to restore a saved workspace.',
         },
         {
-            prepare: prepareMenuStep,
+            prepare: prepareHelpStep,
             selector: () => guideLink || document.querySelector('#workspace-actions-panel'),
             title: 'Find help when you need it',
             text: 'The Help menu contains the User guide and an option to replay this tour. On mobile, open it from More.',
