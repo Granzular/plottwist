@@ -51,6 +51,7 @@
         result.hidden = true;
         code.textContent = '';
         code.classList.remove('hljs');
+        delete code.dataset.highlighted;
         explanation.textContent = '';
         notes.replaceChildren();
         transfer.disabled = true;
@@ -60,6 +61,7 @@
         currentSolution = solution;
         code.textContent = solution.matlab_code || 'No code was generated for this question.';
         code.classList.remove('hljs');
+        delete code.dataset.highlighted;
         if (solution.matlab_code && window.hljs?.getLanguage('matlab')) {
             window.hljs.highlightElement(code);
         }
