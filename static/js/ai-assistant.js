@@ -192,12 +192,32 @@
         }
     });
 
+    const transferConfirmation = modal.querySelector('#ai-assistant-transfer-confirmation');
+    const confirmTransfer = modal.querySelector('#ai-assistant-confirm-transfer');
+    const cancelTransfer = modal.querySelector('#ai-assistant-cancel-transfer');
+
     transfer.addEventListener('click', () => {
         if (!currentSolution?.matlab_code) return;
+        transferConfirmation.hidden = false;
+        transfer.hidden = true;
+        confirmTransfer.focus();
+    });
+
+    cancelTransfer.addEventListener('click', () => {
+        transferConfirmation.hidden = true;
+        transfer.hidden = false;
+        transfer.focus();
+    });
+
+    confirmTransfer.addEventListener('click', () => {
+        if (!currentSolution?.matlab_code) return;
+        const source = currentSolution.matlab_code;
         close();
         window.dispatchEvent(new CustomEvent('plottwist:replace-matlab-source', {
-            detail: {source: currentSolution.matlab_code},
+            detail: {source},
         }));
+        transferConfirmation.hidden = true;
+        transfer.hidden = false;
     });
 
     restore();
