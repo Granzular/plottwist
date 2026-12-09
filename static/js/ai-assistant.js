@@ -111,6 +111,10 @@
     const close = () => {
         modal.hidden = true;
         document.documentElement.classList.remove('overflow-hidden');
+        if (transferConfirmation) {
+            transferConfirmation.hidden = true;
+            transfer.hidden = false;
+        }
         if (returnFocus?.isConnected) returnFocus.focus({preventScroll: true});
     };
 
