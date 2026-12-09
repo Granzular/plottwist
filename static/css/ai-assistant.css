@@ -190,3 +190,8 @@ html[data-theme="dark"] .ai-assistant-code-wrap .hljs-string { color: #e4a18d; }
 html[data-theme="dark"] .ai-assistant-code-wrap .hljs-number { color: #8cc4df; }
 html[data-theme="dark"] .ai-assistant-code-wrap .hljs-built_in,
 html[data-theme="dark"] .ai-assistant-code-wrap .hljs-title { color: #9dc6e6; }
+
+
+html[data-theme="dark"] #ai-assistant-status[data-kind="error"] {
+    color: #f0a0a0;
+}
