@@ -384,11 +384,7 @@ hljs.registerLanguage("python", python);
     });
 
     saveButton.addEventListener('click', async () => {
-        if (saveButton.dataset.authenticated !== 'true') {
-            const next = window.location.pathname + window.location.search;
-            window.location.assign(saveButton.dataset.loginUrl + '?next=' + encodeURIComponent(next));
-            return;
-        }
+        if (saveButton.dataset.authenticated !== 'true') return;
         if (running) return;
         const name = workspaceName.value.trim();
         if (!name) {
