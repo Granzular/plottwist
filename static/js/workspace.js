@@ -230,6 +230,7 @@ hljs.registerLanguage("python", python);
     const savedPanel = document.querySelector('#saved-workspaces');
     const savedList = document.querySelector('#workspace-list');
     const savedStatus = document.querySelector('#workspace-list-status');
+    let currentWorkspaceName = '';
     const csrfToken = form.querySelector('[name="csrfmiddlewaretoken"]').value;
 
     const requestJSON = async (url, options = {}) => {
@@ -267,14 +268,21 @@ hljs.registerLanguage("python", python);
             source.value = data.matlab_code;
             const python = results.querySelector('#python-code code');
             if (python) { python.textContent = data.python_code || '# No generated Python was saved.'; delete python.dataset.highlighted; hljs.highlightElement(python); }
+            const pythonSource = results.querySelector('#python-source');
+            if (pythonSource) pythonSource.textContent = JSON.stringify(data.python_code || '');
             const figures = results.querySelector('#figure-workspace');
             if (figures) {
                 figures.replaceChildren();
                 const heading = document.createElement('h2'); heading.className = 'border-b border-rule px-4 py-3 text-base font-semibold';
                 heading.textContent = 'Saved figures (' + data.figures.length + ')'; figures.append(heading);
-                data.figures.forEach(figure => { const image = document.createElement('img'); image.src = figure.url; image.alt = figure.name; image.className = 'mx-auto block h-auto max-h-[32rem] max-w-full p-4'; figures.append(image); });
+                data.figures.forEach(figure => {
+                    const item = document.createElement('div'); item.className = 'border-b border-rule p-4';
+                    const image = document.createElement('img'); image.src = figure.url; image.alt = figure.name; image.className = 'mx-auto block h-auto max-h-[32rem] max-w-full';
+                    const download = document.createElement('a'); download.href = figure.url + '?download=1'; download.download = figure.name; download.textContent = 'Download PNG'; download.className = 'mt-2 inline-flex min-h-10 items-center text-sm text-accent underline underline-offset-4';
+                    item.append(image, download); figures.append(item);
+                });
             }
-            workspaceId.value = String(data.id); latestExecutionId = '';
+            workspaceId.value = String(data.id); currentWorkspaceName = data.name; latestExecutionId = '';
             document.querySelector('#workspace-execution-id').value = '';
             status.textContent = 'Restored ' + data.name + '. Run the source to generate a fresh result.';
             savedPanel.open = false; focusSource(); updateCopyControls();
@@ -287,12 +295,12 @@ hljs.registerLanguage("python", python);
             window.location.assign(saveButton.dataset.loginUrl + '?next=' + encodeURIComponent(next)); return;
         }
         if (running) return;
-        const name = window.prompt('Name this workspace:'); if (name === null) return;
+        const name = window.prompt('Name this workspace:', currentWorkspaceName); if (name === null) return;
         const payload = {name: name.trim(), workspace_id: workspaceId.value || null, execution_id: latestExecutionId || null, matlab_code: source.value};
         saveButton.disabled = true;
         try {
             const data = await requestJSON(saveButton.dataset.saveUrl, {method: 'POST', body: JSON.stringify(payload)});
-            workspaceId.value = String(data.id); savedStatus.textContent = 'Saved ' + data.name + '.'; savedPanel.open = true; await loadSavedWorkspaces();
+            workspaceId.value = String(data.id); currentWorkspaceName = data.name; savedStatus.textContent = 'Saved ' + data.name + '.'; savedPanel.open = true; await loadSavedWorkspaces();
         } catch (error) { status.textContent = error.message; }
         finally { saveButton.disabled = false; }
     });
