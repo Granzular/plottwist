@@ -3,6 +3,11 @@
     const panel = document.querySelector('#workspace-tour');
     const invitation = document.querySelector('#tour-invitation');
     const replay = document.querySelector('#tour-replay');
+    const actionsPanel = document.querySelector('#workspace-actions-panel');
+    const moreToggle = document.querySelector('#workspace-more-toggle');
+    const helpToggle = document.querySelector('#workspace-help-toggle');
+    const saveToggle = document.querySelector('#workspace-menu-toggle');
+    const guideLink = document.querySelector('#workspace-guide-link');
     if (!workspace || !panel || !invitation || !replay) return;
 
     const storageKey = 'plottwist.workspaceTour.v1';
@@ -15,14 +20,49 @@
         invitation.hidden = true;
     }
 
+    const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
+    const closeActionsMenu = () => {
+        if (!actionsPanel || actionsPanel.hidden) return;
+        actionsPanel.hidden = true;
+        [moreToggle, helpToggle].filter(Boolean).forEach(button => button.setAttribute('aria-expanded', 'false'));
+    };
+    const openActionsMenu = () => {
+        if (!actionsPanel || !actionsPanel.hidden) return;
+        const trigger = isMobile() ? moreToggle : helpToggle;
+        trigger?.click();
+    };
+    const prepareMenuStep = () => {
+        openActionsMenu();
+    };
+
     const steps = [
         {
             selector: '#run-form', title: 'Start with MATLAB',
             text: 'Write or paste your script in the editable MATLAB source panel. The sampled sine wave is a useful first run.',
         },
         {
-            selector: '#run-button', title: 'One Run, two stages',
-            text: 'Run sends the source to Groq for translation, then starts Python execution in a separate process. Watch the status beneath the action bar.',
+            selector: '.workspace-toolbar', title: 'Your workspace controls',
+            text: () => isMobile()
+                ? 'Run stays visible here. Open More for less frequent actions such as saving, clearing the source, and getting help.'
+                : 'Run is the primary action. Save opens your saved workspaces, Clear removes the current source, and Help contains the user guide and tour replay.',
+        },
+        {
+            prepare: prepareMenuStep,
+            selector: () => isMobile() ? document.querySelector('[data-workspace-action="save"]') : saveToggle,
+            title: 'Save and restore workspaces',
+            text: () => isMobile()
+                ? 'Open Save workspace from More to name and save your current MATLAB source and generated results. Saved workspaces can be restored from the same dialog.'
+                : 'Use Save to name and store your current MATLAB source and generated results. Open the same dialog later to restore a saved workspace.',
+        },
+        {
+            prepare: prepareMenuStep,
+            selector: () => guideLink || document.querySelector('#workspace-actions-panel'),
+            title: 'Find help when you need it',
+            text: 'The Help menu contains the User guide and an option to replay this tour. On mobile, open it from More.',
+        },
+        {
+            selector: '#run-button', title: 'Run your code',
+            text: 'Run sends the source for translation, then starts Python execution in a separate process. Watch the status beneath the action bar.',
         },
         {
             selector: '#python-panel', title: 'Review the generated Python',
@@ -94,9 +134,11 @@
     };
     const render = (scroll = false) => {
         const step = steps[index];
+        if (step.prepare) step.prepare();
+        else closeActionsMenu();
         highlighted?.classList.remove('tour-highlight');
-        highlighted = document.querySelector(step.selector)
-            || (step.fallback && document.querySelector(step.fallback));
+        const target = typeof step.selector === 'function' ? step.selector() : document.querySelector(step.selector);
+        highlighted = target || (step.fallback && document.querySelector(step.fallback));
         if (!highlighted) return;
         highlighted.classList.add('tour-highlight');
         panel.dataset.step = String(index + 1);
@@ -121,14 +163,20 @@
         panel.hidden = true;
         highlighted?.classList.remove('tour-highlight');
         highlighted = null;
+        closeActionsMenu();
         try { storage?.setItem(storageKey, state); } catch { /* Replay remains available. */ }
         if (wasOpen) {
-            const target = returnFocus?.isConnected && returnFocus.getClientRects().length ? returnFocus : replay;
-            target.focus({preventScroll: true});
+            const target = returnFocus?.isConnected && returnFocus.getClientRects().length
+                ? returnFocus
+                : (isMobile() ? moreToggle : helpToggle) || replay;
+            target?.focus({preventScroll: true});
         } else replay.focus({preventScroll: true});
     };
     const start = () => {
-        returnFocus = document.activeElement;
+        const active = document.activeElement;
+        returnFocus = active === replay
+            ? (isMobile() ? moreToggle : helpToggle)
+            : active;
         invitation.hidden = true;
         panel.hidden = false;
         index = 0;
