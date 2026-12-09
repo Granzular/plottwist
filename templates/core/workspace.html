@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'js/dist/workspace.css' %}"><link rel="stylesheet" href="{% static 'css/ai-assistant.css' %}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'js/dist/workspace.css' %}"><link rel="stylesheet" href="{% static 'css/workspace-editor.css' %}"><link rel="stylesheet" href="{% static 'css/ai-assistant.css' %}">{% endblock %}
 
 {% block content %}
 {% include 'core/includes/navigation.html' with compact=True %}
@@ -122,7 +122,7 @@
                     <div class="ai-assistant-section">
                         <h3>MATLAB code <span class="font-normal text-muted">(read-only preview)</span></h3>
                         <div class="ai-assistant-code-wrap" tabindex="0" aria-label="Generated MATLAB code preview">
-                            <pre id="ai-assistant-code"></pre>
+                            <pre><code id="ai-assistant-code" class="language-matlab"></code></pre>
                         </div>
                     </div>
                     <div class="ai-assistant-section">
@@ -197,6 +197,8 @@ grid on;{% endif %}</textarea>
 {% block scripts %}
 <script src="{% static 'js/dist/workspace.js' %}" defer></script>
 <script src="{% static 'js/workspace-actions.js' %}" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/matlab.min.js" defer></script>
 <script src="{% static 'js/ai-assistant.js' %}" defer></script>
 <script src="{% static 'js/dist/workspace-tour.js' %}" defer></script>
 {% endblock %}

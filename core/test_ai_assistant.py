@@ -101,3 +101,18 @@ class AIAssistantTests(TestCase):
             content_type="application/json",
         )
         self.groq.assert_not_called()
+
+
+    def test_generated_control_flow_is_not_returned_as_supported_code(self):
+        self.respond({
+            "matlab_code": "for k = 1:10\ny(k) = k;\nend",
+            "explanation": "This loop generates a sequence.",
+            "notes": [],
+        })
+        response = self.client.post(
+            self.url, data=json.dumps({"question": "Generate a sequence using a loop."}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["matlab_code"], "")
+        self.assertIn("outside Plottwist", response.json()["explanation"])
