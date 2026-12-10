@@ -478,6 +478,9 @@ hljs.registerLanguage("python", python);
             if (typeof result.html !== 'string') throw new Error('The response could not be read. Try again.');
             // HTML is rendered by Django with autoescaping; provider text is never inserted directly.
             results.innerHTML = result.html;
+            // Results are injected after the initial pageshow event, so enforce the disclosure default here too.
+            const pythonDetails = results.querySelector('#python-details');
+            if (pythonDetails) pythonDetails.open = false;
             latestExecutionId = result.execution_id || '';
             document.querySelector('#workspace-execution-id').value = latestExecutionId;
             highlightPython();
