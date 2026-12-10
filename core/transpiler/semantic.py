@@ -126,8 +126,14 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
         ("Initial conditions and vector-orientation semantics require review.",),
     ),
     "freqz": FunctionMapping("freqz", "scipy.signal.freqz", True),
-    "fft": FunctionMapping("fft", "numpy.fft.fft"),
-    "ifft": FunctionMapping("ifft", "numpy.fft.ifft"),
+    "fft": FunctionMapping(
+        "fft", "numpy.fft.fft",
+        notes=("MATLAB's default first-nonsingleton dimension differs from NumPy's default axis.",),
+    ),
+    "ifft": FunctionMapping(
+        "ifft", "numpy.fft.ifft",
+        notes=("MATLAB's default first-nonsingleton dimension differs from NumPy's default axis.",),
+    ),
     "conv": FunctionMapping(
         "conv", "numpy.convolve", False,
         ("MATLAB output shape and convolution-shape options need normalization.",),
@@ -139,26 +145,44 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "abs": FunctionMapping("abs", "numpy.abs"),
     "angle": FunctionMapping("angle", "numpy.angle"),
     "unwrap": FunctionMapping("unwrap", "numpy.unwrap"),
-    "randn": FunctionMapping("randn", "numpy.random.randn"),
+    "randn": FunctionMapping(
+        "randn", "numpy.random.randn",
+        notes=("MATLAB and NumPy seeded random streams are not sequence-compatible.",),
+    ),
     "length": FunctionMapping(
         "length", "plottwist_matlab.length",
         notes=("MATLAB returns the largest array dimension.",),
     ),
-    "size": FunctionMapping("size", "numpy.shape"),
-    "all": FunctionMapping("all", "numpy.all"),
-    "max": FunctionMapping("max", "numpy.max"),
+    "size": FunctionMapping(
+        "size", "plottwist_matlab.size",
+        notes=("MATLAB size(A, dim) and trailing singleton dimensions need MATLAB-compatible handling.",),
+    ),
+    "all": FunctionMapping(
+        "all", "plottwist_matlab.all",
+        notes=("MATLAB's default reduction dimension differs from NumPy's flattening default.",),
+    ),
+    "max": FunctionMapping(
+        "max", "plottwist_matlab.max",
+        notes=("MATLAB's default reduction dimension and two-input elementwise form need handling.",),
+    ),
 }
 
 _BINARY_OPERATORS: dict[str, OperatorMapping] = {
     "+": OperatorMapping("+", "+", "addition"),
     "-": OperatorMapping("-", "-", "subtraction"),
-    "*": OperatorMapping("*", "@", "matrix_multiplication"),
+    "*": OperatorMapping(
+        "*", "matlab_mtimes", "matrix_multiplication",
+        helper="plottwist_matlab.mtimes",
+    ),
     ".*": OperatorMapping(".*", "*", "elementwise_multiplication"),
     "/": OperatorMapping("/", "/", "matrix_right_division", helper="matlab_mrdivide"),
     "./": OperatorMapping("./", "/", "elementwise_right_division"),
     "\\": OperatorMapping("\\", "/", "matrix_left_division", helper="matlab_mldivide"),
     ".\\": OperatorMapping(".\\", "/", "elementwise_left_division", reverse_operands=True),
-    "^": OperatorMapping("^", "matrix_power", "matrix_power", helper="numpy.linalg.matrix_power"),
+    "^": OperatorMapping(
+        "^", "matlab_mpower", "matrix_power",
+        helper="plottwist_matlab.mpower",
+    ),
     ".^": OperatorMapping(".^", "**", "elementwise_power"),
     "==": OperatorMapping("==", "==", "equality"),
     "~=": OperatorMapping("~=", "!=", "inequality"),
@@ -177,8 +201,14 @@ _UNARY_OPERATORS: dict[str, OperatorMapping] = {
     "-": OperatorMapping("-", "-", "unary_minus"),
     "~": OperatorMapping("~", "logical_not", "logical_not", helper="numpy.logical_not"),
     "!": OperatorMapping("!", "logical_not", "logical_not", helper="numpy.logical_not"),
-    "'": OperatorMapping("'", "conjugate_transpose", "conjugate_transpose", helper="numpy.conjugate_transpose"),
-    ".'": OperatorMapping(".'", "transpose", "nonconjugate_transpose", helper="numpy.transpose"),
+    "'": OperatorMapping(
+        "'", "conjugate_transpose", "conjugate_transpose",
+        helper="plottwist_matlab.ctranspose",
+    ),
+    ".'": OperatorMapping(
+        ".'", "transpose", "nonconjugate_transpose",
+        helper="plottwist_matlab.transpose",
+    ),
 }
 
 _ADAPTATION_MESSAGES = {
