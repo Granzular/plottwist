@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from miss_hit_core.config import Config
-from miss_hit_core.errors import Message_Handler
+from miss_hit_core.errors import Error, Message_Handler
 from miss_hit_core.m_ast import AST_Visitor
 from miss_hit_core.m_language import MATLAB_Latest_Language
 from miss_hit_core.m_lexer import MATLAB_Lexer
@@ -33,7 +33,12 @@ def parse_source(source: str, filename: str) -> tuple[object, Message_Handler, l
     handler.register_file(filename)
     lexer = MATLAB_Lexer(language, handler, source, filename)
     parser = MATLAB_Parser(handler, lexer, config)
-    tree = parser.parse_file()
+    try:
+        tree = parser.parse_file()
+    except Error:
+        # MISS_HIT raises its own Error for fatal syntax errors after recording
+        # the diagnostic on the registered file.
+        return None, handler, []
 
     collector = NodeCollector()
     tree.visit(None, collector, "Root")
@@ -42,7 +47,7 @@ def parse_source(source: str, filename: str) -> tuple[object, Message_Handler, l
 
 def assert_parses(source: str, filename: str) -> tuple[object, list[str]]:
     tree, handler, nodes = parse_source(source, filename)
-    if handler.errors:
+    if tree is None or handler.errors:
         handler.debug_dump()
         raise AssertionError(
             f"{filename}: MISS_HIT reported {handler.errors} parser/lexer error(s)"
@@ -106,6 +111,7 @@ end
     # token location survives parsing setup and is one-based.
     language = MATLAB_Latest_Language()
     handler = Message_Handler("debug")
+    handler.register_file("location_fixture.m")
     lexer = MATLAB_Lexer(
         language, handler, "value = [1 2];\n", "location_fixture.m"
     )
