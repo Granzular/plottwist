@@ -41,6 +41,10 @@ _FUNCTIONS = {
     "tf2zp": "signal.tf2zpk",
     "impz": "_mt.impz",
     "nextpow2": "_mt.nextpow2",
+    "length": "_mt.length",
+    "size": "_mt.size",
+    "all": "_mt.all",
+    "max": "_mt.max",
 }
 
 
