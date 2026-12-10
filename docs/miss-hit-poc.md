@@ -137,3 +137,29 @@ The next probe extension inspects the concrete fields of those expression,
 loop, row and reshape nodes. This is needed to determine the exact representation
 of multiple-output assignment, indexing and the two transpose forms. Do not
 finalize the adapter model until those fields are captured.
+
+
+The detailed field output further confirms:
+
+- Multiple-output assignment is represented by `Compound_Assignment_Statement`
+  with `l_lhs` (a list of targets) and `n_rhs`. This is distinct from
+  `Simple_Assignment_Statement`, which has one `n_lhs`.
+- A `Reference` exposes `n_ident` and `l_args`. The same broad
+  representation is used for indexing and ordinary parenthesized calls in the
+  observed fixture. The adapter cannot classify a reference as a call solely
+  from its AST class.
+- `Binary_Operation` exposes `t_op`, `n_lhs` and `n_rhs`,
+  plus precedence metadata.
+- `Row_List.l_items` contains `Row` objects, and each
+  `Row.l_items` contains its expressions. This retains matrix row boundaries.
+- `If_Statement.l_actions` contains `Action` nodes. Each observed
+  action exposes `n_expr` and `n_body`, with its keyword token
+  retained in `t_kw`.
+- `Compound_Assignment_Statement` also appears for indexed assignment
+  targets, so its LHS representation must be inspected rather than assumed to
+  be a plain identifier.
+
+The current follow-up probe is being expanded to print the fields for
+`General_For_Statement`, `Reshape` and `Unary_Operation`
+from the focused fixture. The previous successful run inventoried these node
+types but did not yet print their attributes.
