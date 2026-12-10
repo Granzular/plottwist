@@ -54,8 +54,8 @@ the custom lexer be removed.
 - [x] Add CI execution.
 - [x] Confirm the CI run passes on the published wheel under Python 3.13.
 - [x] Verify representative AST node presence and token source locations.
-- [ ] Inspect AST node fields and parent/child relationships needed by the adapter (probe added; awaiting CI output).
-- [ ] Decide whether the package is suitable for production integration.
+- [x] Inspect AST node fields and parent/child relationships needed by the adapter.
+- [ ] Complete adapter regression checks before deciding on production integration.
 
 ## Latest verification
 
@@ -187,3 +187,44 @@ The second successful probe run captured these additional fields:
 These are concrete structural findings, not yet a translation specification.
 In particular, token contents/locations and multiple instances of references
 and unary operations must be examined before finalizing operator mapping.
+
+
+## AST adapter and translation IR — Phase 3
+
+### Direction
+
+The parser AST is an input format, not Plottwist's translation model. The adapter converts MISS_HIT nodes into a Plottwist-owned IR so semantic analysis and Python generation will not depend on MISS_HIT node classes or field names.
+
+The current implementation adds:
+
+- core/transpiler/ir.py: immutable IR dataclasses for scripts, statements, expressions, source locations, and structured translation diagnostics.
+- core/transpiler/miss_hit_adapter.py: a thin AST-to-IR adapter. It does not generate Python or execute source.
+- scripts/test_miss_hit_adapter.py: focused conversion checks run in the isolated MISS_HIT CI workflow.
+
+### Preserved distinctions
+
+- ReferenceExpression intentionally represents a parenthesized MATLAB reference without deciding whether it means a function call or array indexing. That decision requires semantic context.
+- CommandCallExpression represents MISS_HIT command-form calls separately.
+- Unary operator tokens are retained verbatim. The fixture verifies that apostrophe transpose and dot-apostrophe transpose remain distinct.
+- Binary operator tokens are retained verbatim, including matrix and element-wise operators.
+- Matrix row boundaries, range start/step/end, multiple assignment targets, colon indexing, and loop/conditional structure are represented explicitly.
+- Source locations use one-based lines and zero-based columns, matching the token location convention observed in the parser proof.
+
+### Structured diagnostics
+
+The IR defines stable diagnostic codes, severity, category, message, and an optional source location. Categories are semantic_adaptation, behavioural_difference, and unsupported_construct.
+
+The adapter currently emits an error diagnostic for AST constructs it does not support. It does not yet emit semantic adaptation warnings; those belong to the semantic mapping/code-generation stage, where the translator can state what was changed and why. This keeps parser conversion separate from semantic judgement.
+
+### Current limits
+
+- This is an initial IR coverage slice, not a complete MATLAB grammar model.
+- Parenthesized reference resolution is intentionally deferred.
+- Function files, while loops, break/continue, cell arrays, structs, anonymous functions, and other unimplemented AST nodes are diagnosed as unsupported.
+- No Python generation or numerical equivalence checks are included yet.
+- The production dependency remains unchanged; MISS_HIT is installed only by this experiment's CI workflow.
+- The custom lexer remains untouched and is not yet removed.
+
+### Verification gate
+
+The adapter phase is considered ready for the next semantic-mapping stage only when CI verifies AST conversion for the focused fixture and the existing Benchmark 4 remains parseable. A passing adapter test does not by itself prove MATLAB/Python numerical equivalence or production readiness.
