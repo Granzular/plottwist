@@ -33,6 +33,10 @@ def describe_value(value: object) -> str:
             + (", ..." if len(value) > 5 else "")
             + "]"
         )
+    if type(value).__name__ == "MATLAB_Token":
+        attrs = vars(value) if hasattr(value, "__dict__") else {}
+        summary = {key: describe_value(item) for key, item in attrs.items()}
+        return f"MATLAB_Token{summary}"
     return type(value).__name__
 
 
@@ -41,6 +45,7 @@ def inspect_nodes(tree: object, wanted: set[str]) -> None:
     tree.visit(None, collector, "Root")
 
     found: set[str] = set()
+    printed: dict[str, int] = {}
     observed_types = sorted({type(node).__name__ for node in collector.nodes})
     print("Observed node types:", ", ".join(observed_types))
     for node in collector.nodes:
