@@ -114,14 +114,20 @@ end
         fixture_tree,
         {
             "Simple_Assignment_Statement",
-            "Function_Call",
+            "Compound_Assignment_Statement",
             "Identifier",
             "Number_Literal",
             "Range_Expression",
             "Matrix_Expression",
             "Reference",
             "If_Statement",
-            "For_Loop",
+            "General_For_Statement",
+            "Action",
+            "Binary_Operation",
+            "Unary_Operation",
+            "Reshape",
+            "Row",
+            "Row_List",
         },
     )
 
