@@ -1,0 +1,26 @@
+name: MISS_HIT parser proof of concept
+
+on:
+  push:
+    branches:
+      - feat/miss-hit-parser-poc
+  pull_request:
+    branches:
+      - feat/matlab-to-python-transpiler
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parser-poc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install pinned parser release
+        run: python -m pip install --disable-pip-version-check "miss-hit-core==0.9.44"
+      - name: Run parser compatibility proof
+        run: python scripts/miss_hit_poc.py
