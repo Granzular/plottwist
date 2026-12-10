@@ -102,8 +102,19 @@ are retained; no additional language constructs were introduced by this task.
 - Block-comment markers `%{` and `%}` must occupy their own lines. Nesting is
   supported; missing closers are diagnosed at their opening positions. Physical
   newlines inside block comments remain NEWLINE tokens.
-- EOF has an empty lexeme and points immediately after the physical source.
-  Empty source is valid lexical input. A non-string API argument raises TypeError.
+- Every token exposes zero-based Python-string `start_offset` and exclusive
+  `end_offset` values. Slicing the original source with those offsets
+  reproduces the token lexeme exactly. Whitespace and comments are not emitted,
+  but their source gaps remain observable between adjacent tokens. EOF has an
+  empty lexeme and both offsets point immediately after the physical source.
+  Offsets count Python string characters, not encoded bytes. Empty source is
+  valid lexical input. A non-string API argument raises TypeError.
+- Horizontal whitespace remains trivia in the token stream. Later syntax stages
+  can inspect source gaps to distinguish adjacency from whitespace separation.
+  In matrix literals, MATLAB permits arbitrary runs of spaces or tabs between
+  columns; the number or width of whitespace characters does not encode a
+  different separator. The lexer preserves the evidence without deciding
+  whether a particular gap is a matrix-column separator.
 
 Diagnostics contain `message`, `line`, `column`, and `severity`. Invalid lexemes
 produce INVALID tokens and error diagnostics; scanning recovers where possible.
