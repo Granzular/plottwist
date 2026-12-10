@@ -13,25 +13,32 @@ from core.transpiler.ir import (
     Assignment,
     BinaryExpression,
     ColonExpression,
+    CommandCallExpression,
     DiagnosticCategory,
+    DiagnosticSeverity,
+    ExpressionStatement,
     ForStatement,
     IfStatement,
     MatrixExpression,
     RangeExpression,
     ReferenceExpression,
     UnaryExpression,
+    UnsupportedStatement,
 )
 from core.transpiler.miss_hit_adapter import MissHitAdapter
 
 
 def main() -> None:
-    source = """fs = 1000;
+    source = """clear all
+fs = 1000;
 t = 0:1/fs:1-1/fs;
 M = [1 2; 3 4];
 A = M';
 B = M.';
 [b, a] = butter(4, 100/(fs/2));
 y = M(1, :);
+P = M * M;
+Q = M .* M;
 if fs > 0
     for k = 1:3
         y(k) = y(k) + 1;
@@ -41,10 +48,15 @@ end
     tree, _ = assert_parses(source, "adapter_fixture.m")
     script = MissHitAdapter().adapt(tree, "adapter_fixture.m")
     assert not script.diagnostics, script.diagnostics
-    assert len(script.statements) == 8, script.statements
+    assert len(script.statements) == 10, script.statements
+
+    command = script.statements[0]
+    assert isinstance(command, ExpressionStatement)
+    assert isinstance(command.expression, CommandCallExpression)
+    assert command.expression.name == "clear"
 
     assignments = [item for item in script.statements if isinstance(item, Assignment)]
-    assert len(assignments) == 7, assignments
+    assert len(assignments) == 9, assignments
     assert isinstance(assignments[1].value, RangeExpression)
     assert isinstance(assignments[2].value, MatrixExpression)
     assert isinstance(assignments[3].value, UnaryExpression)
@@ -55,6 +67,10 @@ end
     assert isinstance(assignments[5].value, ReferenceExpression)
     assert isinstance(assignments[6].value, ReferenceExpression)
     assert isinstance(assignments[6].value.arguments[1], ColonExpression)
+    assert isinstance(assignments[7].value, BinaryExpression)
+    assert assignments[7].value.operator == "*"
+    assert isinstance(assignments[8].value, BinaryExpression)
+    assert assignments[8].value.operator == ".*"
 
     conditional = next(item for item in script.statements if isinstance(item, IfStatement))
     loop = conditional.branches[0].body[0]
@@ -64,11 +80,29 @@ end
     assert isinstance(loop.body[0].value, BinaryExpression)
 
     assert assignments[0].location is not None
-    assert assignments[0].location.line == 1
+    assert assignments[0].location.line == 2
     print("PASS: AST-to-IR structure and source locations")
+    print("PASS: command-form calls remain distinct from parenthesized references")
     print("PASS: conjugate and nonconjugate transpose remain distinct")
-    print("PASS: parenthesized references remain unresolved for semantic analysis")
+    print("PASS: matrix and element-wise operators remain distinct")
     print("PASS: matrix rows, ranges, multiple outputs, indexing and control flow")
+
+    unsupported_tree, _ = assert_parses(
+        "x = 1;\nwhile x > 0\n    x = x - 1;\nend\n",
+        "unsupported_fixture.m",
+    )
+    unsupported_script = MissHitAdapter().adapt(
+        unsupported_tree, "unsupported_fixture.m"
+    )
+    assert any(
+        isinstance(item, UnsupportedStatement)
+        for item in unsupported_script.statements
+    )
+    assert len(unsupported_script.diagnostics) == 1
+    diagnostic = unsupported_script.diagnostics[0]
+    assert diagnostic.category == DiagnosticCategory.UNSUPPORTED_CONSTRUCT
+    assert diagnostic.severity == DiagnosticSeverity.ERROR
+    print("PASS: unsupported constructs produce explicit error diagnostics")
 
 
 if __name__ == "__main__":
