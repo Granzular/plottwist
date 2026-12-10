@@ -1,44 +1,49 @@
-# Workspace UI: generated Python disclosure
+# Workspace UI: full-width MATLAB editor and generated Python disclosure
 
 ## Feature
 
-Generated Python is a read-only, secondary inspection surface. It remains available for copying and downloading, but does not compete with the editable MATLAB source for initial attention.
+The MATLAB source editor is the primary workspace. Generated Python is a secondary, read-only inspection surface. It remains available for copying and downloading without taking a desktop grid column away from the MATLAB editor.
 
 ## Intended behaviour
 
-- The disclosure is collapsed by default at every viewport width.
-- Users can expand it to inspect the translated Python and collapse it again.
+- The workspace uses one vertical content flow at both mobile and desktop widths.
+- The MATLAB editor occupies the full available workspace width.
+- Generated Python appears directly below the MATLAB editor as a full-width native disclosure, collapsed by default.
+- Users can expand the disclosure to inspect translated Python and collapse it again.
 - Copy and download actions remain available inside the expanded disclosure.
-- The MATLAB editor remains the primary editable workspace.
-- The figures and command output retain their existing result presentation.
+- Figures and the command window follow the Python panel in their existing result order.
+- Figure thumbnails retain their own two-column layout at larger viewports; this is independent of the main workspace flow.
 
 ## Implementation
 
-- `templates/core/results.html` uses the native `<details>` / `<summary>` disclosure. The `open` attribute is intentionally absent.
+- `templates/core/workspace.html` no longer applies the desktop `lg:grid-cols-2` layout to the workspace grid. The form and the result partial therefore flow as full-width, vertically stacked grid items at every viewport width.
+- `templates/core/results.html` keeps the Python panel ahead of Figures and the Command window. The obsolete `lg:col-span-2` classes on Figures and the Command window are removed because the parent workspace no longer has two columns.
+- The Python panel uses the native `<details>` / `<summary>` disclosure. The `open` attribute is intentionally absent.
 - `static/js/workspace.js` resets the disclosure to closed on the browser `pageshow` event. This covers page restoration where the browser may retain a previous disclosure state.
-- `static/js/dist/workspace.js` contains the corresponding production asset update.
-- No breakpoint-specific visibility rules or separate mobile/desktop interaction models are introduced.
+- After asynchronous result insertion, `static/js/workspace.js` explicitly sets the newly rendered Python disclosure to `open = false`.
+- `static/js/dist/workspace.js` contains the corresponding production asset updates.
 
 ## Scope and decisions
 
-This is a focused workspace interaction correction. It does not change translation, execution, saved workspace data, generated code, export endpoints, or figure layout. Native disclosure semantics are retained rather than introducing custom state management.
+This is a layout correction, not merely a disclosure-state correction. The former desktop two-column grid caused the MATLAB form and Generated Python panel to occupy separate columns. Collapsing the Python code hid its contents but left its panel in the second column, reducing the editor width.
 
-## Progress and verification
+The single-column parent grid resolves that structural cause. No custom CSS layout, breakpoint-specific visibility rules, or separate mobile/desktop interaction models are needed. The figure gallery's internal responsive grid is unchanged.
 
-- [x] Inspected the workspace template, result partial, source JavaScript, compiled JavaScript, workspace CSS, and UI design guidance.
-- [x] Confirmed there is no desktop-only rule that intentionally opens the Python disclosure. The same native disclosure markup is used at mobile and desktop widths.
-- [x] Added a page-restoration reset so the default collapsed state is re-applied consistently.
-- [ ] Browser verification at desktop and mobile widths remains outstanding because an attached browser session was unavailable in this task.
-- [ ] Run the project asset build and inspect the rendered disclosure in the local application before merging.
+The change does not alter translation, execution, saved workspace data, generated code, copy/download endpoints, or figure rendering.
 
-## Limitations
+## Progress
 
-The page-restoration reset deliberately closes the disclosure when the page is shown again, including when returning through browser history. It does not prevent the user from expanding the code during the current page view.
+- [x] Inspected the workspace template and result partial.
+- [x] Identified the desktop two-column parent grid as the cause of the reduced MATLAB editor width.
+- [x] Changed the workspace to a single-column flow at all viewport widths.
+- [x] Removed obsolete result-column spans.
+- [x] Kept Generated Python collapsed by default, including after asynchronous result replacement.
+- [x] Updated this document to describe the actual layout and implementation.
+- [ ] Browser verification at desktop and mobile widths remains outstanding because an attached browser session is unavailable.
+- [ ] Run the project's asset/build checks and inspect the rendered workspace locally before merging.
 
-## Generated Python disclosure: dynamic result rendering correction
+## Limitations and verification
 
-- **Observed defect:** the workspace receives run results asynchronously and replaces the contents of `#results` after the page's initial `pageshow` event. The earlier page-restoration handler therefore cannot find the newly inserted `#python-details` element on a normal run.
-- **Correction:** immediately after inserting the server-rendered result fragment, the workspace explicitly sets the Generated Python `<details>` element to `open = false`. The existing `pageshow` handler remains for server-rendered results restored through browser navigation.
-- **Scope:** disclosure state only. Translation, execution, generated code, copy/download controls, and result layout are unchanged.
-- **Progress:** source and compiled workspace bundle updated. Build and live desktop/mobile verification remain outstanding.
-- **Limitation:** this correction ensures the disclosure starts closed after each result replacement; it does not prove that the deployed application has picked up the updated asset until deployment and browser verification are completed.
+The template and source changes have not been visually verified in a live browser in this task. The figure gallery still uses two columns on larger screens by design. The Python disclosure remains visible as a collapsed full-width summary row; it is not removed from the page.
+
+The earlier page-restoration reset deliberately closes the disclosure when the page is shown again, including when returning through browser history. The asynchronous reset closes it after each new result fragment is inserted. Deployment must include the updated template and compiled workspace JavaScript asset for the complete behaviour to be present in production.
