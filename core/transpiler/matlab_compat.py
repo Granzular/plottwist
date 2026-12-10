@@ -141,7 +141,7 @@ def index(value, indices):
 
 def index_range(start, step, stop):
     """Convert an inclusive MATLAB numeric index range to zero-based indices."""
-    return colon(start, step, stop).astype(int) - 1
+    return colon(start, step, stop).astype(int)
 
 
 def set_index(value, indices, replacement):
