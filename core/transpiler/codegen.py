@@ -146,6 +146,10 @@ class PythonGenerator:
                 return f"_mt.mtimes({left}, {right})"
             if mapping.meaning == "matrix_power":
                 return f"_mt.mpower({left}, {right})"
+            if mapping.meaning == "matrix_right_division":
+                return f"_mt.mrdivide({left}, {right})"
+            if mapping.meaning == "matrix_left_division":
+                return f"_mt.mldivide({left}, {right})"
             if mapping.meaning == "elementwise_left_division":
                 return f"({right} / {left})"
             if mapping.helper:
