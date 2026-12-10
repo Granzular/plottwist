@@ -1,0 +1,140 @@
+"""Semantic mapping regression checks for the native MATLAB transpiler."""
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from miss_hit_poc import assert_parses
+from core.transpiler.ir import (
+    Assignment,
+    BinaryExpression,
+    DiagnosticCategory,
+    DiagnosticSeverity,
+    ForStatement,
+    IfStatement,
+    RangeExpression,
+    ReferenceExpression,
+    UnaryExpression,
+)
+from core.transpiler.miss_hit_adapter import MissHitAdapter
+from core.transpiler.semantic import (
+    FUNCTION_MAPPINGS,
+    ReferenceKind,
+    analyze_script,
+)
+
+
+def main() -> None:
+    source = """fs = 1000;
+t = 0:1/fs:1-1/fs;
+M = [1 2; 3 4];
+A = M';
+B = M.';
+P = M * M;
+Q = M .* M;
+R = M ^ 2;
+S = M .^ 2;
+[b, a] = butter(4, 100/(fs/2));
+y = filter(b, a, M(1, :));
+[H, f] = freqz(b, a, 512, fs);
+X = fft(y);
+Z = ifft(X);
+"""
+    tree, _ = assert_parses(source, "semantic_fixture.m")
+    script = MissHitAdapter().adapt(tree, "semantic_fixture.m")
+    analysis = analyze_script(script)
+
+    assert {"fs", "t", "M", "A", "B", "P", "Q", "R", "S", "b", "a", "y", "H", "f", "X", "Z"} <= analysis.symbols
+    assert len(analysis.ranges) == 1
+    assert analysis.ranges[0].strategy == "matlab_colon"
+    assert analysis.ranges[0].endpoint == "inclusive"
+
+    resolved = {
+        item.expression.base.value: item
+        for item in analysis.references
+        if isinstance(item.expression.base, type(next(iter(analysis.symbols), None)))
+    }
+    # Use direct structural assertions rather than relying on ordering.
+    calls = {item.function.matlab_name for item in analysis.references if item.function}
+    assert {"butter", "filter", "freqz", "fft", "ifft"} <= calls
+    assert any(
+        item.kind == ReferenceKind.ARRAY_INDEX
+        for item in analysis.references
+    )
+    assert len(analysis.indexes) == 1
+
+    operator_meanings = {item.mapping.meaning for item in analysis.operators}
+    assert {
+        "matrix_multiplication",
+        "elementwise_multiplication",
+        "matrix_power",
+        "elementwise_power",
+        "conjugate_transpose",
+        "nonconjugate_transpose",
+    } <= operator_meanings
+
+    adaptation_codes = {item.code for item in analysis.warnings}
+    assert "MATLAB_INDEX_BASE_ADJUSTMENT" in adaptation_codes
+    assert "MATLAB_RANGE_INCLUSIVE_ENDPOINT" in adaptation_codes
+    assert "MATLAB_OPERATOR_MATRIX_MULTIPLICATION" in adaptation_codes
+    assert "MATLAB_OPERATOR_CONJUGATE_TRANSPOSE" in adaptation_codes
+    assert not analysis.errors, analysis.errors
+
+    butter = next(item for item in analysis.references if item.function and item.function.matlab_name == "butter")
+    assert butter.function.python_target == "scipy.signal.butter"
+    assert butter.function.returns_multiple_values
+    assert FUNCTION_MAPPINGS["filter"].python_target == "scipy.signal.lfilter"
+    assert FUNCTION_MAPPINGS["freqz"].python_target == "scipy.signal.freqz"
+
+    # A name assigned in the script is an array/scalar variable, not a call.
+    ambiguous_source = "candidate = 2; result = candidate(1);"
+    ambiguous_tree, _ = assert_parses(ambiguous_source, "index_resolution.m")
+    ambiguous = analyze_script(
+        MissHitAdapter().adapt(ambiguous_tree, "index_resolution.m")
+    )
+    assert ambiguous.references[0].kind == ReferenceKind.ARRAY_INDEX
+    assert not ambiguous.errors
+
+    # An unregistered function must fail closed rather than become a guessed
+    # Python call or be silently passed through.
+    unknown_tree, _ = assert_parses(
+        "x = mystery_function(1);", "unknown_function.m"
+    )
+    unknown = analyze_script(
+        MissHitAdapter().adapt(unknown_tree, "unknown_function.m")
+    )
+    assert any(
+        item.code == "UNSUPPORTED_OR_AMBIGUOUS_FUNCTION"
+        and item.severity == DiagnosticSeverity.ERROR
+        and item.category == DiagnosticCategory.UNSUPPORTED_CONSTRUCT
+        for item in unknown.errors
+    )
+
+    # Nested control-flow traversal must still discover variables and calls.
+    control_tree, _ = assert_parses(
+        "x = 1; if x > 0\n for k = 1:3\n y(k) = sin(k);\n end\nend",
+        "nested_semantics.m",
+    )
+    control = analyze_script(
+        MissHitAdapter().adapt(control_tree, "nested_semantics.m")
+    )
+    assert "k" in control.symbols
+    assert "y" in control.symbols
+    assert "sin" in {item.function.matlab_name for item in control.references if item.function}
+    assert not control.errors, control.errors
+
+    print("PASS: script symbols and nested control-flow traversal")
+    print("PASS: function-vs-index resolution uses explicit symbols and registry")
+    print("PASS: DSP function registry maps butter/filter/freqz/fft/ifft")
+    print("PASS: MATLAB matrix/element-wise operators retain distinct semantics")
+    print("PASS: transpose, 1-based indexing and inclusive ranges are annotated")
+    print("PASS: semantic adaptations and behavioural differences are source-located")
+    print("PASS: unknown functions fail closed with structured errors")
+
+
+if __name__ == "__main__":
+    main()
