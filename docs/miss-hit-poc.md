@@ -52,6 +52,29 @@ the custom lexer be removed.
 - [x] Pin the experiment to `miss-hit-core==0.9.44`.
 - [x] Include the existing Benchmark 4 source.
 - [x] Add CI execution.
-- [ ] Confirm the CI run passes on the published wheel.
-- [ ] Inspect AST structure and source-location behaviour in CI.
+- [x] Confirm the CI run passes on the published wheel under Python 3.13.
+- [x] Verify representative AST node presence and token source locations.
+- [ ] Inspect AST node fields and parent/child relationships needed by the adapter.
 - [ ] Decide whether the package is suitable for production integration.
+
+## Latest verification
+
+GitHub Actions run #5 passed on commit
+`69a6bbeb7f3b2ec716c9ff197e173b72da3ae74e`:
+
+- Python 3.13.18 with the exact `miss-hit-core==0.9.44` wheel installed.
+- Benchmark 4 parsed as `Script_File` with 685 visited AST nodes.
+- The representative DSP fixture parsed as `Script_File` with 93 visited AST nodes.
+- Malformed MATLAB was rejected through MISS_HIT's fatal parser `Error`.
+  In this release, that exception is the reliable rejection signal; the
+  aggregate `Message_Handler.errors` counter remains zero for this fatal
+  path, so the proof records the exception explicitly.
+- The first identifier's location was preserved as line 1, zero-based column 0.
+
+The first two CI failures were in the proof harness, not in parsing valid
+MATLAB or Python 3.13 compatibility: the message handler initially lacked
+file registration, and the malformed-input assertion initially assumed the
+fatal exception would increment the aggregate error counter. Both harness
+issues are corrected. This passing result establishes parser compatibility
+for the tested inputs only; it does not yet establish adapter readiness or
+complete MATLAB/DSP semantic coverage.
