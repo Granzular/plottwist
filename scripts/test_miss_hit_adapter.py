@@ -48,12 +48,14 @@ end
     tree, _ = assert_parses(source, "adapter_fixture.m")
     script = MissHitAdapter().adapt(tree, "adapter_fixture.m")
     assert not script.diagnostics, script.diagnostics
-    assert len(script.statements) == 10, script.statements
+    assert len(script.statements) == 11, script.statements
 
     command = script.statements[0]
     assert isinstance(command, ExpressionStatement)
     assert isinstance(command.expression, CommandCallExpression)
     assert command.expression.name == "clear"
+    assert command.expression.location is not None
+    assert command.expression.location.line == 1
 
     assignments = [item for item in script.statements if isinstance(item, Assignment)]
     assert len(assignments) == 9, assignments
