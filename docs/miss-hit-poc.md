@@ -159,10 +159,10 @@ The detailed field output further confirms:
   targets, so its LHS representation must be inspected rather than assumed to
   be a plain identifier.
 
-The current follow-up probe is being expanded to print the fields for
-`General_For_Statement`, `Reshape` and `Unary_Operation`
-from the focused fixture. The previous successful run inventoried these node
-types but did not yet print their attributes.
+The extended probe subsequently captured the fields for
+`General_For_Statement`, `Reshape` and `Unary_Operation`.
+The adapter regression fixture now verifies their relevant structure and
+operator distinctions directly.
 
 
 ### Loop, indexing and operator fields
@@ -171,10 +171,9 @@ The second successful probe run captured these additional fields:
 
 - `General_For_Statement` exposes `n_ident` (loop variable),
   `n_expr` (iteration expression), `n_body` (body), and `t_for`.
-- `Unary_Operation` exposes `t_op` and `n_expr`. This is the
-  relevant representation to inspect for transpose and other unary operators;
-  the actual operator token values still need to be compared across both
-  transpose forms.
+- `Unary_Operation` exposes `t_op` and `n_expr`. The
+  adapter regression test verifies that the token values for `'` and `.'`
+  remain distinct.
 - `Reshape` appears for colon indexing in the focused fixture and
   retains `t_colon`. A `Reference` holds the base identifier and
   argument list, so colon indexing is represented as an argument expression,
@@ -184,9 +183,9 @@ The second successful probe run captured these additional fields:
 - `Binary_Operation` uses `t_op` and explicit left/right child
   fields, retaining precedence metadata.
 
-These are concrete structural findings, not yet a translation specification.
-In particular, token contents/locations and multiple instances of references
-and unary operations must be examined before finalizing operator mapping.
+These are concrete structural findings, not a complete translation
+specification. The adapter tests now exercise token values, source locations,
+multiple references, and both transpose forms.
 
 
 ## AST adapter and translation IR — Phase 3
