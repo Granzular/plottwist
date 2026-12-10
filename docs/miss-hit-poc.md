@@ -538,8 +538,8 @@ The helper implementations cover the specific scalar/vector cases exercised by t
 
 This is not a full Benchmark 4 translation. The following are still unsupported or incomplete:
 
-- MATLAB indexed reads/writes, including `P1_x(2:end-1)` and indexed assignment.
-- Full `end` indexing semantics, logical masks, index vectors and MATLAB row/column orientation.
+- Contextual `end` indexing, including `P1_x(2:end-1)`.
+- Logical masks, index vectors, and complete MATLAB row/column orientation. Basic scalar, numeric-range, full-colon reads and simple indexed assignment are now supported.
 - Analogue `butter(..., 's')` normalization and the complete MATLAB filter-design option set.
 - MATLAB RNG stream compatibility and `rng` command handling.
 - `fprintf` formatting and command-form statements such as `clear`, `clc`, `close`, and `grid`.
@@ -553,3 +553,16 @@ These are separate semantic/code-generation tasks. They must not be treated as s
 The isolated Python 3.13 workflow now runs the expanded `scripts/test_codegen.py` after parser, adapter and semantic tests. The new numeric fixture is the Phase 6 verification gate. A passing result verifies this fixture and its helper contracts, not the entire Benchmark 4 file.
 
 Next work should address the remaining Benchmark 4 constructs in dependency order: first MATLAB indexing and indexed assignment (including contextual `end`), then analogue Butterworth/bilinear argument semantics and deterministic-randomness caveats, then plotting/graphics and formatted output. Preserve source-located warnings for real behavioural differences and errors for unsupported constructs. Do not connect this experimental translator to the production request path, add MISS_HIT to production dependencies, merge branches, or remove the custom lexer as part of this phase.
+
+
+### Phase 6 indexing increment
+
+The generator and compatibility module now support a deliberately bounded indexing subset:
+
+- One-based scalar indexing for vectors.
+- One-based numeric range indexing with inclusive MATLAB endpoints.
+- Full-colon vector selection.
+- Simple one-dimensional indexed assignment.
+- MATLAB column-major linear indexing for the one-index vector cases covered by tests.
+
+Contextual `end` remains unsupported and is rejected explicitly rather than emitted as an unresolved Python name. Logical indexing, arbitrary index vectors, full multidimensional linear-index semantics and shape/orientation edge cases remain outside this increment. The code-generation regression test checks scalar reads, range reads, full-colon reads and a scalar indexed write.
