@@ -1,0 +1,176 @@
+"""Conservative Python generator for the first native DSP translation slice.
+
+Only constructs with an implemented runtime mapping are emitted. This module
+never executes generated code.
+"""
+from __future__ import annotations
+
+import ast
+from dataclasses import dataclass
+
+from .ir import (
+    Assignment, BinaryExpression, ColonExpression, Expression,
+    ExpressionStatement, ForStatement, IfStatement, Literal, MatrixExpression,
+    Name, RangeExpression, ReferenceExpression, Script, UnaryExpression,
+    UnsupportedExpression, UnsupportedStatement,
+)
+from .semantic import (
+    ReferenceKind, SemanticAnalysis, analyze_script,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class CodeGenerationResult:
+    success: bool
+    python_code: str
+    error: str | None = None
+
+
+_FUNCTIONS = {
+    "butter": "signal.butter",
+    "filter": "signal.lfilter",
+    "freqz": "signal.freqz",
+    "fft": "np.fft.fft",
+    "ifft": "np.fft.ifft",
+    "sin": "np.sin",
+    "cos": "np.cos",
+    "abs": "np.abs",
+    "angle": "np.angle",
+    "unwrap": "np.unwrap",
+}
+
+
+class PythonGenerator:
+    """Generate Python from the currently supported semantic subset."""
+
+    def generate(self, analysis: SemanticAnalysis) -> CodeGenerationResult:
+        if analysis.errors:
+            messages = "; ".join(item.message for item in analysis.errors)
+            return CodeGenerationResult(False, "", f"Semantic analysis failed: {messages}")
+        self._references = {id(item.expression): item for item in analysis.references}
+        self._operators = {id(item.expression): item.mapping for item in analysis.operators}
+        try:
+            body = self._statements(analysis.script.statements)
+        except (ValueError, TypeError, SyntaxError) as exc:
+            return CodeGenerationResult(False, "", str(exc))
+        if not body:
+            return CodeGenerationResult(False, "", "No executable statements were generated.")
+        code = (
+            "import numpy as np\n"
+            "from scipy import signal\n"
+            "from core.transpiler import matlab_compat as _mt\n\n"
+            + "\n".join(body) + "\n"
+        )
+        try:
+            ast.parse(code)
+        except SyntaxError as exc:
+            return CodeGenerationResult(False, "", f"Generated invalid Python: {exc}")
+        return CodeGenerationResult(True, code)
+
+    def _statements(self, statements: tuple, indent: int = 0) -> list[str]:
+        output: list[str] = []
+        pad = "    " * indent
+        for statement in statements:
+            if isinstance(statement, Assignment):
+                if any(not isinstance(target, Name) for target in statement.targets):
+                    raise ValueError("Indexed and destructuring assignment targets are not yet supported by code generation.")
+                lhs = ", ".join(target.value for target in statement.targets)
+                output.append(f"{pad}{lhs} = {self._expr(statement.value)}")
+            elif isinstance(statement, ExpressionStatement):
+                output.append(f"{pad}{self._expr(statement.expression)}")
+            elif isinstance(statement, IfStatement):
+                for index, branch in enumerate(statement.branches):
+                    keyword = "if" if index == 0 else "elif"
+                    output.append(f"{pad}{keyword} {self._expr(branch.condition)}:")
+                    nested = self._statements(branch.body, indent + 1)
+                    output.extend(nested or [pad + "    pass"])
+                if statement.else_body:
+                    output.append(f"{pad}else:")
+                    nested = self._statements(statement.else_body, indent + 1)
+                    output.extend(nested or [pad + "    pass"])
+            elif isinstance(statement, ForStatement):
+                if not isinstance(statement.iterable, RangeExpression):
+                    raise ValueError("Only MATLAB colon ranges are supported as for-loop iterables.")
+                output.append(f"{pad}for {statement.variable.value} in {self._expr(statement.iterable)}:")
+                nested = self._statements(statement.body, indent + 1)
+                output.extend(nested or [pad + "    pass"])
+            elif isinstance(statement, UnsupportedStatement):
+                raise ValueError(f"Unsupported MATLAB statement: {statement.node_type}")
+            else:
+                raise ValueError(f"Unsupported statement type: {type(statement).__name__}")
+        return output
+
+    def _expr(self, expression: Expression) -> str:
+        if isinstance(expression, Name):
+            return expression.value
+        if isinstance(expression, Literal):
+            try:
+                value = ast.literal_eval(expression.raw)
+            except (ValueError, SyntaxError):
+                if expression.kind == "number":
+                    raise ValueError(f"Invalid MATLAB numeric literal: {expression.raw}")
+                raise ValueError(f"Unsupported MATLAB literal: {expression.raw}")
+            return repr(value)
+        if isinstance(expression, MatrixExpression):
+            rows = ["[" + ", ".join(self._expr(item) for item in row) + "]" for row in expression.rows]
+            if not rows:
+                return "np.array([])"
+            if len(rows) == 1:
+                return "np.array(" + rows[0] + ")"
+            return "np.array([" + ", ".join(rows) + "])"
+        if isinstance(expression, RangeExpression):
+            start = self._expr(expression.start)
+            end = self._expr(expression.end)
+            step = self._expr(expression.step) if expression.step is not None else "1"
+            return f"_mt.colon({start}, {step}, {end})"
+        if isinstance(expression, ColonExpression):
+            raise ValueError("Standalone colon indexing is not supported by this code-generation slice.")
+        if isinstance(expression, UnaryExpression):
+            mapping = self._operators.get(id(expression))
+            if mapping is None:
+                raise ValueError(f"Unresolved unary operator: {expression.operator}")
+            operand = self._expr(expression.operand)
+            if mapping.meaning == "conjugate_transpose":
+                return f"_mt.ctranspose({operand})"
+            if mapping.meaning == "nonconjugate_transpose":
+                return f"_mt.transpose({operand})"
+            if mapping.meaning == "logical_not":
+                return f"np.logical_not({operand})"
+            return f"({mapping.python_operator}{operand})"
+        if isinstance(expression, BinaryExpression):
+            mapping = self._operators.get(id(expression))
+            if mapping is None:
+                raise ValueError(f"Unresolved binary operator: {expression.operator}")
+            left, right = self._expr(expression.left), self._expr(expression.right)
+            if mapping.meaning == "matrix_multiplication":
+                return f"_mt.mtimes({left}, {right})"
+            if mapping.meaning == "matrix_power":
+                return f"_mt.mpower({left}, {right})"
+            if mapping.meaning == "elementwise_left_division":
+                return f"({right} / {left})"
+            if mapping.helper:
+                raise ValueError(f"Operator '{expression.operator}' requires an unimplemented helper: {mapping.helper}")
+            return f"({left} {mapping.python_operator} {right})"
+        if isinstance(expression, ReferenceExpression):
+            resolution = self._references.get(id(expression))
+            if resolution is None:
+                raise ValueError("Reference has no semantic resolution.")
+            if resolution.kind == ReferenceKind.ARRAY_INDEX:
+                raise ValueError("Array indexing is not supported by this initial code-generation slice.")
+            name = expression.base.value if isinstance(expression.base, Name) else ""
+            target = _FUNCTIONS.get(name)
+            if target is None:
+                raise ValueError(f"Function '{name}' has no implemented code-generation mapping.")
+            return f"{target}(" + ", ".join(self._expr(arg) for arg in expression.arguments) + ")"
+        if isinstance(expression, UnsupportedExpression):
+            raise ValueError(f"Unsupported MATLAB expression: {expression.node_type}")
+        raise ValueError(f"Unsupported expression type: {type(expression).__name__}")
+
+
+def generate_python(analysis: SemanticAnalysis) -> CodeGenerationResult:
+    return PythonGenerator().generate(analysis)
+
+
+def translate_script(script: Script) -> tuple[SemanticAnalysis, CodeGenerationResult]:
+    analysis = analyze_script(script)
+    return analysis, generate_python(analysis)
