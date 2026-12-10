@@ -70,7 +70,7 @@ def mldivide(left, right):
 def length(value):
     """MATLAB length: largest dimension (scalar length is one)."""
     array = np.asarray(value)
-    return max(array.shape, default=1)
+    return int(np.max(array.shape)) if array.ndim else 1
 
 
 def size(value, dimension=None):
