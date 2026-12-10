@@ -78,7 +78,7 @@
     </div>
     {% endif %}
 </section>
-<section id="command-panel" aria-labelledby="command-heading" class="min-w-0 overflow-hidden rounded-md border border-rule bg-surface lg:col-span-2">
+<section id="command-panel" aria-labelledby="command-heading" class="min-w-0 overflow-hidden rounded-md border border-rule bg-surface">
     <div class="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-rule px-4 py-2">
         <h2 id="command-heading" class="text-base font-semibold">Command window</h2>
         {% if result.execution_time != None %}<span class="font-mono text-xs text-muted">{{ result.execution_time|floatformat:2 }} s</span>{% endif %}
