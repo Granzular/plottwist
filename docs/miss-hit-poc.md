@@ -280,3 +280,156 @@ This establishes that the current IR slice can represent the constructs
 present in Benchmark 4. It does not establish numerical equivalence because
 the IR is not yet converted into Python and executed against MATLAB reference
 outputs.
+
+
+## Phase 4 — MATLAB semantic analysis and Python mapping
+
+### Objective and boundary
+
+Phase 4 adds a semantic-analysis pass over the Plottwist IR. It does not
+generate Python, execute translated code, change the Groq path, or add MISS_HIT
+to production dependencies. The parser adapter remains responsible only for
+syntax-to-IR conversion; this phase owns the first explicit MATLAB-to-Python
+semantic contracts.
+
+Implementation: `core/transpiler/semantic.py`.
+
+### Reference resolution
+
+MISS_HIT represents parenthesized syntax as a `ReferenceExpression`, which
+can mean either a function call or array indexing. The analyzer resolves this
+using two explicit sources:
+
+1. Names assigned anywhere in the script (including the base of indexed
+   assignments and loop variables) are treated as script variables.
+2. Names in the explicit supported-function registry are treated as calls.
+
+An unregistered name that is neither a known script variable nor a supported
+function is not guessed or passed through. It produces an
+`UNSUPPORTED_OR_AMBIGUOUS_FUNCTION` error. This is deliberately conservative:
+a later phase may add function-file/import context, but this phase does not
+invent a MATLAB workspace or dynamic dispatch model.
+
+### Operator semantic contracts
+
+The analyzer preserves the MATLAB operator and records its semantic mapping:
+
+| MATLAB | Python-side meaning | Mapping contract |
+| --- | --- | --- |
+| `*` | Matrix multiplication | `@` |
+| `.*` | Element-wise multiplication | `*` |
+| `^` | Matrix power | `numpy.linalg.matrix_power` helper |
+| `.^` | Element-wise power | `**` |
+| `'` | Conjugate transpose | Explicit conjugate transpose |
+| `.'` | Nonconjugate transpose | Explicit transpose |
+| `/` | Matrix right division | Dedicated `matlab_mrdivide` helper |
+| `\\` | Matrix left division | Dedicated `matlab_mldivide` helper |
+| `./` | Element-wise right division | `/` |
+| `.\\` | Element-wise left division | Reverse operands, then divide |
+| `&` / `|` | Element-wise logical operations | NumPy logical helpers |
+| `&&` / `||` | Scalar short-circuit operations | Dedicated scalar helpers |
+
+The mapping records are annotations, not emitted Python. Helper contracts still
+need implementation and numerical tests before code generation can rely on
+them. Operators with identical Python spelling and meaning are retained
+without an unnecessary warning.
+
+### Indexing and ranges
+
+- An indexed reference is annotated with MATLAB's 1-based source convention
+  and Python's 0-based target convention.
+- Colon indexing is represented as a full-slice case.
+- Range expressions are explicitly marked for MATLAB colon semantics:
+  inclusive endpoint, optional step, and source order.
+- The analyzer emits source-located diagnostics for index-base adjustment and
+  inclusive-range handling. The future generator must adjust scalar indices
+  and range bounds without changing MATLAB's selected elements.
+
+The exact handling of negative indices, logical masks, index vectors, empty
+ranges, floating-point endpoint tolerance, and indexed assignment shape is
+not implemented in this phase.
+
+### Initial function mapping registry
+
+The first explicit registry covers:
+
+- DSP: `butter`, `bilinear`, `filter`, `freqz`, `fft`, `ifft`,
+  `conv`.
+- Plotting: `plot`, `stem`.
+- Basic numeric/array functions: `sin`, `cos`, `abs`, `angle`,
+  `unwrap`, `randn`, `length`, `size`, `all`, `max`.
+
+Mappings are explicit qualified Python targets. The registry also carries
+known semantic caveats. For example, MATLAB `filter` maps to
+`scipy.signal.lfilter`, but initial-condition and vector-orientation
+behaviour must be checked; MATLAB `conv` needs shape/option normalization;
+and MATLAB `butter` options such as `'s'` and filter-type strings need
+argument normalization. A registered name is not a claim that all overloads
+or options are supported.
+
+Calls outside this registry produce errors. Command-form calls are also
+reported as unsupported by this semantic slice rather than silently treated
+as Python statements.
+
+### Diagnostic policy
+
+Diagnostics retain the stable IR fields: code, severity, category, message,
+and source location.
+
+- `semantic_adaptation`: a concrete syntax/semantic adjustment is required,
+  such as matrix multiplication, transpose, or 1-based index conversion.
+- `behavioural_difference`: the target library may differ in behaviour or
+  needs explicit compatibility handling, such as inclusive MATLAB ranges or
+  function-specific caveats.
+- `unsupported_construct`: the analyzer cannot safely resolve or map the
+  construct. This is an error, not a warning.
+
+No blanket warning is emitted merely because MATLAB syntax differs from
+Python. Diagnostics are tied to an identified mapping or unresolved behaviour.
+
+### Verification added
+
+`scripts/test_semantic_analysis.py` is now part of the isolated Python 3.13
+MISS_HIT workflow. It checks:
+
+- Script variable collection, including indexed assignment targets and
+  nested loop variables.
+- Function-versus-index resolution.
+- Explicit DSP targets for `butter`, `filter`, `freqz`, `fft`, and
+  `ifft`.
+- Distinct matrix/element-wise multiplication and power semantics.
+- Conjugate/nonconjugate transpose distinctions.
+- Source-located index and range diagnostics.
+- Fail-closed handling of an unregistered function.
+
+The CI run triggered by the Phase 4 commits is the verification gate. Until
+that run passes, the implementation is committed but not verified.
+
+### Current Phase 4 limitations
+
+- No Python code generator exists yet.
+- No MATLAB helper implementations exist yet for matrix division, colon
+  ranges, MATLAB `length`, or short-circuit operations.
+- Function argument normalization and output-shape compatibility are not
+  implemented.
+- The current symbol collection is script-level and intentionally simple;
+  it is not a complete MATLAB scope, function-handle, or dynamic-workspace
+  analysis.
+- The registry is a deliberately small supported subset, not a complete DSP
+  compatibility list.
+- No numerical comparison against MATLAB or trusted reference outputs has
+  been performed.
+- Benchmark 4 remains an adapter regression input; its complete semantic
+  analysis is not claimed to be supported.
+
+### Next direction
+
+Phase 5 should define the code-generation boundary and implement a narrow
+end-to-end vertical slice before broadening the function registry. Start with
+the tested expressions and core DSP calls, add compatibility helpers only
+where the semantic contracts require them, then compare numerical outputs
+against fixed reference fixtures. Keep unsupported constructs as errors and
+preserve the existing translation response contract
+(`success`, `python_code`, `warnings`, `error`). Do not integrate this
+experimental path into the production workflow or remove the custom lexer
+until the end-to-end slice is verified.
