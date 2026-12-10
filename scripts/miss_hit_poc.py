@@ -30,6 +30,7 @@ def parse_source(source: str, filename: str) -> tuple[object, Message_Handler, l
     config = Config()
     config.language = language
     handler = Message_Handler("debug")
+    handler.register_file(filename)
     lexer = MATLAB_Lexer(language, handler, source, filename)
     parser = MATLAB_Parser(handler, lexer, config)
     tree = parser.parse_file()
