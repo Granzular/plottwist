@@ -163,3 +163,27 @@ The current follow-up probe is being expanded to print the fields for
 `General_For_Statement`, `Reshape` and `Unary_Operation`
 from the focused fixture. The previous successful run inventoried these node
 types but did not yet print their attributes.
+
+
+### Loop, indexing and operator fields
+
+The second successful probe run captured these additional fields:
+
+- `General_For_Statement` exposes `n_ident` (loop variable),
+  `n_expr` (iteration expression), `n_body` (body), and `t_for`.
+- `Unary_Operation` exposes `t_op` and `n_expr`. This is the
+  relevant representation to inspect for transpose and other unary operators;
+  the actual operator token values still need to be compared across both
+  transpose forms.
+- `Reshape` appears for colon indexing in the focused fixture and
+  retains `t_colon`. A `Reference` holds the base identifier and
+  argument list, so colon indexing is represented as an argument expression,
+  not as a standalone high-level indexing node.
+- `Action` holds the conditional expression and body as `n_expr` and
+  `n_body`.
+- `Binary_Operation` uses `t_op` and explicit left/right child
+  fields, retaining precedence metadata.
+
+These are concrete structural findings, not yet a translation specification.
+In particular, token contents/locations and multiple instances of references
+and unary operations must be examined before finalizing operator mapping.
