@@ -259,6 +259,25 @@ not always own source tokens. The adapter now discovers direct AST child
 sequences without following parent links and inherits locations from children
 for wrappers.
 
-A further test is being added to run the adapter over Benchmark 4 itself and
-report its current unsupported-construct count. Parsing Benchmark 4 was
-already verified; adapting it is a separate coverage measurement.
+The follow-up adapter run also converted Benchmark 4 successfully:
+111 top-level IR statements and zero unsupported-construct diagnostics.
+This is an adapter coverage result, not proof that generated Python preserves
+the benchmark's numerical behaviour; code generation and execution comparison
+remain future work.
+
+
+### Benchmark 4 adapter coverage result
+
+The expanded adapter workflow passed on commit
+f96e062ef9c6b3a647218bd2cd6448c0ab544525
+([GitHub Actions run 27](https://github.com/Granzular/plottwist/actions/runs/48526376157)).
+
+The adapter converted the existing Benchmark 4 source into 111 top-level IR
+statements and emitted zero unsupported-construct diagnostics. The focused
+fixture also verified that semantic-adaptation warnings can carry a stable
+code, severity, category, message and source location.
+
+This establishes that the current IR slice can represent the constructs
+present in Benchmark 4. It does not establish numerical equivalence because
+the IR is not yet converted into Python and executed against MATLAB reference
+outputs.
