@@ -64,3 +64,55 @@ def mldivide(left, right):
     if b.ndim == 0:
         return np.linalg.inv(a) * b
     return np.linalg.solve(a, b)
+
+
+def length(value):
+    """MATLAB length: largest dimension (scalar length is one)."""
+    array = np.asarray(value)
+    return max(array.shape, default=1)
+
+
+def size(value, dimension=None):
+    """MATLAB size for the dimensions represented by a NumPy array."""
+    shape = np.asarray(value).shape
+    if dimension is None:
+        return shape
+    dimension = int(dimension)
+    if dimension < 1:
+        raise ValueError("MATLAB size dimension must be positive.")
+    return shape[dimension - 1] if dimension <= len(shape) else 1
+
+
+def nextpow2(value):
+    """MATLAB nextpow2 for non-negative scalar inputs."""
+    magnitude = abs(float(value))
+    if magnitude == 0 or magnitude == 1:
+        return 0
+    return int(np.ceil(np.log2(magnitude)))
+
+
+def impz(numerator, denominator, sample_count=64):
+    """Finite causal IIR impulse response and zero-based sample indices."""
+    count = int(sample_count)
+    if count < 0:
+        raise ValueError("Impulse-response sample count cannot be negative.")
+    impulse = np.zeros(count, dtype=float)
+    if count:
+        impulse[0] = 1.0
+    response = np.asarray(__import__("scipy").signal.lfilter(
+        numerator, denominator, impulse
+    ))
+    return response, np.arange(count)
+
+
+def all(value):
+    """MATLAB all for the 1-D and 2-D cases used by the DSP examples."""
+    array = np.asarray(value)
+    if array.ndim <= 1:
+        return bool(np.all(array))
+    return np.all(array, axis=0)
+
+
+def max(value):
+    """MATLAB one-input max for scalar and vector DSP results."""
+    return np.max(np.asarray(value))
