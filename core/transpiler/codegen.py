@@ -37,6 +37,10 @@ _FUNCTIONS = {
     "abs": "np.abs",
     "angle": "np.angle",
     "unwrap": "np.unwrap",
+    "log10": "np.log10",
+    "tf2zp": "signal.tf2zpk",
+    "impz": "_mt.impz",
+    "nextpow2": "_mt.nextpow2",
 }
 
 
@@ -102,7 +106,8 @@ class PythonGenerator:
 
     def _expr(self, expression: Expression) -> str:
         if isinstance(expression, Name):
-            return expression.value
+            constants = {"pi": "np.pi", "eps": "np.finfo(float).eps"}
+            return constants.get(expression.value, expression.value)
         if isinstance(expression, Literal):
             try:
                 value = ast.literal_eval(expression.raw)
