@@ -502,3 +502,54 @@ A passing run verifies this fixture and these helper contracts only. It does not
 ### Next direction
 
 Phase 6 should expand the same vertical slice only where concrete regression inputs require it. First inspect generated output and CI logs, correct any generator/runtime mismatches, then add indexing and the specific DSP/plotting constructs needed by Benchmark 4 with numerical reference fixtures. Keep the experimental dependency boundary and existing Groq/runtime workflow unchanged.
+
+
+## Phase 6 — Benchmark 4 DSP coverage expansion
+
+### Starting point and Phase 5 correction
+
+The first complete Phase 5 workflow did not pass. The code-generation fixture exposed two sequential issues: MATLAB matrix/scalar division was initially not wired to a helper, and after that correction the generated program failed because MATLAB's built-in constant `pi` was emitted as an ordinary Python name. The division helper was wired in Phase 5 follow-up commits; Phase 6 now maps `pi` to `numpy.pi`. The workflow result must be checked against the latest commit rather than treating the earlier Phase 5 implementation as verified.
+
+### Phase 6 objective
+
+Expand the executable numeric portion of `docs/benchmark4.m` before attempting its complete script. This phase adds the numeric helpers needed by the benchmark's filter-analysis path while keeping unsupported syntax explicit.
+
+Implementation updates:
+
+- `core/transpiler/semantic.py`: adds explicit registry entries for `log10`, `tf2zp`, `impz`, and `nextpow2`, alongside the previously registered DSP functions.
+- `core/transpiler/codegen.py`: maps MATLAB `pi` and `eps` constants and wires the added DSP/array helper calls.
+- `core/transpiler/matlab_compat.py`: adds MATLAB-style `length`, `size`, `nextpow2`, finite `impz`, `all`, and `max` helpers.
+- `scripts/test_codegen.py`: adds a second executable fixture based on Benchmark 4's Butterworth, pole-zero, impulse-response and FFT analysis.
+
+### Current executable coverage
+
+The new focused fixture verifies:
+
+- Digital Butterworth filter design using the supported SciPy overload.
+- Transfer-function coefficient conversion to zeros, poles and gain using `scipy.signal.tf2zpk`.
+- A finite impulse response and sample-index vector.
+- MATLAB-style `length`, `nextpow2`, `pi`, and common vector reductions.
+- FFT magnitude calculation and pole-stability evaluation.
+- Generated Python compilation and execution.
+
+The helper implementations cover the specific scalar/vector cases exercised by these tests. They are not complete replacements for all MATLAB overloads or N-dimensional array behaviour.
+
+### Explicit exclusions remaining
+
+This is not a full Benchmark 4 translation. The following are still unsupported or incomplete:
+
+- MATLAB indexed reads/writes, including `P1_x(2:end-1)` and indexed assignment.
+- Full `end` indexing semantics, logical masks, index vectors and MATLAB row/column orientation.
+- Analogue `butter(..., 's')` normalization and the complete MATLAB filter-design option set.
+- MATLAB RNG stream compatibility and `rng` command handling.
+- `fprintf` formatting and command-form statements such as `clear`, `clc`, `close`, and `grid`.
+- Figure/subplot state, plotting calls, `xline`, `xlim`, `zplane`, and graphics styling.
+- Complete MATLAB `size`, `all`, and `max` behaviour for arbitrary dimensions and overloads.
+
+These are separate semantic/code-generation tasks. They must not be treated as supported merely because their names appear in the mapping registry. The generator remains fail-closed when it encounters a construct without a working emission path.
+
+### Verification and next direction
+
+The isolated Python 3.13 workflow now runs the expanded `scripts/test_codegen.py` after parser, adapter and semantic tests. The new numeric fixture is the Phase 6 verification gate. A passing result verifies this fixture and its helper contracts, not the entire Benchmark 4 file.
+
+Next work should address the remaining Benchmark 4 constructs in dependency order: first MATLAB indexing and indexed assignment (including contextual `end`), then analogue Butterworth/bilinear argument semantics and deterministic-randomness caveats, then plotting/graphics and formatted output. Preserve source-located warnings for real behavioural differences and errors for unsupported constructs. Do not connect this experimental translator to the production request path, add MISS_HIT to production dependencies, merge branches, or remove the custom lexer as part of this phase.
