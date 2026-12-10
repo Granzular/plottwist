@@ -24,3 +24,5 @@ jobs:
         run: python -m pip install --disable-pip-version-check "miss-hit-core==0.9.44"
       - name: Run parser compatibility proof
         run: python scripts/miss_hit_poc.py
+      - name: Inspect AST fields and child relationships
+        run: python scripts/inspect_miss_hit_ast.py
