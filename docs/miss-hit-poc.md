@@ -228,3 +228,37 @@ The adapter currently emits an error diagnostic for AST constructs it does not s
 ### Verification gate
 
 The adapter phase is considered ready for the next semantic-mapping stage only when CI verifies AST conversion for the focused fixture and the existing Benchmark 4 remains parseable. A passing adapter test does not by itself prove MATLAB/Python numerical equivalence or production readiness.
+
+
+### Adapter verification
+
+The adapter's initial regression workflow passed on commit
+73628161f9cb5f2a81a828b7e52d17d6deb6f436
+([GitHub Actions run 26](https://github.com/Granzular/plottwist/actions/runs/48526276355)).
+
+Verified in Python 3.13.18 with miss-hit-core 0.9.44:
+
+- AST statements and expressions convert into the Plottwist-owned IR.
+- Assignment and wrapper-node source locations are retained. Wrapper nodes
+  inherit the location of their first source-ordered child when they do not
+  own a token.
+- Command-form calls remain distinct from parenthesized references.
+- Conjugate transpose and nonconjugate transpose remain distinct.
+- Matrix multiplication and element-wise multiplication remain distinct.
+- Matrix row boundaries, ranges, multiple outputs, colon indexing, if/for
+  control flow are represented.
+- An unsupported while-loop produces an explicit unsupported-construct error
+  diagnostic instead of being dropped.
+- The structured diagnostic model can represent a source-located semantic
+  adaptation warning.
+
+The test harness initially exposed two implementation details that were
+corrected: MISS_HIT statement-sequence containers use a list field that is
+not named consistently with matrix row containers, and wrapper AST nodes do
+not always own source tokens. The adapter now discovers direct AST child
+sequences without following parent links and inherits locations from children
+for wrappers.
+
+A further test is being added to run the adapter over Benchmark 4 itself and
+report its current unsupported-construct count. Parsing Benchmark 4 was
+already verified; adapting it is a separate coverage measurement.
