@@ -16,6 +16,8 @@ from core.transpiler.ir import (
     CommandCallExpression,
     DiagnosticCategory,
     DiagnosticSeverity,
+    SourceLocation,
+    TranslationDiagnostic,
     ExpressionStatement,
     ForStatement,
     IfStatement,
@@ -105,6 +107,31 @@ end
     assert diagnostic.category == DiagnosticCategory.UNSUPPORTED_CONSTRUCT
     assert diagnostic.severity == DiagnosticSeverity.ERROR
     print("PASS: unsupported constructs produce explicit error diagnostics")
+
+    warning = TranslationDiagnostic(
+        code="MATLAB_INDEX_ADJUSTMENT",
+        severity=DiagnosticSeverity.WARNING,
+        category=DiagnosticCategory.SEMANTIC_ADAPTATION,
+        message="MATLAB 1-based indexing was adjusted for Python.",
+        location=SourceLocation(line=4, column=2),
+    )
+    assert warning.severity == DiagnosticSeverity.WARNING
+    assert warning.category == DiagnosticCategory.SEMANTIC_ADAPTATION
+    assert warning.location == SourceLocation(line=4, column=2)
+    print("PASS: semantic adaptation warnings have structured metadata")
+
+    benchmark_path = ROOT / "docs" / "benchmark4.m"
+    benchmark_tree, _ = assert_parses(
+        benchmark_path.read_text(encoding="utf-8"), str(benchmark_path)
+    )
+    benchmark_ir = MissHitAdapter().adapt(benchmark_tree, str(benchmark_path))
+    assert benchmark_ir.statements
+    unsupported_count = len(benchmark_ir.diagnostics)
+    print(
+        "PASS: Benchmark 4 AST adapts without crashing:",
+        f"{len(benchmark_ir.statements)} top-level IR statements,",
+        f"{unsupported_count} unsupported diagnostic(s)",
+    )
 
 
 if __name__ == "__main__":
