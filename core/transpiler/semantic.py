@@ -145,6 +145,17 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "abs": FunctionMapping("abs", "numpy.abs"),
     "angle": FunctionMapping("angle", "numpy.angle"),
     "unwrap": FunctionMapping("unwrap", "numpy.unwrap"),
+    "log10": FunctionMapping("log10", "numpy.log10"),
+    "tf2zp": FunctionMapping(
+        "tf2zp", "scipy.signal.tf2zpk", True,
+        ("MATLAB and SciPy coefficient normalization must be checked for the selected filter form.",),
+    ),
+    "impz": FunctionMapping(
+        "impz", "plottwist_matlab.impz", True,
+        ("The initial implementation supports a finite requested sample count.",),
+    ),
+    "nextpow2": FunctionMapping("nextpow2", "plottwist_matlab.nextpow2"),
+    "eps": FunctionMapping("eps", "numpy.finfo(float).eps"),
     "randn": FunctionMapping(
         "randn", "numpy.random.randn",
         notes=("MATLAB and NumPy seeded random streams are not sequence-compatible.",),
