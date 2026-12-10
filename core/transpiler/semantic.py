@@ -1,0 +1,463 @@
+"""First semantic-analysis slice for the native MATLAB transpiler.
+
+This module annotates the parser-independent IR with MATLAB meaning. It does
+not emit Python or execute translated code. Ambiguous references are resolved
+only when the script's assigned names or the explicit function registry make
+the decision defensible; otherwise an error is returned.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Iterable
+
+from .ir import (
+    Assignment,
+    BinaryExpression,
+    ColonExpression,
+    CommandCallExpression,
+    DiagnosticCategory,
+    DiagnosticSeverity,
+    Expression,
+    ExpressionStatement,
+    ForStatement,
+    IfStatement,
+    MatrixExpression,
+    Name,
+    RangeExpression,
+    ReferenceExpression,
+    Script,
+    SourceLocation,
+    TranslationDiagnostic,
+    UnaryExpression,
+    UnsupportedExpression,
+    UnsupportedStatement,
+)
+
+
+class ReferenceKind(StrEnum):
+    FUNCTION_CALL = "function_call"
+    ARRAY_INDEX = "array_index"
+
+
+@dataclass(frozen=True, slots=True)
+class FunctionMapping:
+    matlab_name: str
+    python_target: str
+    returns_multiple_values: bool = False
+    notes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ReferenceResolution:
+    expression: ReferenceExpression
+    kind: ReferenceKind
+    function: FunctionMapping | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class OperatorMapping:
+    matlab_operator: str
+    python_operator: str
+    meaning: str
+    reverse_operands: bool = False
+    helper: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class OperatorResolution:
+    expression: UnaryExpression | BinaryExpression
+    mapping: OperatorMapping
+
+
+@dataclass(frozen=True, slots=True)
+class RangeResolution:
+    expression: RangeExpression
+    strategy: str = "matlab_colon"
+    endpoint: str = "inclusive"
+
+
+@dataclass(frozen=True, slots=True)
+class IndexResolution:
+    expression: ReferenceExpression
+    source_index_base: int = 1
+    target_index_base: int = 0
+    colon_is_full_slice: bool = True
+    range_end_is_inclusive: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class SemanticAnalysis:
+    """Semantic annotations retain references to their original IR nodes."""
+
+    script: Script
+    symbols: frozenset[str]
+    references: tuple[ReferenceResolution, ...]
+    operators: tuple[OperatorResolution, ...]
+    ranges: tuple[RangeResolution, ...]
+    indexes: tuple[IndexResolution, ...]
+    diagnostics: tuple[TranslationDiagnostic, ...]
+
+    @property
+    def errors(self) -> tuple[TranslationDiagnostic, ...]:
+        return tuple(
+            item for item in self.diagnostics
+            if item.severity == DiagnosticSeverity.ERROR
+        )
+
+    @property
+    def warnings(self) -> tuple[TranslationDiagnostic, ...]:
+        return tuple(
+            item for item in self.diagnostics
+            if item.severity == DiagnosticSeverity.WARNING
+        )
+
+
+# This is an intentionally explicit subset, not a claim of general MATLAB
+# built-in coverage. Add a function only with a documented semantic contract.
+FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
+    "butter": FunctionMapping(
+        "butter", "scipy.signal.butter", True,
+        ("MATLAB 's'/'low'/'high'/'stop' options need argument normalization.",),
+    ),
+    "bilinear": FunctionMapping("bilinear", "scipy.signal.bilinear", True),
+    "filter": FunctionMapping(
+        "filter", "scipy.signal.lfilter", False,
+        ("Initial conditions and vector-orientation semantics require review.",),
+    ),
+    "freqz": FunctionMapping("freqz", "scipy.signal.freqz", True),
+    "fft": FunctionMapping("fft", "numpy.fft.fft"),
+    "ifft": FunctionMapping("ifft", "numpy.fft.ifft"),
+    "conv": FunctionMapping(
+        "conv", "numpy.convolve", False,
+        ("MATLAB output shape and convolution-shape options need normalization.",),
+    ),
+    "plot": FunctionMapping("plot", "matplotlib.pyplot.plot"),
+    "stem": FunctionMapping("stem", "matplotlib.pyplot.stem"),
+    "sin": FunctionMapping("sin", "numpy.sin"),
+    "cos": FunctionMapping("cos", "numpy.cos"),
+    "abs": FunctionMapping("abs", "numpy.abs"),
+    "angle": FunctionMapping("angle", "numpy.angle"),
+    "unwrap": FunctionMapping("unwrap", "numpy.unwrap"),
+    "randn": FunctionMapping("randn", "numpy.random.randn"),
+    "length": FunctionMapping(
+        "length", "plottwist_matlab.length",
+        notes=("MATLAB returns the largest array dimension.",),
+    ),
+    "size": FunctionMapping("size", "numpy.shape"),
+    "all": FunctionMapping("all", "numpy.all"),
+    "max": FunctionMapping("max", "numpy.max"),
+}
+
+_BINARY_OPERATORS: dict[str, OperatorMapping] = {
+    "+": OperatorMapping("+", "+", "addition"),
+    "-": OperatorMapping("-", "-", "subtraction"),
+    "*": OperatorMapping("*", "@", "matrix_multiplication"),
+    ".*": OperatorMapping(".*", "*", "elementwise_multiplication"),
+    "/": OperatorMapping("/", "/", "matrix_right_division", helper="matlab_mrdivide"),
+    "./": OperatorMapping("./", "/", "elementwise_right_division"),
+    "\\": OperatorMapping("\\", "/", "matrix_left_division", helper="matlab_mldivide"),
+    ".\\": OperatorMapping(".\\", "/", "elementwise_left_division", reverse_operands=True),
+    "^": OperatorMapping("^", "matrix_power", "matrix_power", helper="numpy.linalg.matrix_power"),
+    ".^": OperatorMapping(".^", "**", "elementwise_power"),
+    "==": OperatorMapping("==", "==", "equality"),
+    "~=": OperatorMapping("~=", "!=", "inequality"),
+    "<": OperatorMapping("<", "<", "less_than"),
+    "<=": OperatorMapping("<=", "<=", "less_equal"),
+    ">": OperatorMapping(">", ">", "greater_than"),
+    ">=": OperatorMapping(">=", ">=", "greater_equal"),
+    "&": OperatorMapping("&", "logical_and", "elementwise_logical_and", helper="numpy.logical_and"),
+    "|": OperatorMapping("|", "logical_or", "elementwise_logical_or", helper="numpy.logical_or"),
+    "&&": OperatorMapping("&&", "logical_and", "short_circuit_and", helper="matlab_short_circuit_and"),
+    "||": OperatorMapping("||", "logical_or", "short_circuit_or", helper="matlab_short_circuit_or"),
+}
+
+_UNARY_OPERATORS: dict[str, OperatorMapping] = {
+    "+": OperatorMapping("+", "+", "unary_plus"),
+    "-": OperatorMapping("-", "-", "unary_minus"),
+    "~": OperatorMapping("~", "logical_not", "logical_not", helper="numpy.logical_not"),
+    "!": OperatorMapping("!", "logical_not", "logical_not", helper="numpy.logical_not"),
+    "'": OperatorMapping("'", "conjugate_transpose", "conjugate_transpose", helper="numpy.conjugate_transpose"),
+    ".'": OperatorMapping(".'", "transpose", "nonconjugate_transpose", helper="numpy.transpose"),
+}
+
+_ADAPTATION_MESSAGES = {
+    "matrix_multiplication": (
+        "MATLAB matrix multiplication was mapped to Python's @ operator."
+    ),
+    "elementwise_multiplication": (
+        "MATLAB element-wise multiplication was mapped to Python's * operator."
+    ),
+    "matrix_power": (
+        "MATLAB matrix power requires numpy.linalg.matrix_power semantics."
+    ),
+    "elementwise_power": (
+        "MATLAB element-wise power was mapped to Python's ** operator."
+    ),
+    "conjugate_transpose": (
+        "MATLAB conjugate transpose was mapped to an explicit conjugate transpose."
+    ),
+    "nonconjugate_transpose": (
+        "MATLAB nonconjugate transpose was mapped to an explicit transpose."
+    ),
+    "matrix_right_division": (
+        "MATLAB right matrix division requires a dedicated linear-algebra mapping."
+    ),
+    "matrix_left_division": (
+        "MATLAB left matrix division requires a dedicated linear-algebra mapping."
+    ),
+    "elementwise_left_division": (
+        "MATLAB element-wise left division reverses operands before Python division."
+    ),
+    "elementwise_logical_and": (
+        "MATLAB element-wise logical AND was mapped to NumPy logical_and."
+    ),
+    "elementwise_logical_or": (
+        "MATLAB element-wise logical OR was mapped to NumPy logical_or."
+    ),
+    "logical_not": (
+        "MATLAB logical negation was mapped to NumPy logical_not."
+    ),
+    "short_circuit_and": (
+        "MATLAB scalar short-circuit AND requires an explicit scalar helper."
+    ),
+    "short_circuit_or": (
+        "MATLAB scalar short-circuit OR requires an explicit scalar helper."
+    ),
+}
+
+
+def _walk_expression(expression: Expression) -> Iterable[Expression]:
+    yield expression
+    if isinstance(expression, (UnaryExpression,)):
+        yield from _walk_expression(expression.operand)
+    elif isinstance(expression, BinaryExpression):
+        yield from _walk_expression(expression.left)
+        yield from _walk_expression(expression.right)
+    elif isinstance(expression, ReferenceExpression):
+        yield from _walk_expression(expression.base)
+        for argument in expression.arguments:
+            yield from _walk_expression(argument)
+    elif isinstance(expression, MatrixExpression):
+        for row in expression.rows:
+            for item in row:
+                yield from _walk_expression(item)
+    elif isinstance(expression, RangeExpression):
+        yield from _walk_expression(expression.start)
+        if expression.step is not None:
+            yield from _walk_expression(expression.step)
+        yield from _walk_expression(expression.end)
+
+
+def _statement_expressions(statements: tuple) -> Iterable[Expression]:
+    for statement in statements:
+        if isinstance(statement, Assignment):
+            for target in statement.targets:
+                yield target
+            yield statement.value
+        elif isinstance(statement, ExpressionStatement):
+            yield statement.expression
+        elif isinstance(statement, IfStatement):
+            for branch in statement.branches:
+                yield branch.condition
+                yield from _statement_expressions(branch.body)
+            yield from _statement_expressions(statement.else_body)
+        elif isinstance(statement, ForStatement):
+            yield statement.variable
+            yield statement.iterable
+            yield from _statement_expressions(statement.body)
+
+
+def _assigned_symbols(script: Script) -> frozenset[str]:
+    symbols: set[str] = set()
+    for expression in _statement_expressions(script.statements):
+        for node in _walk_expression(expression):
+            if isinstance(node, Name):
+                # A name in an assignment target is a variable declaration;
+                # ordinary reads are not. Target handling is done separately.
+                continue
+        for statement in _iter_statements(script.statements):
+            if isinstance(statement, Assignment):
+                for target in statement.targets:
+                    if isinstance(target, Name):
+                        symbols.add(target.value)
+            elif isinstance(statement, ForStatement):
+                symbols.add(statement.variable.value)
+    return frozenset(symbols)
+
+
+def _iter_statements(statements: tuple):
+    for statement in statements:
+        yield statement
+        if isinstance(statement, IfStatement):
+            for branch in statement.branches:
+                yield from _iter_statements(branch.body)
+            yield from _iter_statements(statement.else_body)
+        elif isinstance(statement, ForStatement):
+            yield from _iter_statements(statement.body)
+
+
+class SemanticAnalyzer:
+    """Resolve the supported semantic subset and report uncertain constructs."""
+
+    def analyze(self, script: Script) -> SemanticAnalysis:
+        self._references: list[ReferenceResolution] = []
+        self._operators: list[OperatorResolution] = []
+        self._ranges: list[RangeResolution] = []
+        self._indexes: list[IndexResolution] = []
+        self._diagnostics = list(script.diagnostics)
+        self._symbols = _assigned_symbols(script)
+        for expression in _statement_expressions(script.statements):
+            self._analyze_expression(expression)
+        return SemanticAnalysis(
+            script=script,
+            symbols=self._symbols,
+            references=tuple(self._references),
+            operators=tuple(self._operators),
+            ranges=tuple(self._ranges),
+            indexes=tuple(self._indexes),
+            diagnostics=tuple(self._diagnostics),
+        )
+
+    def _diagnostic(
+        self,
+        code: str,
+        message: str,
+        location: SourceLocation | None,
+        *,
+        severity: DiagnosticSeverity = DiagnosticSeverity.WARNING,
+        category: DiagnosticCategory = DiagnosticCategory.SEMANTIC_ADAPTATION,
+    ) -> None:
+        self._diagnostics.append(
+            TranslationDiagnostic(code, severity, category, message, location)
+        )
+
+    def _analyze_expression(self, expression: Expression) -> None:
+        if isinstance(expression, ReferenceExpression):
+            self._analyze_expression(expression.base)
+            for argument in expression.arguments:
+                self._analyze_expression(argument)
+            if isinstance(expression.base, Name):
+                name = expression.base.value
+                if name in self._symbols:
+                    self._references.append(
+                        ReferenceResolution(expression, ReferenceKind.ARRAY_INDEX)
+                    )
+                    self._indexes.append(IndexResolution(expression))
+                    self._diagnostic(
+                        "MATLAB_INDEX_BASE_ADJUSTMENT",
+                        "MATLAB indexing is 1-based; generated Python indexing must adjust indices to 0-based semantics.",
+                        expression.location,
+                    )
+                elif name in FUNCTION_MAPPINGS:
+                    mapping = FUNCTION_MAPPINGS[name]
+                    self._references.append(
+                        ReferenceResolution(
+                            expression, ReferenceKind.FUNCTION_CALL, mapping
+                        )
+                    )
+                    if mapping.notes:
+                        self._diagnostic(
+                            "MATLAB_FUNCTION_SEMANTICS_REVIEW",
+                            f"{name}: " + " ".join(mapping.notes),
+                            expression.location,
+                            severity=DiagnosticSeverity.WARNING,
+                            category=DiagnosticCategory.BEHAVIOURAL_DIFFERENCE,
+                        )
+                else:
+                    self._references.append(
+                        ReferenceResolution(expression, ReferenceKind.FUNCTION_CALL)
+                    )
+                    self._diagnostic(
+                        "UNSUPPORTED_OR_AMBIGUOUS_FUNCTION",
+                        f"Cannot safely resolve or map MATLAB function/reference '{name}'.",
+                        expression.location,
+                        severity=DiagnosticSeverity.ERROR,
+                        category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                    )
+            else:
+                self._diagnostic(
+                    "UNSUPPORTED_REFERENCE_BASE",
+                    "Only named MATLAB functions and array variables are supported as reference bases.",
+                    expression.location,
+                    severity=DiagnosticSeverity.ERROR,
+                    category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                )
+        elif isinstance(expression, UnaryExpression):
+            mapping = _UNARY_OPERATORS.get(expression.operator)
+            if mapping is None:
+                self._diagnostic(
+                    "UNSUPPORTED_UNARY_OPERATOR",
+                    f"MATLAB unary operator '{expression.operator}' has no defined mapping.",
+                    expression.location,
+                    severity=DiagnosticSeverity.ERROR,
+                    category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                )
+            else:
+                self._operators.append(OperatorResolution(expression, mapping))
+                message = _ADAPTATION_MESSAGES.get(mapping.meaning)
+                if message:
+                    self._diagnostic(
+                        f"MATLAB_OPERATOR_{mapping.meaning.upper()}",
+                        message,
+                        expression.location,
+                    )
+            self._analyze_expression(expression.operand)
+        elif isinstance(expression, BinaryExpression):
+            mapping = _BINARY_OPERATORS.get(expression.operator)
+            if mapping is None:
+                self._diagnostic(
+                    "UNSUPPORTED_BINARY_OPERATOR",
+                    f"MATLAB binary operator '{expression.operator}' has no defined mapping.",
+                    expression.location,
+                    severity=DiagnosticSeverity.ERROR,
+                    category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                )
+            else:
+                self._operators.append(OperatorResolution(expression, mapping))
+                message = _ADAPTATION_MESSAGES.get(mapping.meaning)
+                if message:
+                    self._diagnostic(
+                        f"MATLAB_OPERATOR_{mapping.meaning.upper()}",
+                        message,
+                        expression.location,
+                    )
+            self._analyze_expression(expression.left)
+            self._analyze_expression(expression.right)
+        elif isinstance(expression, RangeExpression):
+            self._ranges.append(RangeResolution(expression))
+            self._diagnostic(
+                "MATLAB_RANGE_INCLUSIVE_ENDPOINT",
+                "MATLAB colon ranges include the endpoint when reached; Python range/slicing endpoints are exclusive and require explicit handling.",
+                expression.location,
+                category=DiagnosticCategory.BEHAVIOURAL_DIFFERENCE,
+            )
+            self._analyze_expression(expression.start)
+            if expression.step is not None:
+                self._analyze_expression(expression.step)
+            self._analyze_expression(expression.end)
+        elif isinstance(expression, MatrixExpression):
+            for row in expression.rows:
+                for item in row:
+                    self._analyze_expression(item)
+        elif isinstance(expression, CommandCallExpression):
+            self._diagnostic(
+                "UNSUPPORTED_COMMAND_FORM",
+                f"MATLAB command-form call '{expression.name}' is not mapped by this semantic slice.",
+                expression.location,
+                severity=DiagnosticSeverity.ERROR,
+                category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+            )
+        elif isinstance(expression, UnsupportedExpression):
+            self._diagnostic(
+                "UNSUPPORTED_EXPRESSION",
+                f"MATLAB expression node '{expression.node_type}' is not supported.",
+                expression.location,
+                severity=DiagnosticSeverity.ERROR,
+                category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+            )
+
+
+def analyze_script(script: Script) -> SemanticAnalysis:
+    """Convenience entry point for semantic analysis."""
+    return SemanticAnalyzer().analyze(script)
