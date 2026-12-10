@@ -99,7 +99,6 @@ end
         fixture_tree,
         {
             "Simple_Assignment_Statement",
-            "Multiple_Assignment_Statement",
             "Function_Call",
             "Identifier",
             "Number_Literal",
@@ -108,8 +107,6 @@ end
             "Reference",
             "If_Statement",
             "For_Statement",
-            "Binary_Operation",
-            "Transpose",
         },
     )
 
