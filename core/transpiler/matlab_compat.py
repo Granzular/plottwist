@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import numpy as np
+from scipy import signal
 
 
 def colon(start, step, stop):
@@ -99,9 +100,7 @@ def impz(numerator, denominator, sample_count=64):
     impulse = np.zeros(count, dtype=float)
     if count:
         impulse[0] = 1.0
-    response = np.asarray(__import__("scipy").signal.lfilter(
-        numerator, denominator, impulse
-    ))
+    response = np.asarray(signal.lfilter(numerator, denominator, impulse))
     return response, np.arange(count)
 
 
