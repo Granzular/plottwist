@@ -69,6 +69,14 @@ def _token_location(node: Any) -> SourceLocation | None:
             column = getattr(location, "col_start", None)
             if isinstance(line, int) and isinstance(column, int):
                 return SourceLocation(line=line, column=column)
+
+    # Wrapper nodes such as Function_Call and Naked_Expression_Statement may
+    # not own a token. Resolve their location from the first source-ordered
+    # child rather than returning a missing location.
+    for child in _iter_ast_children(node):
+        location = _token_location(child)
+        if location is not None:
+            return location
     return None
 
 
