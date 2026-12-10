@@ -54,7 +54,7 @@ the custom lexer be removed.
 - [x] Add CI execution.
 - [x] Confirm the CI run passes on the published wheel under Python 3.13.
 - [x] Verify representative AST node presence and token source locations.
-- [ ] Inspect AST node fields and parent/child relationships needed by the adapter.
+- [ ] Inspect AST node fields and parent/child relationships needed by the adapter (probe added; awaiting CI output).
 - [ ] Decide whether the package is suitable for production integration.
 
 ## Latest verification
@@ -71,7 +71,7 @@ GitHub Actions run #5 passed on commit
   path, so the proof records the exception explicitly.
 - The first identifier's location was preserved as line 1, zero-based column 0.
 
-The first two CI failures were in the proof harness, not in parsing valid
+The AST inspection phase adds `scripts/inspect_miss_hit_ast.py`, which uses the pinned parser to report concrete attributes and direct child-field types for selected nodes from Benchmark 4 and a focused syntax fixture. The CI workflow now runs this probe after the compatibility proof. Its output must be reviewed before adapter design; node names and fields are not assumed from documentation alone.\n\nThe first two CI failures were in the proof harness, not in parsing valid
 MATLAB or Python 3.13 compatibility: the message handler initially lacked
 file registration, and the malformed-input assertion initially assumed the
 fatal exception would increment the aggregate error counter. Both harness
