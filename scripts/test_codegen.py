@@ -93,15 +93,31 @@ is_stable = all(abs(p) < 1);
     assert np.allclose(impulse, 0.5 ** np.arange(8))
     print("PASS: MATLAB compatibility helpers for colon, dimensions, powers and impulse response")
 
-    unsupported = """
-x = 1;
-y = x(1);
+    indexing = """
+x = [10 20 30 40];
+first = x(1);
+middle = x(2:3);
+whole = x(:);
+x(2) = 99;
 """
-    tree, _ = assert_parses(unsupported, "unsupported_index.m")
+    index_code, _ = compile_source(indexing)
+    index_namespace = {}
+    exec(compile(index_code, "<matlab-indexing>", "exec"), index_namespace)
+    assert index_namespace["first"] == 10
+    assert np.array_equal(index_namespace["middle"], [20, 30])
+    assert np.array_equal(index_namespace["whole"], [10, 20, 30, 40])
+    assert np.array_equal(index_namespace["x"], [10, 99, 30, 40])
+    print("PASS: 1-based scalar, range and colon indexing plus indexed assignment")
+
+    unsupported = """
+x = [10 20 30];
+y = x(2:end-1);
+"""
+    tree, _ = assert_parses(unsupported, "unsupported_end_index.m")
     from core.transpiler.semantic import analyze_script
     failed = generate_python(analyze_script(MissHitAdapter().adapt(tree)))
-    assert not failed.success and "Array indexing" in failed.error
-    print("PASS: unsupported indexing fails closed instead of emitting guessed Python")
+    assert not failed.success and "Contextual MATLAB end" in failed.error
+    print("PASS: contextual end indexing remains an explicit error")
 
 
 if __name__ == "__main__":
