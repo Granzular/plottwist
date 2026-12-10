@@ -47,7 +47,9 @@ def _is_ast_node(value: Any) -> bool:
 
 
 def _iter_ast_children(node: Any) -> Iterable[Any]:
-    for value in vars(node).values():
+    for name, value in vars(node).items():
+        if name == "n_parent":
+            continue
         if _is_ast_node(value):
             yield value
         elif isinstance(value, (list, tuple)):
@@ -81,9 +83,23 @@ def _token_text(node: Any, *field_names: str) -> str:
 
 
 def _sequence(node: Any) -> tuple[Any, ...]:
-    items = getattr(node, "l_items", ())
-    if isinstance(items, (list, tuple)):
-        return tuple(items)
+    if node is None:
+        return ()
+    attributes = vars(node)
+    for preferred in ("l_items", "l_statements"):
+        items = attributes.get(preferred)
+        if isinstance(items, (list, tuple)):
+            return tuple(items)
+    # MISS_HIT uses different list-field names for statement sequences and
+    # expression containers. Select the direct AST-child list without ever
+    # following n_parent back into the enclosing tree.
+    for name, value in attributes.items():
+        if name == "n_parent":
+            continue
+        if isinstance(value, (list, tuple)) and all(
+            _is_ast_node(item) for item in value
+        ):
+            return tuple(value)
     return ()
 
 
