@@ -44,3 +44,23 @@ def ctranspose(value):
 def transpose(value):
     """MATLAB nonconjugate transpose, retaining vector orientation."""
     return np.asarray(value).T
+
+
+def mrdivide(left, right):
+    """MATLAB A/B: solve X*B=A, with scalar division as a special case."""
+    a, b = np.asarray(left), np.asarray(right)
+    if b.ndim == 0:
+        return a / b
+    if a.ndim == 0:
+        return a * np.linalg.inv(b)
+    return np.linalg.solve(b.T, a.T).T
+
+
+def mldivide(left, right):
+    """MATLAB A\\B: solve A*X=B."""
+    a, b = np.asarray(left), np.asarray(right)
+    if a.ndim == 0:
+        return b / a
+    if b.ndim == 0:
+        return np.linalg.inv(a) * b
+    return np.linalg.solve(a, b)
