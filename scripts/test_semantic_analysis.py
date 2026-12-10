@@ -53,11 +53,6 @@ Z = ifft(X);
     assert analysis.ranges[0].strategy == "matlab_colon"
     assert analysis.ranges[0].endpoint == "inclusive"
 
-    resolved = {
-        item.expression.base.value: item
-        for item in analysis.references
-        if isinstance(item.expression.base, type(next(iter(analysis.symbols), None)))
-    }
     # Use direct structural assertions rather than relying on ordering.
     calls = {item.function.matlab_name for item in analysis.references if item.function}
     assert {"butter", "filter", "freqz", "fft", "ifft"} <= calls
