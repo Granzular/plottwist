@@ -27,6 +27,26 @@ class LexerTests(TestCase):
         self.assertEqual(result.tokens[-1].type, T.EOF)
         return result
 
+    def test_tokens_preserve_exact_source_offsets(self):
+        source = "A = [1  2\\t3];\\r\\nx = A.'"
+        result = tokenize(source)
+        self.assertFalse(result.has_errors)
+        for token in result.tokens:
+            self.assertEqual(
+                source[token.start_offset:token.end_offset], token.lexeme,
+            )
+        self.assertEqual(
+            [(token.lexeme, token.start_offset, token.end_offset)
+             for token in result.tokens],
+            [
+                ("A", 0, 1), ("=", 2, 3), ("[", 4, 5), ("1", 5, 6),
+                ("2", 8, 9), ("3", 10, 11), ("]", 11, 12),
+                (";", 12, 13), ("\\r\\n", 13, 15), ("x", 15, 16),
+                ("=", 17, 18), ("A", 19, 20), (".'", 20, 22),
+                ("", 22, 22),
+            ],
+        )
+
     def test_simple_assignment(self):
         self.assert_tokens("x = 10;", [
             (T.IDENTIFIER, "x", 1, 1),
