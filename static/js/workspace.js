@@ -83,6 +83,13 @@ hljs.registerLanguage("python", python);
         if (code && !code.dataset.highlighted) hljs.highlightElement(code);
     };
 
+    // Native <details> state may be restored when a page is revisited.
+    // Reapply the collapsed default after the browser completes page restoration.
+    window.addEventListener('pageshow', () => {
+        const pythonDetails = results.querySelector('#python-details');
+        if (pythonDetails) pythonDetails.open = false;
+    });
+
     const copyTimers = new WeakMap();
     const copying = new WeakSet();
     const updateCopyControls = () => {
