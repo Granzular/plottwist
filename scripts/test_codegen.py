@@ -54,6 +54,30 @@ z = ifft(X);
     print("PASS: MATLAB DSP fixture generated valid executable Python")
     print("PASS: inclusive range, Butterworth design, filtering and frequency response")
     print("PASS: FFT/IFFT round-trip numerical check")
+
+    benchmark_slice = """
+fs = 2000;
+fc = 120;
+[bz, az] = butter(5, fc/(fs/2), 'low');
+[z, p, k] = tf2zp(bz, az);
+[impulse_response, impulse_samples] = impz(bz, az, 64);
+N = length(impulse_samples);
+nfft = 2^nextpow2(N);
+Omega = 2*pi*fc/fs;
+magnitude = abs(fft(impulse_response, nfft));
+peak_pole = max(abs(p));
+is_stable = all(abs(p) < 1);
+"""
+    benchmark_code, _ = compile_source(benchmark_slice)
+    benchmark_namespace = {}
+    exec(compile(benchmark_code, "<benchmark4-numeric-slice>", "exec"), benchmark_namespace)
+    assert len(benchmark_namespace["z"]) == 5
+    assert len(benchmark_namespace["p"]) == 5
+    assert benchmark_namespace["N"] == 64
+    assert benchmark_namespace["nfft"] == 64
+    assert benchmark_namespace["is_stable"] is True
+    assert np.isfinite(benchmark_namespace["magnitude"]).all()
+    print("PASS: Benchmark 4 Butterworth, pole-zero, impulse and FFT numeric slice")
     print("PASS: semantic warnings retained alongside generated code")
 
     # Scalar and matrix multiplication/power helpers are tested independently.
@@ -61,7 +85,13 @@ z = ifft(X);
     assert np.array_equal(matlab_compat.mtimes([[1, 2]], [[3], [4]]), [[11]])
     assert matlab_compat.mpower([[1, 1], [0, 1]], 2).tolist() == [[1, 2], [0, 1]]
     assert np.allclose(matlab_compat.colon(0, 0.1, 0.3), [0, 0.1, 0.2, 0.3])
-    print("PASS: MATLAB compatibility helpers for colon, mtimes and mpower")
+    assert matlab_compat.length(np.zeros((3, 5))) == 5
+    assert matlab_compat.size(np.zeros((3, 5)), 2) == 5
+    assert matlab_compat.nextpow2(9) == 4
+    impulse, samples = matlab_compat.impz([1.0], [1.0, -0.5], 8)
+    assert np.array_equal(samples, np.arange(8))
+    assert np.allclose(impulse, 0.5 ** np.arange(8))
+    print("PASS: MATLAB compatibility helpers for colon, dimensions, powers and impulse response")
 
     unsupported = """
 x = 1;
