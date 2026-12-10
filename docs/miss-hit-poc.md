@@ -78,3 +78,33 @@ fatal exception would increment the aggregate error counter. Both harness
 issues are corrected. This passing result establishes parser compatibility
 for the tested inputs only; it does not yet establish adapter readiness or
 complete MATLAB/DSP semantic coverage.
+
+
+## AST inspection findings (initial CI output)
+
+The first AST inspection run confirmed these concrete structures from the
+pinned release:
+
+- `Script_File` exposes `n_statements` as a `Sequence_Of_Statements`, plus
+  `l_functions` and file/scope metadata.
+- `Simple_Assignment_Statement` exposes `n_lhs` and `n_rhs`; the
+  assignment operator is retained as `t_eq`.
+- `Function_Call` exposes `n_name` and `l_args`, with a
+  `variant` field. The observed command-form call is distinct from
+  ordinary expression calls and must be handled deliberately.
+- `Range_Expression` exposes `n_first`, `n_stride` and
+  `n_last`, preserving the optional stride distinction.
+- `Matrix_Expression` exposes `n_content`, whose value is a
+  `Row_List`.
+- `If_Statement` exposes `l_actions` and `has_else`.
+- Nodes expose `n_parent` references, while tokens are retained in
+  `t_*` fields. Literal values therefore need to be read from token
+  objects, not assumed to be plain Python scalar attributes.
+
+The first inspection attempt stopped after reporting these nodes because it
+incorrectly required a `For_Statement` node in Benchmark 4. That is a
+probe assertion issue, not a parser failure. The inspection script has been
+adjusted to print all observed node types and report absent requested types
+without aborting. A follow-up CI run is needed to capture the focused fixture's
+loop, indexing, transpose and operator node shapes before the adapter contract
+is finalized.
