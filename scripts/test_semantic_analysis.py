@@ -83,6 +83,14 @@ Z = ifft(X);
     assert butter.function.python_target == "scipy.signal.butter"
     assert butter.function.returns_multiple_values
     assert FUNCTION_MAPPINGS["filter"].python_target == "scipy.signal.lfilter"
+    assert next(
+        item.mapping.helper for item in analysis.operators
+        if item.mapping.meaning == "matrix_multiplication"
+    ) == "plottwist_matlab.mtimes"
+    assert next(
+        item.mapping.helper for item in analysis.operators
+        if item.mapping.meaning == "conjugate_transpose"
+    ) == "plottwist_matlab.ctranspose"
     assert FUNCTION_MAPPINGS["freqz"].python_target == "scipy.signal.freqz"
 
     # A name assigned in the script is an array/scalar variable, not a call.
