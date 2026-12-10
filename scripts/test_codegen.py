@@ -1,0 +1,78 @@
+"""End-to-end tests for the first native Python generation slice."""
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import numpy as np
+from miss_hit_poc import assert_parses
+from core.transpiler.miss_hit_adapter import MissHitAdapter
+from core.transpiler.codegen import generate_python
+from core.transpiler import matlab_compat
+
+
+def compile_source(source: str):
+    tree, _ = assert_parses(source, "codegen_fixture.m")
+    script = MissHitAdapter().adapt(tree, "codegen_fixture.m")
+    from core.transpiler.semantic import analyze_script
+    analysis = analyze_script(script)
+    result = generate_python(analysis)
+    assert result.success, result.error
+    return result.python_code, analysis
+
+
+def main() -> None:
+    source = """
+fs = 1000;
+T = 1;
+t = 0:1/fs:T-1/fs;
+f0 = 5;
+A = 2;
+x = A*cos(2*pi*f0*t);
+[b, a] = butter(4, 100/(fs/2));
+y = filter(b, a, x);
+[H, f] = freqz(b, a, 256, fs);
+X = fft(x);
+z = ifft(X);
+"""
+    code, analysis = compile_source(source)
+    namespace = {}
+    exec(compile(code, "<generated-matlab>", "exec"), namespace)
+    assert np.asarray(namespace["t"]).shape == (1000,)
+    assert np.asarray(namespace["x"]).shape == (1000,)
+    assert np.asarray(namespace["y"]).shape == (1000,)
+    assert np.asarray(namespace["H"]).shape == (256,)
+    assert np.asarray(namespace["f"]).shape == (256,)
+    assert np.allclose(namespace["z"], namespace["x"], atol=1e-10)
+    assert np.isfinite(namespace["y"]).all()
+    assert analysis.warnings, "Expected source-located semantic adaptation warnings."
+    assert "scipy" in code and "_mt.colon" in code
+    print("PASS: MATLAB DSP fixture generated valid executable Python")
+    print("PASS: inclusive range, Butterworth design, filtering and frequency response")
+    print("PASS: FFT/IFFT round-trip numerical check")
+    print("PASS: semantic warnings retained alongside generated code")
+
+    # Scalar and matrix multiplication/power helpers are tested independently.
+    assert matlab_compat.mtimes(2, 3) == 6
+    assert np.array_equal(matlab_compat.mtimes([[1, 2]], [[3], [4]]), [[11]])
+    assert matlab_compat.mpower([[1, 1], [0, 1]], 2).tolist() == [[1, 2], [0, 1]]
+    assert np.allclose(matlab_compat.colon(0, 0.1, 0.3), [0, 0.1, 0.2, 0.3])
+    print("PASS: MATLAB compatibility helpers for colon, mtimes and mpower")
+
+    unsupported = """
+x = 1;
+y = x(1);
+"""
+    tree, _ = assert_parses(unsupported, "unsupported_index.m")
+    from core.transpiler.semantic import analyze_script
+    failed = generate_python(analyze_script(MissHitAdapter().adapt(tree)))
+    assert not failed.success and "Array indexing" in failed.error
+    print("PASS: unsupported indexing fails closed instead of emitting guessed Python")
+
+
+if __name__ == "__main__":
+    main()
