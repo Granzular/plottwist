@@ -14,7 +14,7 @@ def colon(start, step, stop):
         return np.array([], dtype=float)
     count = int(np.floor((stop - start) / step + 1e-12)) + 1
     values = start + step * np.arange(count if count > 0 else 0, dtype=float)
-    tolerance = 1e-12 * max(1.0, abs(start), abs(stop))
+    tolerance = 1e-12 * np.max([1.0, abs(start), abs(stop)])
     return values[values <= stop + tolerance] if step > 0 else values[values >= stop - tolerance]
 
 
