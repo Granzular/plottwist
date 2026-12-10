@@ -439,3 +439,66 @@ preserve the existing translation response contract
 (`success`, `python_code`, `warnings`, `error`). Do not integrate this
 experimental path into the production workflow or remove the custom lexer
 until the end-to-end slice is verified.
+
+
+## Phase 5 — Initial Python code generation
+
+### Objective and boundary
+
+Phase 5 introduces the first end-to-end native translation slice. The generator consumes Plottwist IR plus semantic annotations; it does not inspect MISS_HIT nodes, execute user source, alter the Groq translator, or connect to the production execution endpoint.
+
+Implementation:
+
+- `core/transpiler/codegen.py`: conservative Python generator.
+- `core/transpiler/matlab_compat.py`: small runtime helpers for MATLAB colon ranges, scalar/matrix multiplication, matrix power, and transpose.
+- `scripts/test_codegen.py`: executable DSP regression fixture and negative tests.
+
+### Supported vertical slice
+
+The first executable fixture covers:
+
+- Scalar assignments and arithmetic expressions.
+- MATLAB colon ranges, including inclusive endpoint handling.
+- NumPy-backed trigonometric functions.
+- Butterworth filter design through SciPy.
+- MATLAB `filter` through SciPy's `lfilter` mapping.
+- Frequency response through SciPy's `freqz`.
+- FFT and inverse FFT through NumPy.
+- Multiple output assignment for functions returning tuples.
+- Explicit compatibility helpers for scalar/matrix `*`, integer matrix `^`, and transpose.
+
+The generated Python imports NumPy, SciPy signal functions, and the Plottwist compatibility module. The compatibility helpers are ordinary Python code and are not an execution sandbox.
+
+### Fail-closed behaviour
+
+The generator refuses to emit code when semantic analysis has errors. It also rejects constructs for which this slice has no implemented code-generation contract, including array indexing, indexed assignment, unsupported command-form statements, and function mappings that have not been wired into the generator. It does not pass unknown MATLAB names through as Python.
+
+This is intentionally narrower than the semantic registry. A semantic mapping annotation alone does not imply that executable code generation is implemented.
+
+### Verification
+
+The isolated CI workflow installs NumPy and SciPy and runs `scripts/test_codegen.py` after parser, adapter, and semantic checks. The test:
+
+- Parses and adapts a small DSP MATLAB program.
+- Generates Python and compiles it.
+- Executes the generated fixture in a test namespace.
+- Checks the expected signal/range shapes and finite filter output.
+- Checks an FFT/IFFT round trip numerically.
+- Exercises the compatibility helpers.
+- Confirms unsupported array indexing fails closed.
+
+A passing run verifies this fixture and these helper contracts only. It does not establish full MATLAB compatibility or successful translation of Benchmark 4.
+
+### Current limitations
+
+- No general MATLAB function argument/option normalization (for example, all `butter` overloads).
+- No MATLAB indexed reads/writes or logical/index-vector slicing in generated code.
+- No complete row/column orientation model for every NumPy/SciPy operation.
+- No `tf2zp`, `impz`, plotting layout, subplot, graphics-handle, command-form, or formatted-output translation.
+- No complete MATLAB RNG compatibility; seeded MATLAB and NumPy streams differ.
+- No generated-code integration into the production request/response path.
+- No numerical equivalence comparison against MATLAB itself; the FFT round-trip and structural assertions are internal regression checks.
+
+### Next direction
+
+Phase 6 should expand the same vertical slice only where concrete regression inputs require it. First inspect generated output and CI logs, correct any generator/runtime mismatches, then add indexing and the specific DSP/plotting constructs needed by Benchmark 4 with numerical reference fixtures. Keep the experimental dependency boundary and existing Groq/runtime workflow unchanged.
