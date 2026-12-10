@@ -213,13 +213,13 @@ _UNARY_OPERATORS: dict[str, OperatorMapping] = {
 
 _ADAPTATION_MESSAGES = {
     "matrix_multiplication": (
-        "MATLAB matrix multiplication was mapped to Python's @ operator."
+        "MATLAB * semantics require a compatibility helper for scalar and matrix operands."
     ),
     "elementwise_multiplication": (
         "MATLAB element-wise multiplication was mapped to Python's * operator."
     ),
     "matrix_power": (
-        "MATLAB matrix power requires numpy.linalg.matrix_power semantics."
+        "MATLAB ^ semantics require a compatibility helper for scalar and matrix operands."
     ),
     "elementwise_power": (
         "MATLAB element-wise power was mapped to Python's ** operator."
