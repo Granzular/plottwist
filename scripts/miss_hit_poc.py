@@ -25,7 +25,7 @@ class NodeCollector(AST_Visitor):
         self.nodes.append(type(node).__name__)
 
 
-def parse_source(source: str, filename: str) -> tuple[object, Message_Handler, list[str]]:
+def parse_source(source: str, filename: str) -> tuple[object, Message_Handler, list[str], bool]:
     language = MATLAB_Latest_Language()
     config = Config()
     config.language = language
@@ -33,21 +33,25 @@ def parse_source(source: str, filename: str) -> tuple[object, Message_Handler, l
     handler.register_file(filename)
     lexer = MATLAB_Lexer(language, handler, source, filename)
     parser = MATLAB_Parser(handler, lexer, config)
+    parse_failed = False
     try:
         tree = parser.parse_file()
     except Error:
-        # MISS_HIT raises its own Error for fatal syntax errors after recording
-        # the diagnostic on the registered file.
-        return None, handler, []
+        # MISS_HIT raises its own Error for fatal syntax errors. In this
+        # release that exception is the reliable rejection signal; the
+        # handler's aggregate error counter is not incremented for it.
+        tree = None
+        parse_failed = True
 
     collector = NodeCollector()
-    tree.visit(None, collector, "Root")
-    return tree, handler, collector.nodes
+    if tree is not None:
+        tree.visit(None, collector, "Root")
+    return tree, handler, collector.nodes, parse_failed
 
 
 def assert_parses(source: str, filename: str) -> tuple[object, list[str]]:
-    tree, handler, nodes = parse_source(source, filename)
-    if tree is None or handler.errors:
+    tree, handler, nodes, parse_failed = parse_source(source, filename)
+    if parse_failed or tree is None or handler.errors:
         handler.debug_dump()
         raise AssertionError(
             f"{filename}: MISS_HIT reported {handler.errors} parser/lexer error(s)"
@@ -97,14 +101,17 @@ end
     )
 
     # A malformed statement must be rejected rather than accepted silently.
-    _, malformed_handler, _ = parse_source(
+    malformed_tree, malformed_handler, _, malformed_parse_failed = parse_source(
         "x = [1 2;\ny = ;\n", "malformed_poc_fixture.m"
     )
-    if malformed_handler.errors == 0:
+    if not malformed_parse_failed and malformed_handler.errors == 0:
         raise AssertionError("Malformed MATLAB fixture was accepted without errors")
+    if malformed_tree is not None:
+        raise AssertionError("Malformed MATLAB fixture unexpectedly produced an AST")
     print(
         "PASS: malformed source rejected:",
-        f"{malformed_handler.errors} diagnostic(s)",
+        "fatal parser diagnostic" if malformed_parse_failed
+        else f"{malformed_handler.errors} diagnostic(s)",
     )
 
     # The lexer is the source of truth for token locations. Verify a real
