@@ -34,3 +34,11 @@ This is a focused workspace interaction correction. It does not change translati
 ## Limitations
 
 The page-restoration reset deliberately closes the disclosure when the page is shown again, including when returning through browser history. It does not prevent the user from expanding the code during the current page view.
+
+## Generated Python disclosure: dynamic result rendering correction
+
+- **Observed defect:** the workspace receives run results asynchronously and replaces the contents of `#results` after the page's initial `pageshow` event. The earlier page-restoration handler therefore cannot find the newly inserted `#python-details` element on a normal run.
+- **Correction:** immediately after inserting the server-rendered result fragment, the workspace explicitly sets the Generated Python `<details>` element to `open = false`. The existing `pageshow` handler remains for server-rendered results restored through browser navigation.
+- **Scope:** disclosure state only. Translation, execution, generated code, copy/download controls, and result layout are unchanged.
+- **Progress:** source and compiled workspace bundle updated. Build and live desktop/mobile verification remain outstanding.
+- **Limitation:** this correction ensures the disclosure starts closed after each result replacement; it does not prove that the deployed application has picked up the updated asset until deployment and browser verification are completed.
