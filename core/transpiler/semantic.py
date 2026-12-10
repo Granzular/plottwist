@@ -270,19 +270,19 @@ def _statement_expressions(statements: tuple) -> Iterable[Expression]:
 
 def _assigned_symbols(script: Script) -> frozenset[str]:
     symbols: set[str] = set()
-    for expression in _statement_expressions(script.statements):
-        for node in _walk_expression(expression):
-            if isinstance(node, Name):
-                # A name in an assignment target is a variable declaration;
-                # ordinary reads are not. Target handling is done separately.
-                continue
-        for statement in _iter_statements(script.statements):
-            if isinstance(statement, Assignment):
-                for target in statement.targets:
-                    if isinstance(target, Name):
-                        symbols.add(target.value)
-            elif isinstance(statement, ForStatement):
-                symbols.add(statement.variable.value)
+    for statement in _iter_statements(script.statements):
+        if isinstance(statement, Assignment):
+            for target in statement.targets:
+                if isinstance(target, Name):
+                    symbols.add(target.value)
+                elif (
+                    isinstance(target, ReferenceExpression)
+                    and isinstance(target.base, Name)
+                ):
+                    # Indexed assignment also declares/uses the base array.
+                    symbols.add(target.base.value)
+        elif isinstance(statement, ForStatement):
+            symbols.add(statement.variable.value)
     return frozenset(symbols)
 
 
