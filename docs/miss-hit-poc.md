@@ -108,3 +108,32 @@ adjusted to print all observed node types and report absent requested types
 without aborting. A follow-up CI run is needed to capture the focused fixture's
 loop, indexing, transpose and operator node shapes before the adapter contract
 is finalized.
+
+
+### Follow-up observations from the successful inspection run
+
+The corrected inspection probe passed in CI. The source-specific node inventory
+shows an important distinction:
+
+- Benchmark 4 contains `Function_Call` nodes for command-form syntax such as
+  `clear` and `clc`. These expose `variant='command'`, `n_name`
+  and `l_args`.
+- The focused fixture's ordinary parenthesized expression `butter(…)` did
+  not appear as a `Function_Call`. It appears through `Reference`,
+  exposing `n_ident` and `l_args`. The adapter must therefore
+  interpret references contextually; it must not assume every callable-looking
+  MATLAB expression has a dedicated call node.
+- The loop node in the focused fixture is `General_For_Statement`, not
+  `For_Statement` or `For_Loop`. Benchmark 4 itself contains
+  no for-loop node.
+- The focused fixture's node inventory includes `Binary_Operation`,
+  `Unary_Operation`, `Compound_Assignment_Statement`,
+  `Reshape`, `Row` and `Row_List`.
+- The matrix AST is nested: `Matrix_Expression.n_content` is a
+  `Row_List`, and rows are represented separately. The adapter should
+  preserve this structure rather than flattening matrix literals prematurely.
+
+The next probe extension inspects the concrete fields of those expression,
+loop, row and reshape nodes. This is needed to determine the exact representation
+of multiple-output assignment, indexing and the two transpose forms. Do not
+finalize the adapter model until those fields are captured.
