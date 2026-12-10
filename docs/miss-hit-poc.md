@@ -316,12 +316,12 @@ The analyzer preserves the MATLAB operator and records its semantic mapping:
 
 | MATLAB | Python-side meaning | Mapping contract |
 | --- | --- | --- |
-| `*` | Matrix multiplication | `@` |
+| `*` | Matrix multiplication or scalar multiplication | `plottwist_matlab.mtimes` helper |
 | `.*` | Element-wise multiplication | `*` |
-| `^` | Matrix power | `numpy.linalg.matrix_power` helper |
+| `^` | Matrix power or scalar power | `plottwist_matlab.mpower` helper |
 | `.^` | Element-wise power | `**` |
-| `'` | Conjugate transpose | Explicit conjugate transpose |
-| `.'` | Nonconjugate transpose | Explicit transpose |
+| `'` | Conjugate transpose | `plottwist_matlab.ctranspose` helper |
+| `.'` | Nonconjugate transpose | `plottwist_matlab.transpose` helper |
 | `/` | Matrix right division | Dedicated `matlab_mrdivide` helper |
 | `\\` | Matrix left division | Dedicated `matlab_mldivide` helper |
 | `./` | Element-wise right division | `/` |
@@ -329,10 +329,14 @@ The analyzer preserves the MATLAB operator and records its semantic mapping:
 | `&` / `|` | Element-wise logical operations | NumPy logical helpers |
 | `&&` / `||` | Scalar short-circuit operations | Dedicated scalar helpers |
 
-The mapping records are annotations, not emitted Python. Helper contracts still
-need implementation and numerical tests before code generation can rely on
-them. Operators with identical Python spelling and meaning are retained
-without an unnecessary warning.
+The mapping records are annotations, not emitted Python. MATLAB `*` and
+`^` also support scalar operands, while NumPy's matrix operators do not; the
+compatibility helpers must branch between scalar and matrix behaviour.
+Transpose helpers must preserve MATLAB row/column orientation for vectors,
+which NumPy's default handling of one-dimensional arrays does not. Helper
+contracts still need implementation and numerical tests before code
+generation can rely on them. Operators with identical Python spelling and
+meaning are retained without an unnecessary warning.
 
 ### Indexing and ranges
 
@@ -359,8 +363,10 @@ The first explicit registry covers:
 - Basic numeric/array functions: `sin`, `cos`, `abs`, `angle`,
   `unwrap`, `randn`, `length`, `size`, `all`, `max`.
 
-Mappings are explicit qualified Python targets. The registry also carries
-known semantic caveats. For example, MATLAB `filter` maps to
+Mappings are explicit qualified Python targets. Some targets are Plottwist
+compatibility helpers rather than direct NumPy/SciPy aliases. The registry
+also carries known semantic caveats, including MATLAB's default FFT dimension,
+random-stream incompatibility, and default reduction-dimension differences. For example, MATLAB `filter` maps to
 `scipy.signal.lfilter`, but initial-condition and vector-orientation
 behaviour must be checked; MATLAB `conv` needs shape/option normalization;
 and MATLAB `butter` options such as `'s'` and filter-type strings need
