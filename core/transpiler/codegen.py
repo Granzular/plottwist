@@ -80,10 +80,24 @@ class PythonGenerator:
         pad = "    " * indent
         for statement in statements:
             if isinstance(statement, Assignment):
-                if any(not isinstance(target, Name) for target in statement.targets):
-                    raise ValueError("Indexed and destructuring assignment targets are not yet supported by code generation.")
-                lhs = ", ".join(target.value for target in statement.targets)
-                output.append(f"{pad}{lhs} = {self._expr(statement.value)}")
+                if len(statement.targets) == 1 and isinstance(statement.targets[0], ReferenceExpression):
+                    target = statement.targets[0]
+                    resolution = self._references.get(id(target))
+                    if resolution is None or resolution.kind != ReferenceKind.ARRAY_INDEX:
+                        raise ValueError("Indexed assignment target has no array-index resolution.")
+                    if not isinstance(target.base, Name):
+                        raise ValueError("Only named arrays can be assigned through an index.")
+                    if any(self._contains_end(arg) for arg in target.arguments):
+                        raise ValueError("Contextual MATLAB end indexing is not implemented yet.")
+                    indices = ", ".join(self._index_argument(arg) for arg in target.arguments)
+                    output.append(
+                        f"{pad}{target.base.value} = _mt.set_index({target.base.value}, ({indices}), {self._expr(statement.value)})"
+                    )
+                elif all(isinstance(target, Name) for target in statement.targets):
+                    lhs = ", ".join(target.value for target in statement.targets)
+                    output.append(f"{pad}{lhs} = {self._expr(statement.value)}")
+                else:
+                    raise ValueError("This indexed/destructuring assignment form is not supported.")
             elif isinstance(statement, ExpressionStatement):
                 output.append(f"{pad}{self._expr(statement.expression)}")
             elif isinstance(statement, IfStatement):
@@ -107,6 +121,33 @@ class PythonGenerator:
             else:
                 raise ValueError(f"Unsupported statement type: {type(statement).__name__}")
         return output
+
+    def _contains_end(self, expression: Expression) -> bool:
+        if isinstance(expression, Name):
+            return expression.value == "end"
+        if isinstance(expression, BinaryExpression):
+            return self._contains_end(expression.left) or self._contains_end(expression.right)
+        if isinstance(expression, RangeExpression):
+            return self._contains_end(expression.start) or self._contains_end(expression.end) or (
+                expression.step is not None and self._contains_end(expression.step)
+            )
+        if isinstance(expression, UnaryExpression):
+            return self._contains_end(expression.operand)
+        return False
+
+    def _index_argument(self, expression: Expression) -> str:
+        if isinstance(expression, ColonExpression):
+            return "slice(None)"
+        if isinstance(expression, RangeExpression):
+            if self._contains_end(expression):
+                raise ValueError("Contextual MATLAB end indexing is not implemented yet.")
+            start = self._expr(expression.start)
+            stop = self._expr(expression.end)
+            step = self._expr(expression.step) if expression.step is not None else "1"
+            return f"_mt.index_range({start}, {step}, {stop})"
+        if isinstance(expression, Name) and expression.value == "end":
+            raise ValueError("Contextual MATLAB end indexing is not implemented yet.")
+        return self._expr(expression)
 
     def _expr(self, expression: Expression) -> str:
         if isinstance(expression, Name):
@@ -169,7 +210,12 @@ class PythonGenerator:
             if resolution is None:
                 raise ValueError("Reference has no semantic resolution.")
             if resolution.kind == ReferenceKind.ARRAY_INDEX:
-                raise ValueError("Array indexing is not supported by this initial code-generation slice.")
+                if not isinstance(expression.base, Name):
+                    raise ValueError("Only named arrays can be indexed.")
+                if any(self._contains_end(arg) for arg in expression.arguments):
+                    raise ValueError("Contextual MATLAB end indexing is not implemented yet.")
+                indices = ", ".join(self._index_argument(arg) for arg in expression.arguments)
+                return f"_mt.index({expression.base.value}, ({indices}))"
             name = expression.base.value if isinstance(expression.base, Name) else ""
             target = _FUNCTIONS.get(name)
             if target is None:
