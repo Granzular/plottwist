@@ -1,10 +1,9 @@
-"""Independent native MATLAB transpiler components.
+"""Independent components for the native MATLAB transpiler.
 
-Milestone 1 exposes lexical analysis only. ``tokenize(source)`` returns a
-``LexResult`` containing ordered tokens (including EOF) and diagnostics.
-Consumers must check ``result.has_errors`` before using the token stream.
-The future translation entry point will retain the application's result
-contract; lexical results do not contain generated Python or invoke services.
+The dependency-free lexer and Plottwist-owned IR can be imported without
+MISS_HIT. The experimental AST adapter lives in miss_hit_adapter and imports
+the pinned MISS_HIT API explicitly; it is not wired into the application
+package entry point or production dependencies yet.
 """
 
 from .diagnostics import Diagnostic, Severity
