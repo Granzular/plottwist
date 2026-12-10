@@ -97,7 +97,12 @@ class _Scanner:
 
         for line, column in self.block_starts:
             self._error("Unterminated block comment.", line, column)
-        self.tokens.append(Token(TokenType.EOF, "", self.line, self.column))
+        self.tokens.append(
+            Token(
+                TokenType.EOF, "", self.line, self.column,
+                self.index, self.index,
+            )
+        )
         return LexResult(tuple(self.tokens), tuple(self.diagnostics))
 
     def _peek(self, offset: int = 0) -> str:
@@ -124,7 +129,10 @@ class _Scanner:
         self, kind: TokenType, start: int, line: int, column: int,
     ) -> None:
         self.tokens.append(
-            Token(kind, self.source[start:self.index], line, column)
+            Token(
+                kind, self.source[start:self.index], line, column,
+                start, self.index,
+            )
         )
         self.previous_end = self.index
 
