@@ -28,7 +28,7 @@ class LexerTests(TestCase):
         return result
 
     def test_tokens_preserve_exact_source_offsets(self):
-        source = "A = [1  2\\t3];\\r\\nx = A.'"
+        source = "A = [1  2\t3];\r\nx = A.'"
         result = tokenize(source)
         self.assertFalse(result.has_errors)
         for token in result.tokens:
@@ -41,7 +41,7 @@ class LexerTests(TestCase):
             [
                 ("A", 0, 1), ("=", 2, 3), ("[", 4, 5), ("1", 5, 6),
                 ("2", 8, 9), ("3", 10, 11), ("]", 11, 12),
-                (";", 12, 13), ("\\r\\n", 13, 15), ("x", 15, 16),
+                (";", 12, 13), ("\r\n", 13, 15), ("x", 15, 16),
                 ("=", 17, 18), ("A", 19, 20), (".'", 20, 22),
                 ("", 22, 22),
             ],
