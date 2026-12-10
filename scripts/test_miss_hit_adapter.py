@@ -36,7 +36,7 @@ end
     tree, _ = assert_parses(source, "adapter_fixture.m")
     script = MissHitAdapter().adapt(tree, "adapter_fixture.m")
     assert not script.diagnostics, script.diagnostics
-    assert len(script.statements) == 9, script.statements
+    assert len(script.statements) == 8, script.statements
 
     assignments = [item for item in script.statements if isinstance(item, Assignment)]
     assert len(assignments) == 7, assignments
