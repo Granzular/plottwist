@@ -28,3 +28,5 @@ jobs:
         run: python scripts/inspect_miss_hit_ast.py
       - name: Verify AST-to-IR adapter
         run: python scripts/test_miss_hit_adapter.py
+      - name: Verify semantic analysis and MATLAB mappings
+        run: python scripts/test_semantic_analysis.py
