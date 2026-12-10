@@ -115,3 +115,55 @@ def all(value):
 def max(value):
     """MATLAB one-input max for scalar and vector DSP results."""
     return np.max(np.asarray(value))
+
+
+def index(value, indices):
+    """MATLAB 1-based indexing for scalar, vector and full-colon cases."""
+    array = np.asarray(value)
+    if not isinstance(indices, tuple):
+        indices = (indices,)
+    if len(indices) == 1:
+        index_value = indices[0]
+        flat = array.ravel(order="F")
+        if isinstance(index_value, slice):
+            return flat[index_value]
+        if np.isscalar(index_value):
+            return flat[int(index_value) - 1]
+        return flat[np.asarray(index_value, dtype=int) - 1]
+    converted = tuple(
+        slice(None) if isinstance(item, slice)
+        else int(item) - 1 if np.isscalar(item)
+        else np.asarray(item, dtype=int) - 1
+        for item in indices
+    )
+    return array[converted]
+
+
+def index_range(start, step, stop):
+    """Convert an inclusive MATLAB numeric index range to zero-based indices."""
+    return colon(start, step, stop).astype(int) - 1
+
+
+def set_index(value, indices, replacement):
+    """Return a copied array after a supported MATLAB indexed assignment."""
+    array = np.array(value, copy=True)
+    if not isinstance(indices, tuple):
+        indices = (indices,)
+    if len(indices) == 1:
+        flat = array.ravel(order="F")
+        index_value = indices[0]
+        if isinstance(index_value, slice):
+            flat[index_value] = replacement
+        elif np.isscalar(index_value):
+            flat[int(index_value) - 1] = replacement
+        else:
+            flat[np.asarray(index_value, dtype=int) - 1] = replacement
+        return flat.reshape(array.shape, order="F")
+    converted = tuple(
+        slice(None) if isinstance(item, slice)
+        else int(item) - 1 if np.isscalar(item)
+        else np.asarray(item, dtype=int) - 1
+        for item in indices
+    )
+    array[converted] = replacement
+    return array
