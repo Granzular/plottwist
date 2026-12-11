@@ -442,6 +442,8 @@ artifacts are temporary and cleaned after the test.
 
 plottwist is under active development.
 
+The [Part 1 DSP practical specification](docs/dsp-practicals.md) documents the adopted signal generation, signal operations, and signal visualisation scope, including the implementation contract for Signal Operations. These frontend JavaScript practicals are specified but are not implemented yet.
+
 The Run workflow and downloads are integrated. Accounts, saved plots, and CSV exports remain outside the implemented scope. Live Groq translation quality has not been verified by mocked tests. DOCX pagination is checked structurally; final rendering can vary by word processor. Passing checks does not establish production execution security.
 
 ## License
