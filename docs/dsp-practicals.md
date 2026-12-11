@@ -419,21 +419,23 @@ Reject inputs when any of the following applies:
 
 Errors must be predictable and actionable. Do not silently coerce types, drop invalid samples, interpolate, clamp parameters, or fall back to array-position alignment.
 
-Continuous-grid compatibility uses one centralized absolute/relative comparison:
+Continuous-grid compatibility uses one centralized absolute/relative comparison. The relative component is scaled to the grid step, not the absolute coordinate magnitude, so a large time offset cannot create an excessively permissive tolerance.
 
 ```js
 const GRID_ABSOLUTE_TOLERANCE = 1e-9;
 const GRID_RELATIVE_TOLERANCE = 1e-9;
 
-function coordinatesMatch(a, b) {
-  return Math.abs(a - b) <= Math.max(
+function gridValuesMatch(a, b, referenceStep) {
+  const tolerance = Math.max(
     GRID_ABSOLUTE_TOLERANCE,
-    GRID_RELATIVE_TOLERANCE * Math.max(Math.abs(a), Math.abs(b))
+    GRID_RELATIVE_TOLERANCE * Math.abs(referenceStep)
   );
+
+  return Math.abs(a - b) <= tolerance;
 }
 ```
 
-Use this comparison for adjacent-step compatibility and for lattice alignment. To test lattice alignment, calculate the nearest integer number of steps between the two grid origins, reconstruct the expected origin from that integer step count, and compare the reconstructed coordinate with the other origin using `coordinatesMatch`. Do not compare only the first coordinates or only the nominal step sizes.
+For adjacent-step compatibility, compare the two calculated step sizes using the larger step as `referenceStep`. For lattice alignment, calculate the coordinate difference between the grid origins, find the nearest integer number of steps, calculate the residual from that integer multiple, and compare the residual with zero using the grid step as `referenceStep`. Do not compare only the first coordinates or only the nominal step sizes.
 
 The tolerance is a numerical comparison allowance, not a resampling rule. It must not be used to merge grids with genuinely different spacing or phase. Tests must include coordinates that differ only by ordinary floating-point representation noise and grids whose spacing or phase differs by more than the tolerance. Do not round stored coordinates to make a comparison pass.
 
