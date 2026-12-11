@@ -149,7 +149,7 @@ The fields are normative:
 | Field | Requirement |
 |---|---|
 | `kind` | Literal `"signal"` for every numerical signal. |
-| `signalType` | One of `"impulse"`, `"step"`, `"ramp"`, `"sine"`, `"cosine"`, `"exponential"`, `"square"`, `"composite"`, or `"derived"`. |
+| `signalType` | One of `"impulse"`, `"step"`, `"ramp"`, `"sine"`, `"cosine"`, `"exponential"`, `"square"`, `"composite"`, . |
 | `domain` | `"continuous"` or `"discrete"`. |
 | `axis.symbol` | `"t"` for continuous-time or `"n"` for discrete-time. |
 | `axis.unit` | `"s"` for continuous-time or `"sample"` for discrete-time in Part 1. |
