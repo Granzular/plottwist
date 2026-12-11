@@ -1,0 +1,489 @@
+# DSP Practicals — Part 1 Specification
+
+## Document status
+
+- **Status:** Part 1 scope adopted; detailed Signal Operations specification documented.
+- **Implementation status:** Not started.
+- **Audience:** Future contributors implementing the frontend DSP practicals.
+- **Normative language:** "Must" and "must not" describe requirements. "Should" describes a strong recommendation. Anything marked "open decision" must be settled before the affected behaviour is implemented.
+- **Scope:** This document defines the agreed Part 1 boundaries and the implementation contract for Signal Operations. It is not permission to expand the practicals into later CSC 311 topics.
+
+This document is the implementation reference for Part 1. If implementation work exposes a genuine mathematical or technical conflict, document the conflict and obtain a decision before changing an adopted requirement. Do not silently reinterpret this specification.
+
+## 1. Part 1 overview
+
+Part 1 introduces three related but independently implemented module families:
+
+1. **Signal Generation** — create basic continuous-time and discrete-time signals.
+2. **Signal Operations** — transform one signal or combine multiple signals.
+3. **Signal Visualisation** — display generated and transformed signals.
+
+The student-facing experience uses predefined, structured practicals. Internally, practicals are composed from reusable modules. Students may configure parameters explicitly exposed by a practical, but the initial experience does not allow arbitrary module insertion, removal, or rearrangement.
+
+### 1.1 Signal Generation scope
+
+The initial signal catalogue is:
+
+- Impulse
+- Step
+- Ramp
+- Sine
+- Cosine
+- Exponential
+- Square
+
+Each applicable signal is available in continuous-time and discrete-time forms.
+
+Generation requirements and conventions:
+
+- Continuous-time signals are represented by numerical evaluation over a finite, uniformly spaced time grid.
+- Discrete-time signals are represented by integer-indexed sequences.
+- The continuous-time evaluation interval and resolution are explicit inputs.
+- A discrete-time interval uses integer start and end indices, inclusive.
+- The initial square wave is bipolar and has a fixed 50% duty cycle.
+- A continuous-time ideal impulse is represented symbolically as a Dirac delta, not as an ordinary finite-valued sample or an artificially narrow spike.
+- A discrete-time impulse is an ordinary sequence with a nonzero sample at its specified index.
+
+The signal generator is deterministic, validates its inputs, and returns signal data. It does not render charts.
+
+### 1.2 Signal Operations scope
+
+The adopted operation catalogue contains eight operations:
+
+1. Amplitude scaling
+2. Amplitude shifting
+3. Addition
+4. Subtraction
+5. Multiplication
+6. Time shifting
+7. Time reversal
+8. Time scaling
+
+Discrete-time time scaling is initially restricted to integer-factor expansion and compression. Fractional-index interpolation is excluded.
+
+### 1.3 Signal Visualisation scope
+
+The initial visualisation capabilities are:
+
+- Continuous-time line plots.
+- Discrete-time stem plots.
+- Overlay/comparison plots for compatible signals.
+- Separate plots for independent inspection.
+- Correct symbolic representation of an ideal continuous-time impulse.
+
+Visualisation consumes signal data. It must not implement signal generation or signal-operation mathematics.
+
+### 1.4 Topics outside Part 1
+
+The following are not part of these three initial module families:
+
+- Sampling and reconstruction.
+- Discrete-time LTI system analysis.
+- Convolution and correlation.
+- Differentiation and integration.
+- DFT and FFT.
+- Z-transform.
+- FIR and IIR filter design.
+- Filtering and frequency-response analysis.
+- Noise and random-signal generation.
+- Arbitrary waveform or user-expression construction.
+
+These topics may be specified as later practicals. They must not be pulled into Part 1 as incidental dependencies.
+
+## 2. Technical and architectural requirements
+
+### 2.1 Execution environment
+
+- DSP practical modules are frontend-native JavaScript ES modules.
+- Modules are dynamically imported by the frontend when needed.
+- Numerical calculations execute in the browser.
+- DSP calculations must not be sent to the Django Python subprocess or Groq MATLAB translation workflow.
+- Do not introduce arbitrary student-supplied JavaScript execution.
+- Use native JavaScript unless a concrete requirement justifies an additional dependency.
+- Calculation modules must be testable without rendering a page or mounting the UI.
+
+### 2.2 Separation of responsibilities
+
+Keep these responsibilities separate:
+
+- **Practical/UI layer:** presents the predefined practical, collects permitted parameters, and displays validation or execution feedback.
+- **Module loading/registry layer:** resolves and dynamically imports the modules required by a practical.
+- **Calculation modules:** validate domain inputs and perform deterministic calculations.
+- **Visualisation layer:** renders supplied signal data.
+
+A calculation module must not depend on DOM elements, Django templates, UI framework components, or charting-library objects. The visualisation layer may depend on the chosen charting library; calculation modules must not.
+
+### 2.3 Determinism and numerical behaviour
+
+- The same valid input must produce the same output.
+- Do not use random values in these operations.
+- Do not mutate caller-owned input objects or arrays.
+- Reject non-finite numeric parameters and non-finite signal samples.
+- JavaScript Number arithmetic uses IEEE 754 double precision. Tests must use tolerances for floating-point comparisons where appropriate; do not rely on exact equality for general calculated decimal values.
+- Do not silently round, clamp, interpolate, or coerce invalid input.
+- Any tolerance used for coordinate compatibility must be centralized and documented, not scattered as unrelated magic numbers.
+
+## 3. Shared signal data contract
+
+All numerical generation and operation modules must use one shared signal representation. The exact property names may be finalized during implementation only if the same contract is updated here first.
+
+Conceptual numerical signal shape:
+
+```js
+{
+  type: "signal",
+  signal_type: "sinusoidal",
+  domain: "discrete",
+  independent_variable: {
+    name: "n",
+    values: [/* integer indices */]
+  },
+  values: [/* numeric samples */],
+  metadata: {}
+}
+```
+
+Requirements:
+
+- `domain` is either `continuous` or `discrete`.
+- The independent-variable array and values array have equal, non-zero lengths.
+- Every sample corresponds to the independent-variable value at the same array position.
+- Discrete independent-variable values are integers and strictly increasing.
+- Continuous independent-variable values are finite and strictly increasing. Generated continuous grids are uniform.
+- Numerical sample values are finite real JavaScript numbers.
+- Metadata describes provenance or operation details; it must not be required to interpret the numerical arrays.
+- Returned outputs are new objects and new arrays. Input objects and arrays remain unchanged.
+
+The ideal continuous-time impulse is not a numerical signal array. Its representation must remain distinguishable, for example:
+
+```js
+{
+  type: "impulse",
+  signal_type: "impulse",
+  domain: "continuous",
+  location: 0,
+  weight: 1,
+  metadata: {
+    representation: "dirac_delta"
+  }
+}
+```
+
+Do not pass an ideal continuous impulse through code that assumes it has an ordinary `values` array. Support for each operation on this symbolic form is defined separately below.
+
+## 4. Signal Operations — normative specification
+
+### 4.1 General contract
+
+Each operation:
+
+1. Receives one or more valid signal objects and its explicit operation parameters.
+2. Validates the input structure, domain, coordinate data, samples, and operation-specific parameters.
+3. Applies the mathematical operation using the conventions in this document.
+4. Returns a new standardized signal object (or a clear validation/compatibility error).
+5. Does not mutate any input.
+6. Does not plot, access the DOM, make network requests, or perform backend execution.
+
+Operation functions must not infer missing parameters from UI state. Defaults, where a practical provides them, belong in the practical configuration and must be passed explicitly.
+
+### 4.2 Amplitude scaling
+
+**Purpose:** Multiply every sample by a scalar.
+
+[
+y(t)=A x(t), qquad y[n]=A x[n]
+]
+
+Input:
+- One numerical signal.
+- A finite real scalar (A).
+
+Rules:
+- Apply the scalar to every sample.
+- Negative and zero scalars are valid.
+- Preserve the domain and independent-variable coordinates.
+- Return a new signal with updated values.
+- Do not change the time coordinates.
+
+### 4.3 Amplitude shifting
+
+**Purpose:** Add a constant offset to every represented sample.
+
+[
+y(t)=x(t)+B, qquad y[n]=x[n]+B
+]
+
+Input:
+- One numerical signal.
+- A finite real offset (B).
+
+Rules:
+- Add (B) to each value in the supplied finite representation.
+- Preserve the domain and independent-variable coordinates.
+- The operation applies to the represented interval only; it does not invent samples outside the input's represented range.
+- Return a new signal.
+
+### 4.4 Addition
+
+**Purpose:** Add two signals point by point.
+
+[
+y(t)=x_1(t)+x_2(t), qquad y[n]=x_1[n]+x_2[n]
+]
+
+Input:
+- Two numerical signals.
+- Both signals must have the same domain.
+
+Compatibility rules:
+- Discrete signals use integer indices. Their index ranges may differ. Align by index, not by array position. The result spans the union of the two represented index ranges; a missing index within one operand's range is treated as zero for that operand.
+- Continuous signals must use compatible uniform evaluation grids: equal spacing and the same grid lattice within the documented coordinate tolerance. Their represented ranges may differ. The result spans the union of the represented coordinate ranges; outside an operand's represented range, that operand contributes zero.
+- If continuous grid spacing or lattice alignment is incompatible, reject the operation. Do not interpolate or resample implicitly.
+- Do not combine continuous-time and discrete-time signals.
+
+Output:
+- A new signal on the aligned result coordinates.
+- Values are the pointwise sum.
+- Metadata identifies addition and the source signal types as appropriate.
+
+### 4.5 Subtraction
+
+**Purpose:** Subtract the second signal from the first point by point.
+
+[
+y(t)=x_1(t)-x_2(t), qquad y[n]=x_1[n]-x_2[n]
+]
+
+Use the same domain, coordinate alignment, union-range, zero-extension, and incompatibility rules as addition. Operand order is significant and must be preserved.
+
+### 4.6 Multiplication
+
+**Purpose:** Multiply two signals point by point.
+
+[
+y(t)=x_1(t)x_2(t), qquad y[n]=x_1[n]x_2[n]
+]
+
+Use the same domain and coordinate compatibility rules as addition and subtraction.
+
+For a coordinate present in only one represented operand range, the other operand contributes zero. Therefore, the product is zero at that coordinate. Do not align by array position or interpolate.
+
+### 4.7 Time shifting
+
+**Purpose:** Translate a signal along its independent-variable axis without changing its sample amplitudes.
+
+Continuous-time:
+
+[
+y(t)=x(t-t_0)
+]
+
+Discrete-time:
+
+[
+y[n]=x[n-n_0]
+]
+
+Input:
+- One numerical signal.
+- Continuous: finite real shift (t_0).
+- Discrete: integer shift (n_0).
+
+Rules:
+- Shift every independent-variable coordinate by the requested amount.
+- Preserve sample order and sample values.
+- Positive shifts move the represented signal to the right; negative shifts move it to the left.
+- Do not implement shifting by changing array values or by padding an arbitrary number of samples.
+- Return a new signal.
+
+### 4.8 Time reversal
+
+**Purpose:** Reflect a signal around the origin.
+
+[
+y(t)=x(-t), qquad y[n]=x[-n]
+]
+
+Rules:
+- Negate every independent-variable coordinate.
+- Preserve each sample's association with its original signal value.
+- Return coordinates in strictly increasing order. The implementation may reorder coordinate/value pairs after negation to satisfy the shared data contract.
+- Do not merely reverse the values array while leaving the original coordinates unchanged.
+- Return a new signal.
+
+### 4.9 Time scaling
+
+**Purpose:** Compress or expand a signal along its independent-variable axis.
+
+Continuous-time:
+
+[
+y(t)=x(a t), qquad a>0
+]
+
+Rules:
+- (a) is a finite positive real number.
+- (a>1) compresses the signal in time.
+- (0<a<1) expands the signal in time.
+- Transform coordinates consistently with the equation: an input coordinate (t_x) maps to output coordinate (t_y=t_x/a).
+- Preserve sample values and their coordinate association.
+- Negative scaling factors are excluded because time reversal is a separate operation.
+
+Discrete-time:
+
+Only integer-factor transformations are supported initially.
+
+**Expansion by integer factor (L):**
+
+[
+y[n]=
+egin{cases}
+x[n/L], & n 	ext{ is divisible by } L\
+0, & 	ext{otherwise}
+end{cases}
+qquad Linmathbb{Z}, Lgeq 2
+]
+
+Rules:
+- Multiply each input index by (L).
+- Preserve each original sample at its mapped index.
+- Insert zero-valued samples at the intervening integer indices.
+- The output index range runs from (L n_{min}) through (L n_{max}), inclusive.
+
+**Compression by integer factor (M):**
+
+[
+y[n]=x[M n], qquad Minmathbb{Z}, Mgeq 2
+]
+
+Rules:
+- Retain only input samples whose original indices are divisible by (M).
+- Map each retained input index (k) to output index (n=k/M).
+- Do not interpolate or invent values between retained samples.
+- The output contains only mapped retained indices, in increasing order. It may be empty only if the input contains no index divisible by (M); this case must be handled as a defined validation/result condition rather than causing an array/indexing failure.
+
+A factor of one is an identity operation and may be represented as a no-op only if the public API explicitly documents that behaviour. Fractional factors, fractional indices, and interpolation are not supported.
+
+### 4.10 Ideal continuous-time impulse compatibility
+
+An ideal Dirac impulse is symbolic, not an ordinary numerical array. The initial Signal Operations implementation must not silently coerce it into sampled data.
+
+Until a dedicated symbolic impulse result representation is implemented and tested:
+
+- Numerical amplitude scaling, shifting, addition, subtraction, multiplication, reversal, and scaling APIs must reject an ideal continuous impulse with a clear unsupported-representation error.
+- Discrete-time impulses are ordinary numerical sequences and follow the numerical operation rules.
+- Adding symbolic impulse support is a separate specification change, not an implementation convenience.
+
+This restriction does not prevent the generator or visualiser from representing an ideal continuous impulse.
+
+## 5. Validation and error handling
+
+Reject inputs when any of the following applies:
+
+- Missing or invalid signal object structure.
+- Unknown domain or signal representation type.
+- Empty or mismatched coordinate/value arrays.
+- Non-finite coordinates or sample values.
+- Non-integer discrete indices.
+- Non-increasing coordinates or duplicate coordinates.
+- Non-uniform continuous grids where an operation requires a uniform grid.
+- Domain mismatch between two operands.
+- Incompatible continuous grid spacing or lattice alignment.
+- Non-finite amplitude, offset, or time-shift parameter.
+- Fractional discrete-time shift.
+- Non-positive or non-finite continuous time-scale factor.
+- Discrete time-scale factor that is not an integer of at least two (except an explicitly documented identity factor of one).
+- An operation applied to an unsupported symbolic representation.
+
+Errors must be predictable and actionable. Do not silently coerce types, drop invalid samples, interpolate, clamp parameters, or fall back to array-position alignment.
+
+Coordinate comparisons for continuous grids must use one documented tolerance suitable for floating-point coordinates. The tolerance must not be used to conceal materially different sample spacing.
+
+## 6. Acceptance tests
+
+The implementation is not complete until the relevant tests cover the following.
+
+### General behaviour
+
+- Valid input structures are accepted.
+- Invalid structures and non-finite values are rejected.
+- Inputs are not mutated.
+- Output objects and arrays are independent from their inputs.
+- Repeated calls with identical inputs produce equivalent outputs.
+- Output coordinate/value lengths match.
+- Discrete output coordinates remain integer and strictly increasing.
+- Continuous output coordinates remain finite and strictly increasing.
+
+### Individual operations
+
+- Amplitude scaling with positive, negative, fractional, and zero factors.
+- Amplitude shifting with positive, negative, and zero offsets.
+- Addition and subtraction with equal ranges.
+- Addition, subtraction, and multiplication with different discrete index ranges.
+- Operations on continuous grids with compatible spacing/lattice but different represented ranges.
+- Rejection of mismatched domains and incompatible continuous grids.
+- Time shifting by positive and negative amounts in both domains.
+- Discrete time shift rejects fractional shifts.
+- Time reversal verifies both coordinates and corresponding values.
+- Continuous time scaling verifies compression and expansion.
+- Discrete expansion inserts zeros at the correct indices.
+- Discrete compression retains only the correctly mapped indices.
+- Discrete scaling handles negative indices and ranges with no retained index.
+- Ideal continuous impulses are rejected by numerical operation APIs with the documented error.
+- Discrete impulses are processed as numerical sequences.
+
+Tests must assert mathematical values and coordinate mappings, not merely that a function returns an object.
+
+## 7. Explicit exclusions
+
+Do not implement these as part of this specification:
+
+- Fractional-index discrete-time scaling.
+- Interpolation or resampling.
+- Automatic conversion between continuous-time and discrete-time signals.
+- Automatic grid reconciliation through interpolation.
+- Convolution or correlation.
+- Differentiation or integration.
+- Filtering or frequency-domain operations.
+- Arbitrary symbolic algebra.
+- Arbitrary user-defined mathematical expressions.
+- Random/noise operations.
+- Chart rendering inside calculation functions.
+
+## 8. Implementation sequence
+
+When implementation is authorized, use this order:
+
+1. Finalize and test the shared signal data contract.
+2. Implement common validation and coordinate-alignment helpers.
+3. Implement amplitude scaling and amplitude shifting.
+4. Implement addition, subtraction, and multiplication.
+5. Implement time shifting and time reversal.
+6. Implement continuous and discrete time scaling.
+7. Add acceptance tests for every operation and edge case.
+8. Integrate the calculation module with the dynamic module loader and predefined practical UI.
+9. Connect the output to the independent visualisation module.
+
+Do not begin UI integration before the calculation contract and operation tests are stable. Do not implement the visualisation layer as part of the calculation module.
+
+## 9. Progress, limitations, and next direction
+
+### Progress
+
+- [x] Part 1 defined as Signal Generation, Signal Operations, and Signal Visualisation.
+- [x] Frontend-native dynamically imported JavaScript modules established as an architectural constraint.
+- [x] Eight Signal Operations adopted: amplitude scaling, amplitude shifting, addition, subtraction, multiplication, time shifting, time reversal, and time scaling.
+- [x] Discrete time scaling restricted to integer-factor expansion and compression.
+- [x] Detailed operation equations, input requirements, alignment rules, validation, exclusions, and acceptance tests documented.
+
+### Limitations and open decisions
+
+- The exact production property names and exported JavaScript function signatures for the shared signal contract must be settled before implementation. The conceptual shape in this document is the required starting point.
+- The numerical tolerance for continuous-grid alignment must be selected and documented during contract implementation, with tests proving that it does not merge genuinely different grids.
+- The student-facing practical sequence and parameter presentation are not specified here.
+- The charting library and visual styling are not selected by this document.
+- Symbolic continuous-time impulse operations are intentionally unsupported by the initial numerical operations API.
+
+### Next direction
+
+Review this specification before implementation. Resolve the open contract/tolerance decisions, then prepare the Signal Operations module interface and tests. Implementation must follow this document; any proposed deviation must be reviewed and documented first.
