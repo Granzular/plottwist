@@ -230,8 +230,8 @@ Input:
 - Both signals must have the same domain.
 
 Compatibility rules:
-- Discrete signals use integer indices. Their index ranges may differ. Align by index, not by array position. The result spans the union of the two represented index ranges; a missing index within one operand's range is treated as zero for that operand.
-- Continuous signals must use compatible uniform evaluation grids: equal spacing and the same grid lattice within the documented coordinate tolerance. Their represented ranges may differ. The result spans the union of the represented coordinate ranges; outside an operand's represented range, that operand contributes zero.
+- Discrete signals use integer indices. Their represented index ranges may differ. Align by index, not by array position. The result spans the union of the represented index ranges. Each operand is treated as zero at every result index it does not represent, including indices outside that operand's represented range. This is an explicit zero-extension convention for these finite practical signals; it is not a claim that every physical signal is zero outside the displayed interval.
+- Continuous signals must use compatible uniform evaluation grids: equal spacing and the same grid lattice within the documented coordinate tolerance. Their represented ranges may differ. The result spans the union of the represented coordinate ranges. Each operand contributes zero at result coordinates outside its represented range. This is an explicit finite-record zero-extension convention; it does not infer the unknown behaviour of an underlying continuous-time signal outside its displayed interval.
 - If continuous grid spacing or lattice alignment is incompatible, reject the operation. Do not interpolate or resample implicitly.
 - Do not combine continuous-time and discrete-time signals.
 
@@ -339,7 +339,7 @@ Rules:
 - Retain only input samples whose original indices are divisible by (M).
 - Map each retained input index (k) to output index (n=k/M).
 - Do not interpolate or invent values between retained samples.
-- The output contains only mapped retained indices, in increasing order. It may be empty only if the input contains no index divisible by (M); this case must be handled as a defined validation/result condition rather than causing an array/indexing failure.
+- The output contains only mapped retained indices, in increasing order. If no input index is divisible by (M), return a valid empty discrete signal with empty coordinate and value arrays and operation metadata. Downstream consumers must handle it explicitly.
 
 A factor of one is an identity operation and may be represented as a no-op only if the public API explicitly documents that behaviour. Fractional factors, fractional indices, and interpolation are not supported.
 
@@ -361,7 +361,7 @@ Reject inputs when any of the following applies:
 
 - Missing or invalid signal object structure.
 - Unknown domain or signal representation type.
-- Empty or mismatched coordinate/value arrays.
+- Mismatched coordinate/value array lengths. Empty arrays are invalid for generated signals and ordinary operation inputs; the explicitly documented empty result from discrete-time compression is the sole exception and must remain consumable by downstream modules.
 - Non-finite coordinates or sample values.
 - Non-integer discrete indices.
 - Non-increasing coordinates or duplicate coordinates.
@@ -391,7 +391,7 @@ The implementation is not complete until the relevant tests cover the following.
 - Repeated calls with identical inputs produce equivalent outputs.
 - Output coordinate/value lengths match.
 - Generated signals are non-empty. The documented discrete-compression edge case may produce an empty derived signal; all consumers must handle it without throwing.
-- Discrete output coordinates remain integer and strictly increasing.
+- Discrete output coordinates remain integer and strictly increasing. Empty coordinates are permitted only for the documented empty discrete-compression result.
 - Continuous output coordinates remain finite and strictly increasing.
 
 ### Individual operations
