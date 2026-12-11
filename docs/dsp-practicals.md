@@ -146,7 +146,7 @@ Conceptual numerical signal shape:
 Requirements:
 
 - `domain` is either `continuous` or `discrete`.
-- The independent-variable array and values array have equal, non-zero lengths.
+- The independent-variable array and values array have equal lengths. Generated signals must be non-empty. A derived discrete-time compression result may be empty when no input index is divisible by the compression factor; this is the sole initial exception. Consumers, including visualisation, must handle that empty result explicitly.
 - Every sample corresponds to the independent-variable value at the same array position.
 - Discrete independent-variable values are integers and strictly increasing.
 - Continuous independent-variable values are finite and strictly increasing. Generated continuous grids are uniform.
@@ -411,6 +411,7 @@ The implementation is not complete until the relevant tests cover the following.
 - Output objects and arrays are independent from their inputs.
 - Repeated calls with identical inputs produce equivalent outputs.
 - Output coordinate/value lengths match.
+- Generated signals are non-empty. The documented discrete-compression edge case may produce an empty derived signal; all consumers must handle it without throwing.
 - Discrete output coordinates remain integer and strictly increasing.
 - Continuous output coordinates remain finite and strictly increasing.
 
@@ -428,7 +429,7 @@ The implementation is not complete until the relevant tests cover the following.
 - Continuous time scaling verifies compression and expansion.
 - Discrete expansion inserts zeros at the correct indices.
 - Discrete compression retains only the correctly mapped indices.
-- Discrete scaling handles negative indices and ranges with no retained index.
+- Discrete scaling handles negative indices and ranges with no retained index, returning the documented empty signal.
 - Ideal continuous impulses are rejected by numerical operation APIs with the documented error.
 - Discrete impulses are processed as numerical sequences.
 
