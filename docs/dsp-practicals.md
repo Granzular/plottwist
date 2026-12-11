@@ -190,9 +190,7 @@ Operation functions must not infer missing parameters from UI state. Defaults, w
 
 **Purpose:** Multiply every sample by a scalar.
 
-[
-y(t)=A x(t), qquad y[n]=A x[n]
-]
+`y(t) = A*x(t); y[n] = A*x[n]`
 
 Input:
 - One numerical signal.
@@ -209,9 +207,7 @@ Rules:
 
 **Purpose:** Add a constant offset to every represented sample.
 
-[
-y(t)=x(t)+B, qquad y[n]=x[n]+B
-]
+`y(t) = x(t) + B; y[n] = x[n] + B`
 
 Input:
 - One numerical signal.
@@ -227,9 +223,7 @@ Rules:
 
 **Purpose:** Add two signals point by point.
 
-[
-y(t)=x_1(t)+x_2(t), qquad y[n]=x_1[n]+x_2[n]
-]
+`y(t) = x1(t) + x2(t); y[n] = x1[n] + x2[n]`
 
 Input:
 - Two numerical signals.
@@ -250,9 +244,7 @@ Output:
 
 **Purpose:** Subtract the second signal from the first point by point.
 
-[
-y(t)=x_1(t)-x_2(t), qquad y[n]=x_1[n]-x_2[n]
-]
+`y(t) = x1(t) - x2(t); y[n] = x1[n] - x2[n]`
 
 Use the same domain, coordinate alignment, union-range, zero-extension, and incompatibility rules as addition. Operand order is significant and must be preserved.
 
@@ -260,9 +252,7 @@ Use the same domain, coordinate alignment, union-range, zero-extension, and inco
 
 **Purpose:** Multiply two signals point by point.
 
-[
-y(t)=x_1(t)x_2(t), qquad y[n]=x_1[n]x_2[n]
-]
+`y(t) = x1(t)*x2(t); y[n] = x1[n]*x2[n]`
 
 Use the same domain and coordinate compatibility rules as addition and subtraction.
 
@@ -274,15 +264,11 @@ For a coordinate present in only one represented operand range, the other operan
 
 Continuous-time:
 
-[
-y(t)=x(t-t_0)
-]
+`y(t) = x(t - t0)`
 
 Discrete-time:
 
-[
-y[n]=x[n-n_0]
-]
+`y[n] = x[n - n0]`
 
 Input:
 - One numerical signal.
@@ -300,9 +286,7 @@ Rules:
 
 **Purpose:** Reflect a signal around the origin.
 
-[
-y(t)=x(-t), qquad y[n]=x[-n]
-]
+`y(t) = x(-t); y[n] = x[-n]`
 
 Rules:
 - Negate every independent-variable coordinate.
@@ -317,9 +301,7 @@ Rules:
 
 Continuous-time:
 
-[
-y(t)=x(a t), qquad a>0
-]
+`y(t) = x(a*t), where a > 0`
 
 Rules:
 - (a) is a finite positive real number.
@@ -335,14 +317,10 @@ Only integer-factor transformations are supported initially.
 
 **Expansion by integer factor (L):**
 
-[
-y[n]=
-egin{cases}
-x[n/L], & n 	ext{ is divisible by } L\
-0, & 	ext{otherwise}
-end{cases}
-qquad Linmathbb{Z}, Lgeq 2
-]
+```text
+y[n] = x[n/L] when n is divisible by L; otherwise y[n] = 0.
+L is an integer and L >= 2.
+```
 
 Rules:
 - Multiply each input index by (L).
@@ -352,9 +330,10 @@ Rules:
 
 **Compression by integer factor (M):**
 
-[
-y[n]=x[M n], qquad Minmathbb{Z}, Mgeq 2
-]
+```text
+y[n] = x[M*n]
+M is an integer and M >= 2.
+```
 
 Rules:
 - Retain only input samples whose original indices are divisible by (M).
