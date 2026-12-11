@@ -149,7 +149,7 @@ Requirements:
 - The independent-variable array and values array have equal lengths. Generated signals must be non-empty. A derived discrete-time compression result may be empty when no input index is divisible by the compression factor; this is the sole initial exception. Consumers, including visualisation, must handle that empty result explicitly.
 - Every sample corresponds to the independent-variable value at the same array position.
 - Discrete independent-variable values are integers and strictly increasing.
-- Continuous independent-variable values are finite and strictly increasing. Generated continuous grids are uniform.
+- Continuous independent-variable values are finite, strictly increasing, and contain at least two points so that a uniform grid spacing can be established. Generated continuous grids are uniformly spaced. A continuous signal with fewer than two points is invalid in this initial contract.
 - Numerical sample values are finite real JavaScript numbers.
 - Metadata describes provenance or operation details; it must not be required to interpret the numerical arrays.
 - Returned outputs are new objects and new arrays. Input objects and arrays remain unchanged.
@@ -392,7 +392,7 @@ The implementation is not complete until the relevant tests cover the following.
 - Output coordinate/value lengths match.
 - Generated signals are non-empty. The documented discrete-compression edge case may produce an empty derived signal; all consumers must handle it without throwing.
 - Discrete output coordinates remain integer and strictly increasing. Empty coordinates are permitted only for the documented empty discrete-compression result.
-- Continuous output coordinates remain finite and strictly increasing.
+- Continuous output coordinates remain finite, strictly increasing, and contain at least two points.
 
 ### Individual operations
 
