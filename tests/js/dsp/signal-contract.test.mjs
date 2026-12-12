@@ -4,8 +4,10 @@ import { validateNumericalSignal, validateSignal, gridValuesMatch } from "../../
 import { discrete, continuous } from "./helpers.mjs";
 
 test("accepts valid discrete and continuous numerical signals", () => {
-  assert.equal(validateNumericalSignal(discrete()), true instanceof Boolean ? true : discrete());
-  assert.equal(validateNumericalSignal(continuous()), continuous());
+  const discreteSignal = discrete();
+  const continuousSignal = continuous();
+  assert.equal(validateNumericalSignal(discreteSignal), discreteSignal);
+  assert.equal(validateNumericalSignal(continuousSignal), continuousSignal);
 });
 
 test("rejects malformed structure, signal type, axis, metadata and mismatched arrays", () => {
