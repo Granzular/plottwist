@@ -34,7 +34,7 @@ test("discrete expansion requires explicit mode and inserts zeros at mapped indi
 test("discrete compression retains divisible indices and maps them", () => {
   const result = scaleTime(discrete([-3, -2, 0, 1, 4], [3, 2, 5, 6, 8]), 2, "compress");
   assert.deepEqual(result.axis.coordinates, [-1, 0, 2]);
-  assert.deepEqual(result.samples, [3, 5, 8]);
+  assert.deepEqual(result.samples, [2, 5, 8]);
 });
 
 test("compression with no retained indices returns a valid marked empty result", () => {
