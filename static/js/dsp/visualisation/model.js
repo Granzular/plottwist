@@ -136,7 +136,8 @@ export function prepareSignalPlot(signals, options = {}) {
   const impulseSummary = impulses.length
     ? `, ${impulses.length} symbolic impulse${impulses.length === 1 ? "" : "s"}`
     : "";
-  const summary = `${domain}-time plot: ${validated.length} signal${validated.length === 1 ? "" : "s"}, ${sampleCount} numerical sample${sampleCount === 1 ? "" : "s"}${impulseSummary}.`;
+  const labelSummary = labels.join(", ");
+  const summary = `${domain}-time plot: ${labelSummary}; ${sampleCount} numerical sample${sampleCount === 1 ? "" : "s"}${impulseSummary}.`;
 
   return {
     domain,
