@@ -85,6 +85,9 @@ export function validateNumericalSignal(signal, { allowEmpty = true } = {}) {
     if (!allowEmpty || !validEmpty) throw new RangeError("Empty signals are only valid as documented discrete-time compression results.");
     return signal;
   }
+  if ("emptyResult" in signal.metadata) {
+    throw new TypeError("Non-empty signals must not carry the emptyResult marker.");
+  }
 
   for (const coordinate of coordinates) assertFiniteNumber(coordinate, "Signal coordinate");
   for (const sample of signal.samples) assertFiniteNumber(sample, "Signal sample");
