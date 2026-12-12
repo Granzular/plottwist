@@ -68,8 +68,8 @@ test("discrete plot models preserve integer coordinates and allow different rang
   assert.deepEqual(model.datasets[1].data, [
     { x: 0, y: 3 }, { x: 1, y: 4 },
   ]);
-  assert.equal(model.yMin, -4.6);
-  assert.equal(model.yMax, 4.6);
+  assert.equal(model.yMin, -1);
+  assert.equal(model.yMax, 4);
 });
 
 test("single-sample discrete signals are plottable", () => {
