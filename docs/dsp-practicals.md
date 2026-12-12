@@ -719,7 +719,7 @@ The page implements experiment discovery and selection. Signal Visualisation now
 
 - `static/js/labs/visualisation-model.js` adapts the existing generator API into a small, DOM-independent input model.
 - `static/js/labs/visualisation.js` owns form interaction, the in-memory signal set, plot selection, sample inspection, and chart lifecycle.
-- `static/js/dist/dsp-visualisation.js` remains the existing Chart.js 4.6.3 bundle. The workspace imports its public renderer API; it does not duplicate chart configuration.
+- `static/js/dist/dsp-visualisation.js` remains the existing Chart.js 4.6.3 renderer bundle. The asset build also bundles the workspace entry point to `static/js/dist/signal-visualisation.js`; chart configuration is not duplicated.
 - `templates/core/labs/visualisation.html` and `static/css/signal-visualisation.css` provide the page structure and responsive presentation.
 - Signal data is held in page memory only. Refreshing or leaving the page discards the current set; persistence and export are not part of this phase.
 - A comparison is rejected when selected signals use different domains. The existing plot remains intact when a new comparison is invalid.
