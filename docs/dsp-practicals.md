@@ -155,7 +155,7 @@ A symbolic impulse is not converted to a finite sample or assigned a finite peak
 
 #### Module boundary
 
-The pure plot-model preparation and display-decimation functions must be testable in Node without a DOM or Canvas. The Chart.js adapter owns chart creation, responsive rendering, plugin drawing, and chart destruction. The practical UI and module registry will integrate the renderer in a later phase.
+The pure plot-model preparation and display-decimation functions must be testable in Node without a DOM or Canvas. The Chart.js adapter exposes `renderSignalPlot(canvas, signals, options)`, `getSignalPlotDisplayInfo(chartOrCanvas)`, and `destroySignalPlot(chartOrCanvas)`. Display information reports original and rendered sample counts and whether the current view is simplified. The adapter owns chart creation, responsive rendering, plugin drawing, and chart destruction. The practical UI and module registry will integrate the renderer in a later phase.
 ### 1.4 Topics outside Part 1
 
 The following are not part of these three initial module families:
