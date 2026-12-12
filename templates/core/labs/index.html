@@ -1,0 +1,114 @@
+{% extends 'core/public/base.html' %}
+{% load static %}
+
+{% block title %}DSP Labs — plottwist{% endblock %}
+{% block description %}Choose one of the three Part 1 Digital Signal Processing practical experiments in plottwist.{% endblock %}
+{% block social_title %}DSP Labs — plottwist{% endblock %}
+{% block social_description %}Three focused Digital Signal Processing practical experiments.{% endblock %}
+{% block twitter_title %}DSP Labs — plottwist{% endblock %}
+{% block twitter_description %}Three focused Digital Signal Processing practical experiments.{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{% static 'css/labs.css' %}">
+{% endblock %}
+
+{% block public_content %}
+<div class="labs-page">
+    <header class="labs-intro">
+        <p class="eyebrow">Digital Signal Processing <span aria-hidden="true">/</span> Part 1</p>
+        <h1 id="labs-heading">Practical laboratory</h1>
+        <p class="labs-lede">Choose an experiment to explore. Each practical focuses on one part of working with signals, from constructing them to transforming and interpreting them.</p>
+        <div class="labs-meta" aria-label="Laboratory information">
+            <span><span class="labs-meta-mark" aria-hidden="true"></span> Three experiments</span>
+            <span>Browser-based calculations</span>
+        </div>
+    </header>
+
+    <section class="labs-selection" aria-labelledby="experiment-list-heading">
+        <div class="labs-section-heading">
+            <div>
+                <p class="eyebrow">01 <span aria-hidden="true">/</span> Select a practical</p>
+                <h2 id="experiment-list-heading">Part 1 experiments</h2>
+            </div>
+            <p>Choose one experiment to view its current selection state.</p>
+        </div>
+
+        <div class="lab-list" role="group" aria-label="Available Part 1 experiments">
+            <article class="lab-choice" data-lab-choice="generation">
+                <div class="lab-choice-number">01</div>
+                <div class="lab-choice-copy">
+                    <h3>Generation of Basic Signals</h3>
+                    <p>Construct standard continuous-time and discrete-time signals, then inspect their numerical or symbolic representations.</p>
+                    <p class="lab-topics">Impulse · Step · Ramp · Sine · Cosine · Exponential · Square</p>
+                </div>
+                <div class="lab-visual" aria-hidden="true">
+                    <svg viewBox="0 0 180 76" role="presentation">
+                        <path class="lab-axis" d="M5 38H175 M90 5V70"/>
+                        <path class="lab-curve" d="M8 38 C24 38 28 12 45 12 S66 64 83 64 S105 20 122 20 S144 48 172 38"/>
+                        <path class="lab-stem" d="M24 38V14 M42 38V25 M60 38V57 M78 38V19 M96 38V9 M114 38V53 M132 38V27 M150 38V17"/>
+                        <path class="lab-dots" d="M24 14h.1 M42 25h.1 M60 57h.1 M78 19h.1 M96 9h.1 M114 53h.1 M132 27h.1 M150 17h.1"/>
+                    </svg>
+                </div>
+                <div class="lab-choice-action">
+                    <button type="button" class="lab-select-button" aria-pressed="false" data-select-lab="generation">Select experiment <span aria-hidden="true">→</span></button>
+                </div>
+            </article>
+
+            <article class="lab-choice" data-lab-choice="operations">
+                <div class="lab-choice-number">02</div>
+                <div class="lab-choice-copy">
+                    <h3>Operations on Discrete-Time Signals</h3>
+                    <p>Apply amplitude and time transformations, and combine discrete-time sequences using defined index alignment.</p>
+                    <p class="lab-topics">Scaling · Shifting · Addition · Subtraction · Multiplication · Reversal</p>
+                </div>
+                <div class="lab-visual" aria-hidden="true">
+                    <svg viewBox="0 0 180 76" role="presentation">
+                        <path class="lab-axis" d="M5 56H175 M12 8V68"/>
+                        <path class="lab-stem lab-stem-muted" d="M24 56V39 M44 56V20 M64 56V31 M84 56V12 M104 56V25"/>
+                        <path class="lab-curve" d="M24 39 L44 20 L64 31 L84 12 L104 25"/>
+                        <path class="lab-stem lab-stem-secondary" d="M24 56V48 M44 56V37 M64 56V44 M84 56V30 M104 56V41 M124 56V49 M144 56V55"/>
+                        <path class="lab-curve lab-curve-secondary" d="M24 48 L44 37 L64 44 L84 30 L104 41 L124 49 L144 55"/>
+                    </svg>
+                </div>
+                <div class="lab-choice-action">
+                    <button type="button" class="lab-select-button" aria-pressed="false" data-select-lab="operations">Select experiment <span aria-hidden="true">→</span></button>
+                </div>
+            </article>
+
+            <article class="lab-choice" data-lab-choice="visualisation">
+                <div class="lab-choice-number">03</div>
+                <div class="lab-choice-copy">
+                    <h3>Visualisation and Representation of Signals</h3>
+                    <p>Represent continuous signals with line plots and discrete sequences with stem plots. Compare compatible signals on shared axes.</p>
+                    <p class="lab-topics">Line plots · Stem plots · Overlay · Signal comparison</p>
+                </div>
+                <div class="lab-visual" aria-hidden="true">
+                    <svg viewBox="0 0 180 76" role="presentation">
+                        <path class="lab-axis" d="M5 57H175 M12 8V68"/>
+                        <path class="lab-curve" d="M13 37 C27 12 41 12 55 37 S83 62 97 37 S125 12 139 37 S161 58 174 39"/>
+                        <path class="lab-stem lab-stem-secondary" d="M20 57V47 M40 57V26 M60 57V16 M80 57V32 M100 57V51 M120 57V28 M140 57V18 M160 57V43"/>
+                        <path class="lab-dots lab-dots-secondary" d="M20 47h.1 M40 26h.1 M60 16h.1 M80 32h.1 M100 51h.1 M120 28h.1 M140 18h.1 M160 43h.1"/>
+                    </svg>
+                </div>
+                <div class="lab-choice-action">
+                    <button type="button" class="lab-select-button" aria-pressed="false" data-select-lab="visualisation">Select experiment <span aria-hidden="true">→</span></button>
+                </div>
+            </article>
+        </div>
+
+        <div class="lab-selection-status" id="lab-selection-status" role="status" aria-live="polite">
+            <span class="lab-status-indicator" aria-hidden="true"></span>
+            <span>Select an experiment to see its selection details.</span>
+        </div>
+    </section>
+
+    <footer class="labs-footnote">
+        <p><strong>Part 1</strong> <span aria-hidden="true">·</span> These are the three experiments currently in scope. Other DSP topics are not included in this laboratory selection.</p>
+        <a href="{% url 'core:home' %}">Return to workspace <span aria-hidden="true">→</span></a>
+    </footer>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/labs.js' %}" defer></script>
+{% endblock %}
