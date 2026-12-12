@@ -151,3 +151,5 @@ html[data-theme="dark"] .signal-remove-button { color: #f0a29d; }
 @media (prefers-reduced-motion: reduce) {
     .signal-primary-button, .signal-secondary-button { transition: none; }
 }
+
+.signal-list-empty { padding: .8rem .15rem; color: var(--color-muted); font-size: .72rem; }
