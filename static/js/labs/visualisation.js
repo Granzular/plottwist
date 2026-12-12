@@ -268,14 +268,18 @@ import {
     const index = signals.findIndex((entry) => entry.id === id);
     if (index < 0) return;
     signals.splice(index, 1);
-    const wasPlotted = plottedIds.includes(id);
-    if (wasPlotted) {
+    const remainingPlotIds = plottedIds.filter((plottedId) => plottedId !== id);
+
+    if (plottedIds.includes(id) && remainingPlotIds.length > 0) {
+      plotSignals(remainingPlotIds);
+    } else if (plottedIds.includes(id)) {
       plottedIds = [];
       destroySignalPlot(plotCanvas);
       plotCanvas.hidden = true;
       plotEmpty.hidden = false;
       setStatus(plotStatus, "The plotted signal was removed. Choose another signal to plot.");
     }
+
     renderSignalList();
     updateSampleOptions();
   }
