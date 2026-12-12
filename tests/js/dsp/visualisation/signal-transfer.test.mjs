@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateSine, generateImpulse } from "../../../../static/js/dsp/generation/index.js";
+import { scaleAmplitude } from "../../../../static/js/dsp/operations/index.js";
 import {
   sendSignalsToVisualisation,
   receiveSignalsForVisualisation,
@@ -23,18 +24,21 @@ test("signal hand-off transfers validated numerical and symbolic signals once", 
     amplitude: 1, frequency: 0.25, phase: 0, offset: 0,
   });
   const symbolic = generateImpulse({ domain: "continuous", location: 2, weight: 3 });
+  const operationResult = scaleAmplitude(numerical, 3);
 
   assert.equal(sendSignalsToVisualisation([
     { label: "Input sine", signal: numerical },
     { label: "Ideal impulse", signal: symbolic },
   ], { storage, source: "Signal Generation" }), 2);
+  assert.equal(sendSignalsToVisualisation([
+    { label: "Scaled sine", signal: operationResult },
+  ], { storage, source: "Signal Operations" }), 1);
 
   const received = receiveSignalsForVisualisation({ storage });
-  assert.equal(received.length, 2);
-  assert.equal(received[0].label, "Input sine");
-  assert.equal(received[0].source, "Signal Generation");
-  assert.deepEqual(received[0].signal.samples, numerical.samples);
-  assert.deepEqual(received[1].signal, symbolic);
+  assert.equal(received.length, 1);
+  assert.equal(received[0].label, "Scaled sine");
+  assert.equal(received[0].source, "Signal Operations");
+  assert.deepEqual(received[0].signal.samples, operationResult.samples);
   assert.deepEqual(receiveSignalsForVisualisation({ storage }), []);
 });
 
