@@ -17,7 +17,7 @@
     <header class="labs-intro">
         <p class="eyebrow">Digital Signal Processing <span aria-hidden="true">/</span> Part 1</p>
         <h1 id="labs-heading">Practical laboratory</h1>
-        <p class="labs-lede">Choose an experiment to explore. Each practical focuses on one part of working with signals, from constructing them to transforming and interpreting them.</p>
+        <p class="labs-lede">The three experiments form one workflow. Open the laboratory at any stage; generated and transformed signals remain available throughout the session.</p>
         <div class="labs-meta" aria-label="Laboratory information">
             <span><span class="labs-meta-mark" aria-hidden="true"></span> Three experiments</span>
             <span>Browser-based calculations</span>
@@ -30,7 +30,7 @@
                 <p class="eyebrow">01 <span aria-hidden="true">/</span> Select a practical</p>
                 <h2 id="experiment-list-heading">Part 1 experiments</h2>
             </div>
-            <p>Choose one experiment to view its current selection state.</p>
+            <p>Each experiment opens the integrated laboratory at its corresponding stage.</p>
         </div>
 
         <div class="lab-list" role="group" aria-label="Available Part 1 experiments">
@@ -50,7 +50,7 @@
                     </svg>
                 </div>
                 <div class="lab-choice-action">
-                    <button type="button" class="lab-select-button" aria-pressed="false" data-select-lab="generation">Select experiment <span aria-hidden="true">→</span></button>
+                    <a class="lab-select-button" href="{% url 'core:signal_visualisation' %}#generation">Open laboratory <span aria-hidden="true">→</span></a>
                 </div>
             </article>
 
@@ -71,7 +71,7 @@
                     </svg>
                 </div>
                 <div class="lab-choice-action">
-                    <button type="button" class="lab-select-button" aria-pressed="false" data-select-lab="operations">Select experiment <span aria-hidden="true">→</span></button>
+                    <a class="lab-select-button" href="{% url 'core:signal_visualisation' %}#operations">Open laboratory <span aria-hidden="true">→</span></a>
                 </div>
             </article>
 
@@ -91,7 +91,7 @@
                     </svg>
                 </div>
                 <div class="lab-choice-action">
-                    <button type="button" class="lab-select-button" aria-pressed="false" data-select-lab="visualisation">Select experiment <span aria-hidden="true">→</span></button>
+                    <a class="lab-select-button" href="{% url 'core:signal_visualisation' %}#visualisation">Open laboratory <span aria-hidden="true">→</span></a>
                     <a class="lab-open-link" href="{% url 'core:signal_visualisation' %}">Open experiment →</a>
                 </div>
             </article>
