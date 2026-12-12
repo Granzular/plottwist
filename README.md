@@ -442,7 +442,7 @@ artifacts are temporary and cleaned after the test.
 
 plottwist is under active development.
 
-The [Part 1 DSP practical specification](docs/dsp-practicals.md) documents the adopted signal generation, signal operations, and signal visualisation scope. Browser-native Signal Generation and Signal Operations calculation layers are implemented and covered by Node 22 tests; practical UI integration and Signal Visualisation remain unimplemented.
+The [Part 1 DSP practical specification](docs/dsp-practicals.md) documents the adopted signal generation, signal operations, and signal visualisation scope. Browser-native Signal Generation and Signal Operations calculation layers, plus the initial Chart.js Signal Visualisation renderer, are implemented and covered by Node 22 tests. Practical UI integration and the lab registry remain unimplemented.
 
 The Run workflow and downloads are integrated. Accounts, saved plots, and CSV exports remain outside the implemented scope. Live Groq translation quality has not been verified by mocked tests. DOCX pagination is checked structurally; final rendering can vary by word processor. Passing checks does not establish production execution security.
 
