@@ -10,6 +10,7 @@ on:
       - "templates/**"
       - "static/js/**"
       - "package.json"
+      - ".github/workflows/tailwind-build.yml"
   workflow_dispatch:
 
 permissions:
@@ -44,7 +45,7 @@ jobs:
 
       - name: Commit generated assets
         run: |
-          if git diff --quiet -- static/css/app.css static/js/dist; then
+          if [ -z "$(git status --porcelain -- static/css/app.css static/js/dist)" ]; then
             echo "Generated static assets are already up to date."
             exit 0
           fi
