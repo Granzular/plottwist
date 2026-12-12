@@ -460,23 +460,25 @@ The implementation is not complete until the relevant tests cover the following.
 
 ### Individual operations
 
-- Amplitude scaling with positive, negative, fractional, and zero factors.
-- Amplitude shifting with positive, negative, and zero offsets.
-- Addition and subtraction with equal ranges.
-- Addition, subtraction, and multiplication with different discrete index ranges.
-- Operations on continuous grids with compatible spacing/lattice but different represented ranges.
-- Rejection of mismatched domains and incompatible continuous grids.
-- Time shifting by positive and negative amounts in both domains.
+- Amplitude scaling with positive, negative, fractional, and zero factors; verify every sample and unchanged coordinates.
+- Amplitude shifting with positive, negative, and zero offsets; verify every represented sample is shifted and no unrepresented interval is inferred.
+- Addition, subtraction, and multiplication with equal ranges; verify each result sample.
+- Binary operations with different discrete index ranges; verify union-range output and zero contribution outside each operand's represented range.
+- Binary operations with gaps in discrete coordinates; verify gaps contribute zero rather than causing positional alignment.
+- Operations on continuous grids with compatible spacing/lattice but different represented ranges; verify union-grid output and zero extension.
+- Continuous-grid comparisons accept harmless floating-point representation noise and reject spacing or phase differences beyond tolerance.
+- Rejection of mismatched domains and incompatible continuous grids; verify no interpolation or resampling occurs.
+- Time shifting by positive and negative amounts in both domains; verify coordinate mappings and unchanged sample order.
 - Discrete time shift rejects fractional shifts.
-- Time reversal verifies both coordinates and corresponding values.
-- Continuous time scaling verifies compression and expansion.
-- Discrete expansion inserts zeros at the correct indices.
-- Discrete compression retains only the correctly mapped indices.
-- Discrete scaling handles negative indices and ranges with no retained index, returning the documented empty signal.
+- Time reversal verifies both coordinates and corresponding values, with output coordinates strictly increasing.
+- Continuous time scaling verifies compression and expansion while preserving coordinate/value associations.
+- Discrete expansion inserts zeros at the correct integer indices, including negative input indices.
+- Discrete compression retains only input indices divisible by the factor and maps them to the correct output indices.
+- Discrete compression handles ranges with no retained index by returning the documented empty signal.
 - Ideal continuous impulses are rejected by numerical operation APIs with the documented error.
 - Discrete impulses are processed as numerical sequences.
 
-Tests must assert mathematical values and coordinate mappings, not merely that a function returns an object.
+Tests must assert mathematical values and coordinate mappings, not merely that a function returns an object. Include immutability checks that compare the complete input objects and their nested arrays before and after each operation.
 
 ## 7. Explicit exclusions
 
@@ -493,6 +495,46 @@ Do not implement these as part of this specification:
 - Arbitrary user-defined mathematical expressions.
 - Random/noise operations.
 - Chart rendering inside calculation functions.
+
+## 8. Signal Operations module layout
+
+The initial implementation remains browser-native JavaScript ES modules. Keep the calculation layer independent of Django templates, DOM APIs, charting libraries, network requests, and UI state.
+
+Use the existing `static/js/` asset structure. The initial module layout is:
+
+```text
+static/js/dsp/
+  signal-contract.js
+  operations/
+    amplitude.js
+    binary.js
+    time.js
+    index.js
+
+tests/js/dsp/
+  signal-contract.test.mjs
+  operations/
+    amplitude.test.mjs
+    binary.test.mjs
+    time.test.mjs
+```
+
+Responsibilities:
+
+- `signal-contract.js` owns the shared numerical/symbolic signal validation, domain/axis consistency checks, and continuous-grid comparison helpers. Export only helpers that have a real cross-module use.
+- `operations/amplitude.js` exports `scaleAmplitude` and `shiftAmplitude`.
+- `operations/binary.js` exports `addSignals`, `subtractSignals`, and `multiplySignals`.
+- `operations/time.js` exports `shiftTime`, `reverseTime`, and `scaleTime`.
+- `operations/index.js` re-exports the eight public functions. Consumers should import the public API from this entry point rather than depend on internal file locations.
+- Tests mirror the operation groups and import the calculation modules directly. They must not require a browser, Django server, chart renderer, or user interface.
+
+Do not create a class hierarchy, generic operation pipeline, plugin registry, or configurable execution framework for these eight deterministic functions. Keep the functions and shared validation straightforward. A later implementation may revise file grouping if actual code demonstrates a concrete maintenance problem, but it must preserve the public API and documented signal contract or update this specification first.
+
+### Test execution
+
+Use Node's built-in test runner and assertions; do not add a test framework dependency for this calculation layer. The repository currently does not declare JavaScript as an ES-module package, so confirm the supported Node version and choose an explicit ESM test invocation/configuration before adding tests. Do not silently change the package-wide module mode if that would affect existing scripts. The test command and any minimal package configuration change must be documented with the implementation.
+
+The first test pass should cover the shared contract and all eight operations before any practical UI or visualisation integration begins.
 
 ## 8. Implementation sequence
 
@@ -522,6 +564,8 @@ Do not begin UI integration before the calculation contract and operation tests 
 - [x] Shared numerical and symbolic signal object contracts finalized.
 - [x] Public Signal Operations function names and signatures finalized.
 - [x] Continuous-grid absolute/relative tolerance and lattice comparison method documented.
+- [x] Signal Operations module grouping and public entry point documented.
+- [x] Calculation-only test layout and acceptance coverage documented.
 
 ### Limitations and open decisions
 
@@ -533,4 +577,4 @@ Do not begin UI integration before the calculation contract and operation tests 
 
 ### Next direction
 
-The shared data contract, operation signatures, and coordinate tolerance are now specified. The next phase is to prepare the Signal Operations module layout and acceptance tests against this contract. Implementation must follow this document; any proposed deviation must be reviewed and documented first.
+The shared data contract, operation signatures, coordinate tolerance, module grouping, and acceptance-test structure are now specified. The next phase is to implement the shared contract and Signal Operations functions with their tests. Keep this phase calculation-only; do not begin practical UI or visualisation integration. Any proposed deviation must be reviewed and documented first.
