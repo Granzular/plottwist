@@ -1,0 +1,39 @@
+name: DSP JavaScript tests
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "static/js/dsp/**"
+      - "tests/js/dsp/**"
+      - "package.json"
+      - ".github/workflows/dsp-tests.yml"
+  pull_request:
+    paths:
+      - "static/js/dsp/**"
+      - "tests/js/dsp/**"
+      - "package.json"
+      - ".github/workflows/dsp-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dsp-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node 22 DSP calculation tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Run DSP tests
+        run: npm run test:dsp

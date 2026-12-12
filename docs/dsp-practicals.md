@@ -3,7 +3,7 @@
 ## Document status
 
 - **Status:** Part 1 scope adopted; detailed Signal Operations specification documented.
-- **Implementation status:** Not started.
+- **Implementation status:** Signal Operations calculation layer implemented; practical UI and visualisation integration not started.
 - **Audience:** Future contributors implementing the frontend DSP practicals.
 - **Normative language:** "Must" and "must not" describe requirements. "Should" describes a strong recommendation. Anything marked "open decision" must be settled before the affected behaviour is implemented.
 - **Scope:** This document defines the agreed Part 1 boundaries and the implementation contract for Signal Operations. It is not permission to expand the practicals into later CSC 311 topics.
@@ -125,51 +125,78 @@ A calculation module must not depend on DOM elements, Django templates, UI frame
 
 ## 3. Shared signal data contract
 
-All numerical generation and operation modules must use one shared signal representation. The exact property names may be finalized during implementation only if the same contract is updated here first.
+All numerical generation and operation modules must use the following shared signal representation. Property names and exported operation function names are now fixed by this specification.
 
-Conceptual numerical signal shape:
+### 3.1 Numerical signal object
 
 ```js
 {
-  type: "signal",
-  signal_type: "sinusoidal",
+  kind: "signal",
+  signalType: "sine",
   domain: "discrete",
-  independent_variable: {
-    name: "n",
-    values: [/* integer indices */]
+  axis: {
+    symbol: "n",
+    unit: "sample",
+    coordinates: [/* integer indices */]
   },
-  values: [/* numeric samples */],
+  samples: [/* finite numeric samples */],
   metadata: {}
 }
 ```
 
-Requirements:
+The fields are normative:
 
-- `domain` is either `continuous` or `discrete`.
-- The independent-variable array and values array have equal lengths. Generated signals must be non-empty. A derived discrete-time compression result may be empty when no input index is divisible by the compression factor; this is the sole initial exception. Consumers, including visualisation, must handle that empty result explicitly.
-- Every sample corresponds to the independent-variable value at the same array position.
-- Discrete independent-variable values are integers and strictly increasing.
-- Continuous independent-variable values are finite, strictly increasing, and contain at least two points so that a uniform grid spacing can be established. Generated continuous grids are uniformly spaced. A continuous signal with fewer than two points is invalid in this initial contract.
-- Numerical sample values are finite real JavaScript numbers.
-- Metadata describes provenance or operation details; it must not be required to interpret the numerical arrays.
-- Returned outputs are new objects and new arrays. Input objects and arrays remain unchanged.
+| Field | Requirement |
+|---|---|
+| `kind` | Literal `"signal"` for every numerical signal. |
+| `signalType` | One of `"impulse"`, `"step"`, `"ramp"`, `"sine"`, `"cosine"`, `"exponential"`, `"square"`, or `"composite"`. |
+| `domain` | `"continuous"` or `"discrete"`. |
+| `axis.symbol` | `"t"` for continuous-time or `"n"` for discrete-time. |
+| `axis.unit` | `"s"` for continuous-time or `"sample"` for discrete-time in Part 1. |
+| `axis.coordinates` | Independent-variable coordinates, in strictly increasing order. |
+| `samples` | Finite real sample values; each position corresponds to the coordinate at the same position. |
+| `metadata` | A plain object for optional provenance and operation details. It is not required to interpret the signal. |
 
-The ideal continuous-time impulse is not a numerical signal array. Its representation must remain distinguishable, for example:
+Use camelCase for JavaScript object properties. Do not add redundant aliases such as `values`, `independent_variable`, or `signal_type`.
+
+For generated signals, `signalType` identifies the generated family. Unary operations preserve the input `signalType`. Binary addition, subtraction, and multiplication return `signalType: "composite"`. Metadata should record the operation and relevant source signal types without copying complete source arrays into metadata.
+
+The axis symbol and unit must agree with the domain. Reject inconsistent combinations rather than silently correcting them.
+
+### 3.2 Symbolic continuous-time impulse
+
+The ideal continuous-time impulse is a separate discriminated object and must not contain numerical sample arrays:
 
 ```js
 {
-  type: "impulse",
-  signal_type: "impulse",
+  kind: "impulse",
+  signalType: "impulse",
   domain: "continuous",
   location: 0,
   weight: 1,
   metadata: {
-    representation: "dirac_delta"
+    representation: "dirac-delta"
   }
 }
 ```
 
-Do not pass an ideal continuous impulse through code that assumes it has an ordinary `values` array. Support for each operation on this symbolic form is defined separately below.
+Its `location` and `weight` must be finite real numbers. This symbolic object is valid for generation and visualisation only under the initial scope. Numerical operation functions must reject it as specified in section 4.10.
+
+A discrete-time impulse uses the ordinary numerical signal object with `kind: "signal"`, `signalType: "impulse"`, and integer coordinates.
+
+### 3.3 Shared validation rules
+
+Requirements:
+
+- `axis.coordinates` and `samples` have equal lengths. Generated signals must be non-empty. A derived discrete-time compression result may be empty when no input index is divisible by the compression factor; this is the sole initial exception. Consumers, including visualisation, must handle that empty result explicitly.
+- Every sample corresponds to the coordinate at the same array position.
+- Discrete coordinates are integers and strictly increasing.
+- Continuous coordinates are finite, strictly increasing, and contain at least two points so that a uniform grid spacing can be established. Generated continuous grids are uniformly spaced. A continuous signal with fewer than two points is invalid in this initial contract.
+- Numerical samples are finite real JavaScript numbers.
+- Metadata describes provenance or operation details; it must not be required to interpret the signal arrays.
+- Returned outputs are new objects and new arrays. Input objects and arrays remain unchanged.
+- A valid numerical signal must use the axis symbol and unit prescribed for its domain.
+- An empty numerical signal is valid only for a discrete-time compression result that retains no input indices. Such a result must carry `metadata.emptyResult: "discrete-time-compression"`. Non-empty signals must not carry this marker. Operations that preserve an empty result must preserve the marker; binary operations may combine an empty operand with a non-empty operand using the documented zero-extension rule. Combining two empty signals is rejected because there is no represented coordinate range.
 
 ## 4. Signal Operations — normative specification
 
@@ -185,6 +212,23 @@ Each operation:
 6. Does not plot, access the DOM, make network requests, or perform backend execution.
 
 Operation functions must not infer missing parameters from UI state. Defaults, where a practical provides them, belong in the practical configuration and must be passed explicitly.
+
+The public calculation API uses these named ES module exports and positional arguments:
+
+```js
+scaleAmplitude(signal, factor)
+shiftAmplitude(signal, offset)
+addSignals(left, right)
+subtractSignals(left, right)
+multiplySignals(left, right)
+shiftTime(signal, amount)
+reverseTime(signal)
+scaleTime(signal, factor, mode)
+```
+
+Each function returns a new signal object or throws a documented `TypeError` for malformed structure/type inputs and a `RangeError` for finite-but-out-of-range or mathematically incompatible parameters/coordinates. Do not return error-shaped objects from calculation functions. The practical/UI layer catches these errors and presents user-facing feedback. Error messages must identify the invalid field or incompatibility without exposing internal stack traces.
+
+The shared signal-contract module owns structural validation and coordinate comparison. Operation modules must call that shared validation rather than maintain competing validators. Keep internal helper functions private unless another module has a concrete need to import them.
 
 ### 4.2 Amplitude scaling
 
@@ -301,6 +345,8 @@ Rules:
 
 Continuous-time:
 
+`scaleTime(signal, factor)` with no `mode` argument.
+
 `y(t) = x(a*t), where a > 0`
 
 Rules:
@@ -313,9 +359,9 @@ Rules:
 
 Discrete-time:
 
-Only integer-factor transformations are supported initially.
+`scaleTime(signal, factor, mode)` requires an explicit mode of `"expand"` or `"compress"`. Omitting the mode or supplying any other value is a `TypeError`. Only integer-factor transformations are supported initially.
 
-**Expansion by integer factor (L):**
+**Expansion by integer factor (L), selected with `mode: "expand"`:**
 
 ```text
 y[n] = x[n/L] when n is divisible by L; otherwise y[n] = 0.
@@ -328,7 +374,7 @@ Rules:
 - Insert zero-valued samples at the intervening integer indices.
 - The output index range runs from (L n_{min}) through (L n_{max}), inclusive.
 
-**Compression by integer factor (M):**
+**Compression by integer factor (M), selected with `mode: "compress"`:**
 
 ```text
 y[n] = x[M*n]
@@ -371,12 +417,31 @@ Reject inputs when any of the following applies:
 - Non-finite amplitude, offset, or time-shift parameter.
 - Fractional discrete-time shift.
 - Non-positive or non-finite continuous time-scale factor.
-- Discrete time-scale factor that is not an integer of at least two (except an explicitly documented identity factor of one).
+- Discrete time-scale factor that is not a safe integer of at least two.
+- Missing or unsupported discrete time-scaling mode (`"expand"` or `"compress"`).
 - An operation applied to an unsupported symbolic representation.
 
 Errors must be predictable and actionable. Do not silently coerce types, drop invalid samples, interpolate, clamp parameters, or fall back to array-position alignment.
 
-Coordinate comparisons for continuous grids must use one documented tolerance suitable for floating-point coordinates. The tolerance must not be used to conceal materially different sample spacing.
+Continuous-grid compatibility uses one centralized absolute/relative comparison. The relative component is scaled to the grid step, not the absolute coordinate magnitude, so a large time offset cannot create an excessively permissive tolerance.
+
+```js
+const GRID_ABSOLUTE_TOLERANCE = 1e-9;
+const GRID_RELATIVE_TOLERANCE = 1e-9;
+
+function gridValuesMatch(a, b, referenceStep) {
+  const tolerance = Math.max(
+    GRID_ABSOLUTE_TOLERANCE,
+    GRID_RELATIVE_TOLERANCE * Math.abs(referenceStep)
+  );
+
+  return Math.abs(a - b) <= tolerance;
+}
+```
+
+For adjacent-step compatibility, compare the two calculated step sizes using the larger step as `referenceStep`. For lattice alignment, calculate the coordinate difference between the grid origins, find the nearest integer number of steps, calculate the residual from that integer multiple, and compare the residual with zero using the grid step as `referenceStep`. Do not compare only the first coordinates or only the nominal step sizes.
+
+The tolerance is a numerical comparison allowance, not a resampling rule. It must not be used to merge grids with genuinely different spacing or phase. Tests must include coordinates that differ only by ordinary floating-point representation noise and grids whose spacing or phase differs by more than the tolerance. Do not round stored coordinates to make a comparison pass.
 
 ## 6. Acceptance tests
 
@@ -393,26 +458,31 @@ The implementation is not complete until the relevant tests cover the following.
 - Generated signals are non-empty. The documented discrete-compression edge case may produce an empty derived signal; all consumers must handle it without throwing.
 - Discrete output coordinates remain integer and strictly increasing. Empty coordinates are permitted only for the documented empty discrete-compression result.
 - Continuous output coordinates remain finite, strictly increasing, and contain at least two points.
+- Contract validation rejects unknown `kind` or `signalType` values, incorrect axis symbols/units, and malformed metadata objects.
+- Continuous-grid comparison accepts harmless floating-point representation noise within the documented tolerance.
+- Continuous-grid comparison rejects genuinely different spacing and phase beyond the documented tolerance.
 
 ### Individual operations
 
-- Amplitude scaling with positive, negative, fractional, and zero factors.
-- Amplitude shifting with positive, negative, and zero offsets.
-- Addition and subtraction with equal ranges.
-- Addition, subtraction, and multiplication with different discrete index ranges.
-- Operations on continuous grids with compatible spacing/lattice but different represented ranges.
-- Rejection of mismatched domains and incompatible continuous grids.
-- Time shifting by positive and negative amounts in both domains.
+- Amplitude scaling with positive, negative, fractional, and zero factors; verify every sample and unchanged coordinates.
+- Amplitude shifting with positive, negative, and zero offsets; verify every represented sample is shifted and no unrepresented interval is inferred.
+- Addition, subtraction, and multiplication with equal ranges; verify each result sample.
+- Binary operations with different discrete index ranges; verify union-range output and zero contribution outside each operand's represented range.
+- Binary operations with gaps in discrete coordinates; verify gaps contribute zero rather than causing positional alignment.
+- Operations on continuous grids with compatible spacing/lattice but different represented ranges; verify union-grid output and zero extension.
+- Continuous-grid comparisons accept harmless floating-point representation noise and reject spacing or phase differences beyond tolerance.
+- Rejection of mismatched domains and incompatible continuous grids; verify no interpolation or resampling occurs.
+- Time shifting by positive and negative amounts in both domains; verify coordinate mappings and unchanged sample order.
 - Discrete time shift rejects fractional shifts.
-- Time reversal verifies both coordinates and corresponding values.
-- Continuous time scaling verifies compression and expansion.
-- Discrete expansion inserts zeros at the correct indices.
-- Discrete compression retains only the correctly mapped indices.
-- Discrete scaling handles negative indices and ranges with no retained index, returning the documented empty signal.
+- Time reversal verifies both coordinates and corresponding values, with output coordinates strictly increasing.
+- Continuous time scaling verifies compression and expansion while preserving coordinate/value associations.
+- Discrete expansion inserts zeros at the correct integer indices, including negative input indices.
+- Discrete compression retains only input indices divisible by the factor and maps them to the correct output indices.
+- Discrete compression handles ranges with no retained index by returning the documented empty signal.
 - Ideal continuous impulses are rejected by numerical operation APIs with the documented error.
 - Discrete impulses are processed as numerical sequences.
 
-Tests must assert mathematical values and coordinate mappings, not merely that a function returns an object.
+Tests must assert mathematical values and coordinate mappings, not merely that a function returns an object. Include immutability checks that compare the complete input objects and their nested arrays before and after each operation.
 
 ## 7. Explicit exclusions
 
@@ -430,7 +500,47 @@ Do not implement these as part of this specification:
 - Random/noise operations.
 - Chart rendering inside calculation functions.
 
-## 8. Implementation sequence
+## 8. Signal Operations module layout
+
+The initial implementation remains browser-native JavaScript ES modules. Keep the calculation layer independent of Django templates, DOM APIs, charting libraries, network requests, and UI state.
+
+Use the existing `static/js/` asset structure. The initial module layout is:
+
+```text
+static/js/dsp/
+  signal-contract.js
+  operations/
+    amplitude.js
+    binary.js
+    time.js
+    index.js
+
+tests/js/dsp/
+  signal-contract.test.mjs
+  operations/
+    amplitude.test.mjs
+    binary.test.mjs
+    time.test.mjs
+```
+
+Responsibilities:
+
+- `signal-contract.js` owns the shared numerical/symbolic signal validation, domain/axis consistency checks, and continuous-grid comparison helpers. Export only helpers that have a real cross-module use.
+- `operations/amplitude.js` exports `scaleAmplitude` and `shiftAmplitude`.
+- `operations/binary.js` exports `addSignals`, `subtractSignals`, and `multiplySignals`.
+- `operations/time.js` exports `shiftTime`, `reverseTime`, and `scaleTime`.
+- `operations/index.js` re-exports the eight public functions. Consumers should import the public API from this entry point rather than depend on internal file locations.
+- Tests mirror the operation groups and import the calculation modules directly. They must not require a browser, Django server, chart renderer, or user interface.
+
+Do not create a class hierarchy, generic operation pipeline, plugin registry, or configurable execution framework for these eight deterministic functions. Keep the functions and shared validation straightforward. A later implementation may revise file grouping if actual code demonstrates a concrete maintenance problem, but it must preserve the public API and documented signal contract or update this specification first.
+
+### Test execution
+
+Use Node 22's built-in test runner and assertions; do not add a test framework dependency for this calculation layer. The repository does not declare JavaScript as an ES-module package, so keep the package-wide module mode unchanged and invoke the built-in test discovery with `node --experimental-default-type=module --test`. Run the suite locally with `npm run test:dsp`; the dedicated GitHub Actions workflow runs the same command on changes to the DSP modules, tests, or test configuration.
+
+The first test pass should cover the shared contract and all eight operations before any practical UI or visualisation integration begins.
+
+## 9. Implementation sequence
 
 When implementation is authorized, use this order:
 
@@ -446,7 +556,7 @@ When implementation is authorized, use this order:
 
 Do not begin UI integration before the calculation contract and operation tests are stable. Do not implement the visualisation layer as part of the calculation module.
 
-## 9. Progress, limitations, and next direction
+## 10. Progress, limitations, and next direction
 
 ### Progress
 
@@ -455,15 +565,23 @@ Do not begin UI integration before the calculation contract and operation tests 
 - [x] Eight Signal Operations adopted: amplitude scaling, amplitude shifting, addition, subtraction, multiplication, time shifting, time reversal, and time scaling.
 - [x] Discrete time scaling restricted to integer-factor expansion and compression.
 - [x] Detailed operation equations, input requirements, alignment rules, validation, exclusions, and acceptance tests documented.
+- [x] Shared numerical and symbolic signal object contracts finalized.
+- [x] Public Signal Operations function names and signatures finalized, including an explicit mode for discrete time scaling.
+- [x] Continuous-grid absolute/relative tolerance and lattice comparison method documented.
+- [x] Signal Operations module grouping and public entry point documented.
+- [x] Calculation-only test layout and acceptance coverage documented.
+- [x] Shared signal contract and eight Signal Operations functions implemented as browser-native ES modules.
+- [x] Node 22 test suite added for contract validation and operation behaviour.
+- [x] Dedicated GitHub Actions workflow added for DSP JavaScript tests.
 
 ### Limitations and open decisions
 
-- The exact production property names and exported JavaScript function signatures for the shared signal contract must be settled before implementation. The conceptual shape in this document is the required starting point.
-- The numerical tolerance for continuous-grid alignment must be selected and documented during contract implementation, with tests proving that it does not merge genuinely different grids.
+- The shared numerical and symbolic signal object shapes, property names, signal-type values, and eight public operation function signatures are now fixed in sections 3 and 4.
+- Continuous-grid absolute and relative tolerances are fixed at 1e-9 in section 5; acceptance tests must verify both harmless-noise acceptance and genuine-grid-mismatch rejection.
 - The student-facing practical sequence and parameter presentation are not specified here.
 - The charting library and visual styling are not selected by this document.
 - Symbolic continuous-time impulse operations are intentionally unsupported by the initial numerical operations API.
 
 ### Next direction
 
-Review this specification before implementation. Resolve the open contract/tolerance decisions, then prepare the Signal Operations module interface and tests. Implementation must follow this document; any proposed deviation must be reviewed and documented first.
+The shared data contract, operation signatures, coordinate tolerance, module grouping, and acceptance-test structure are specified. Discrete `scaleTime` requires an explicit `"expand"` or `"compress"` mode; continuous `scaleTime` uses the two-argument form. The shared contract and Signal Operations functions have been implemented with tests. The implementation remains calculation-only; practical UI and visualisation integration have not started. CI verification is pending. Any further deviation must be reviewed and documented first.
