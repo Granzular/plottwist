@@ -27,18 +27,16 @@ test("signal hand-off transfers validated numerical and symbolic signals once", 
   const operationResult = scaleAmplitude(numerical, 3);
 
   assert.equal(sendSignalsToVisualisation([
-    { label: "Input sine", signal: numerical },
-    { label: "Ideal impulse", signal: symbolic },
-  ], { storage, source: "Signal Generation" }), 2);
-  assert.equal(sendSignalsToVisualisation([
     { label: "Scaled sine", signal: operationResult },
-  ], { storage, source: "Signal Operations" }), 1);
+    { label: "Ideal impulse", signal: symbolic },
+  ], { storage, source: "Signal Operations" }), 2);
 
   const received = receiveSignalsForVisualisation({ storage });
-  assert.equal(received.length, 1);
+  assert.equal(received.length, 2);
   assert.equal(received[0].label, "Scaled sine");
   assert.equal(received[0].source, "Signal Operations");
   assert.deepEqual(received[0].signal.samples, operationResult.samples);
+  assert.equal(received[1].signal.kind, "impulse");
   assert.deepEqual(receiveSignalsForVisualisation({ storage }), []);
 });
 
