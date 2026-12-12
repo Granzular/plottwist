@@ -536,7 +536,7 @@ Use Node's built-in test runner and assertions; do not add a test framework depe
 
 The first test pass should cover the shared contract and all eight operations before any practical UI or visualisation integration begins.
 
-## 8. Implementation sequence
+## 9. Implementation sequence
 
 When implementation is authorized, use this order:
 
@@ -552,7 +552,7 @@ When implementation is authorized, use this order:
 
 Do not begin UI integration before the calculation contract and operation tests are stable. Do not implement the visualisation layer as part of the calculation module.
 
-## 9. Progress, limitations, and next direction
+## 10. Progress, limitations, and next direction
 
 ### Progress
 
