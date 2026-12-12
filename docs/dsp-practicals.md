@@ -48,14 +48,14 @@ The signal generator is deterministic, validates its inputs, and returns signal 
 
 ### 1.1.1 Signal Generation calculation contract
 
-The calculation API is exported from `static/js/dsp/generation/index.js`. Each generator accepts one options object. The domain and all mathematical parameters are explicit; generators do not infer defaults from UI state.
+The calculation API is exported from \`static/js/dsp/generation/index.js\`. Each generator accepts one options object. The domain and all mathematical parameters are explicit; generators do not infer defaults from UI state.
 
 Common sampling options:
 
 | Domain | Required fields | Rules |
 |---|---|---|
-| Continuous | `domain: "continuous"`, `start`, `end`, `step` | All values are finite; `end > start`; `step > 0`; the interval must contain a whole number of steps. Both endpoints are included. |
-| Discrete | `domain: "discrete"`, `start`, `end` | Start and end are safe integers; `end > start`; every integer index from start through end is included. A `step` option is invalid. |
+| Continuous | \`domain: "continuous"\`, \`start\`, \`end\`, \`step\` | All values are finite; \`end > start\`; \`step > 0\`; the interval must contain a whole number of steps. Both endpoints are included. |
+| Discrete | \`domain: "discrete"\`, \`start\`, \`end\` | Start and end are safe integers; \`end > start\`; every integer index from start through end is included. A \`step\` option is invalid. |
 
 Generated numerical signals contain between 2 and 1,000,000 samples. Continuous coordinates are constructed uniformly from the supplied start and step, with the aligned end as the final coordinate. Discrete coordinates are integer indices. Invalid or non-aligned grids are rejected; generators do not silently truncate or extend the requested interval.
 
@@ -63,15 +63,15 @@ The public functions and mathematical definitions are:
 
 | Function | Required family parameters | Definition |
 |---|---|---|
-| `generateImpulse(options)` | `location`, `weight` | Continuous: symbolic Dirac delta at `location` with `weight`. Discrete: zero sequence except for `weight` at the matching integer index; if the location is outside the requested interval, all samples are zero. |
-| `generateStep(options)` | `amplitude`, `origin` | (A u(x-x_0)), where the value is zero for (x < x_0) and (A) for (x \ge x_0). |
-| `generateRamp(options)` | `slope`, `origin` | (m(x-x_0)u(x-x_0)), zero before the origin and rising linearly from it. |
-| `generateSine(options)` | `amplitude`, `frequency`, `phase`, `offset` | (A\sin(2\pi f x+\phi)+B). |
-| `generateCosine(options)` | `amplitude`, `frequency`, `phase`, `offset` | (A\cos(2\pi f x+\phi)+B). |
-| `generateExponential(options)` | `amplitude`, `rate`, `origin` | (A e^{r(x-x_0)}). Positive, negative, and zero rates represent growth, decay, and a constant respectively. |
-| `generateSquare(options)` | `amplitude`, `frequency`, `phase` | Bipolar square wave with levels (+A) and (-A), fixed 50% duty cycle. The first half-cycle is (+A); the second is (-A). |
+| \`generateImpulse(options)\` | \`location\`, \`weight\` | Continuous: symbolic Dirac delta at \`location\` with \`weight\`. Discrete: zero sequence except for \`weight\` at the matching integer index; if the location is outside the requested interval, all samples are zero. |
+| \`generateStep(options)\` | \`amplitude\`, \`origin\` | \`A u(x-x₀)\`, zero for \`x < x₀\` and \`A\` for \`x ≥ x₀\`. |
+| \`generateRamp(options)\` | \`slope\`, \`origin\` | \`m(x-x₀)u(x-x₀)\`, zero before the origin and rising linearly from it. |
+| \`generateSine(options)\` | \`amplitude\`, \`frequency\`, \`phase\`, \`offset\` | \`A sin(2πfx + φ) + B\`. |
+| \`generateCosine(options)\` | \`amplitude\`, \`frequency\`, \`phase\`, \`offset\` | \`A cos(2πfx + φ) + B\`. |
+| \`generateExponential(options)\` | \`amplitude\`, \`rate\`, \`origin\` | \`A exp(r(x-x₀))\`. Positive, negative, and zero rates represent growth, decay, and a constant respectively. |
+| \`generateSquare(options)\` | \`amplitude\`, \`frequency\`, \`phase\` | Bipolar square wave with levels \`+A\` and \`-A\`, fixed 50% duty cycle. The first half-cycle is \`+A\`; the second is \`-A\`. |
 
-Here (x) is the continuous coordinate (t) or discrete index (n). Frequency is measured in cycles per unit of the independent variable (Hz for seconds); phase is in radians. Frequency must be positive. Phase is applied as (2\pi f x+\phi). At the square-wave half-cycle boundary, the negative level applies; at the cycle boundary, the positive level applies.
+Here \`x\` is the continuous coordinate \`t\` or discrete index \`n\`. Frequency is measured in cycles per unit of the independent variable (Hz for seconds); phase is in radians. Frequency must be positive. Phase is applied as \`2πfx + φ\`. At the square-wave half-cycle boundary, the negative level applies; at the cycle boundary, the positive level applies.
 
 Amplitude, offset, slope, rate, origin, location, weight, frequency, phase, start, end, and step must be finite real JavaScript numbers. Discrete impulse locations must be safe integers. Discrete start/end indices must be safe integers. Calculated samples and generated coordinates must remain finite; overflow is rejected. The signed exponential rate is intentionally unrestricted apart from finiteness, subject to finite output samples.
 
@@ -80,7 +80,6 @@ The continuous-time impulse is the only generator that does not return a numeric
 Numerical signal metadata records the generator and its explicit family parameters. Metadata is descriptive and is not needed to interpret the coordinates or samples. Generation does not mutate options, render charts, use the DOM, call the backend, or invoke Groq.
 
 The implementation uses native JavaScript Number arithmetic (IEEE 754 double precision). It rejects non-finite outputs and does not interpolate, clamp, round, or coerce parameters. Tests compare floating-point results with tolerances where appropriate.
-
 
 ### 1.2 Signal Operations scope
 
