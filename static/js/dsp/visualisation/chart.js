@@ -223,7 +223,10 @@ export function renderSignalPlot(canvas, signals, options = {}) {
   const model = prepareSignalPlot(signals, options);
   const theme = readTheme(canvas);
   const previous = chartInstances.get(canvas);
-  if (previous) previous.destroy();
+  if (previous) {
+    previous.destroy();
+    chartInstances.delete(canvas);
+  }
 
   const datasets = buildDatasets(model);
   const hasMultipleSeries = datasets.length > 1;
