@@ -1,7 +1,6 @@
 import {
   Chart,
   Decimation,
-  Decimation,
   Legend,
   LineController,
   LineElement,
@@ -15,6 +14,7 @@ import { decimateStemPoints } from "./decimation.js";
 import { prepareSignalPlot, formatNumber } from "./model.js";
 
 Chart.register(
+  Decimation,
   Legend,
   LineController,
   LineElement,
