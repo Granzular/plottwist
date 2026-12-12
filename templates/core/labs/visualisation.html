@@ -1,85 +1,35 @@
 {% extends 'core/public/base.html' %}
 {% load static %}
-
-{% block title %}Signal Visualisation — DSP Labs — plottwist{% endblock %}
-{% block description %}Visualise signals received from the Signal Generation and Signal Operations experiments in the Plottwist DSP laboratory.{% endblock %}
-{% block head %}
-<link rel="stylesheet" href="{% static 'css/signal-visualisation.css' %}">
-{% endblock %}
-
+{% block title %}DSP Practical Laboratory — plottwist{% endblock %}
+{% block description %}Generate, operate on, and visualise signals in one integrated browser-based DSP practical laboratory.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/signal-visualisation.css' %}">{% endblock %}
 {% block public_content %}
-<div class="signal-lab-page">
-    <header class="signal-lab-header">
-        <a class="signal-lab-back" href="{% url 'core:labs' %}">← All experiments</a>
-        <p class="eyebrow">Digital Signal Processing / Part 1 / Experiment 03</p>
-        <h1>Visualisation and Representation of Signals</h1>
-        <p>Receive signals produced by Generation or transformed by Signal Operations, then inspect their continuous-time or discrete-time representation. Compatible signals can be compared on shared axes.</p>
-        <div class="signal-lab-meta"><span>Browser calculations</span><span>Shared lab signal contract</span><span>Session-only transfer</span></div>
-    </header>
-
-    <div class="signal-lab-layout">
-        <section class="signal-source-panel" aria-labelledby="signal-source-heading">
-            <div class="signal-section-heading">
-                <p class="eyebrow">01 / Received input</p>
-                <h2 id="signal-source-heading">Signals from the laboratory</h2>
-                <p>The visualiser does not generate or transform signals. It receives the signal data passed from the other Part 1 experiments.</p>
-            </div>
-            <p id="signal-source-status" class="signal-status" role="status" aria-live="polite">Checking for signals sent by another experiment…</p>
-            <div class="signal-list-section">
-                <div class="signal-section-heading signal-list-heading">
-                    <div><p class="eyebrow">02 / Signal set</p><h2>Available signals</h2></div>
-                    <button id="clear-signals" class="signal-text-button" type="button" disabled>Clear all</button>
-                </div>
-                <ul id="signal-list" class="signal-list" aria-label="Signals received from other experiments"></ul>
-                <button id="compare-signals" class="signal-secondary-button" type="button" disabled>Compare selected signals</button>
-                <p class="signal-help">Comparison requires signals from the same domain. Each signal retains its original coordinates; no interpolation or resampling is performed.</p>
-            </div>
-        </section>
-
-        <section class="signal-output-panel" aria-labelledby="signal-output-heading">
-            <div class="signal-section-heading">
-                <p class="eyebrow">03 / Representation</p>
-                <h2 id="signal-output-heading">Signal plot</h2>
-                <p>Continuous signals use line plots. Discrete sequences use stem plots with a visible zero baseline.</p>
-            </div>
-            <div class="signal-plot-frame">
-                <div id="signal-plot-empty" class="signal-plot-empty">
-                    <span class="signal-empty-mark" aria-hidden="true">∿</span>
-                    <strong>Your plot will appear here</strong>
-                    <span>Send a signal from Generation or an operation result from Signal Operations.</span>
-                </div>
-                <div class="signal-chart-container">
-                    <canvas id="signal-plot" hidden aria-label="Signal representation plot"></canvas>
-                </div>
-            </div>
-            <p id="signal-plot-status" class="signal-status" role="status" aria-live="polite">No plot has been rendered yet.</p>
-
-            <section class="signal-samples-section" aria-labelledby="signal-samples-heading">
-                <div class="signal-samples-heading">
-                    <div><p class="eyebrow">04 / Numerical inspection</p><h2 id="signal-samples-heading">Sample values</h2></div>
-                    <label class="signal-field signal-sample-select" for="sample-signal">
-                        <span>Signal</span>
-                        <select id="sample-signal" aria-label="Choose a signal to inspect" disabled></select>
-                    </label>
-                </div>
-                <p id="signal-sample-status" class="signal-help">Receive a signal to inspect its samples.</p>
-                <div class="signal-table-scroll">
-                    <table class="signal-sample-table">
-                        <thead><tr><th scope="col">Coordinate</th><th scope="col">Amplitude</th></tr></thead>
-                        <tbody id="signal-sample-table"></tbody>
-                    </table>
-                </div>
-            </section>
-        </section>
-    </div>
-
-    <footer class="signal-lab-footer">
-        <p><strong>Representation note:</strong> An ideal continuous-time impulse is shown symbolically. Its arrow indicates direction and location, not a finite peak amplitude.</p>
-        <a href="{% url 'core:labs' %}">Return to all Part 1 experiments →</a>
-    </footer>
+<main class="signal-lab-page" data-integrated-dsp-lab>
+<header class="signal-lab-header"><a class="signal-lab-back" href="{% url 'core:labs' %}">← All experiments</a><p class="eyebrow">Digital Signal Processing / Part 1</p><h1>Practical laboratory</h1><p>Work through the three connected experiments. Generate a signal, apply one or more operations, then visualise any original or derived result. All components share one in-memory signal collection.</p><div class="signal-lab-meta"><span>01 Generation</span><span>02 Operations</span><span>03 Visualisation</span><span>Browser-native calculations</span></div></header>
+<div class="signal-lab-layout">
+<div class="signal-source-panel">
+<section class="signal-workflow-section" id="generation" aria-labelledby="generator-heading"><div class="signal-section-heading"><p class="eyebrow">Experiment 01 / Signal Generation</p><h2 id="generator-heading">Generate a signal</h2><p>Construct continuous-time or discrete-time signals using the seven adopted signal families.</p></div>
+<form id="lab-generate-form"><div class="signal-form-grid">
+<label class="signal-field"><span>Signal family</span><select id="lab-signal-type"><option value="impulse">Impulse</option><option value="step">Step</option><option value="ramp">Ramp</option><option value="sine">Sine</option><option value="cosine">Cosine</option><option value="exponential">Exponential</option><option value="square">Square</option></select></label>
+<label class="signal-field"><span>Domain</span><select id="lab-domain"><option value="continuous">Continuous-time</option><option value="discrete">Discrete-time</option></select></label>
+<div id="lab-generator-parameters" class="signal-form-grid signal-field-wide"></div>
+<div id="lab-generation-grid" class="signal-grid-fields signal-field-wide"><label class="signal-field"><span>Start</span><input name="start" type="number" step="any" value="-5" required></label><label class="signal-field"><span>End</span><input name="end" type="number" step="any" value="5" required></label></div>
+<label id="lab-generation-step" class="signal-field signal-field-wide"><span>Continuous-time step</span><input name="step" type="number" step="any" value="0.1"></label>
+</div><p class="signal-help">Discrete intervals use inclusive integer indices. Continuous intervals require a uniform grid. An ideal continuous impulse is represented symbolically.</p><button class="signal-primary-button" type="submit">Generate signal</button><p id="lab-generator-status" class="signal-status" role="status" aria-live="polite">Choose a signal family and its parameters.</p></form></section>
+<section class="signal-workflow-section" id="operations" aria-labelledby="operations-heading"><div class="signal-section-heading"><p class="eyebrow">Experiment 02 / Signal Operations</p><h2 id="operations-heading">Operate on signals</h2><p>Select generated or previously transformed signals. Each result returns to the same collection and can become another operation input.</p></div>
+<form id="lab-operation-form"><div class="signal-form-grid">
+<label class="signal-field signal-field-wide"><span>Operation</span><select id="lab-operation-type"><option value="scale">Amplitude scaling</option><option value="shift">Amplitude shifting</option><option value="add">Addition</option><option value="subtract">Subtraction</option><option value="multiply">Multiplication</option><option value="timeShift">Time shifting</option><option value="reverse">Time reversal</option><option value="timeScale">Time scaling</option></select></label>
+<label class="signal-field"><span>Input signal</span><select id="lab-operation-a" disabled></select></label><label id="lab-operation-b-field" class="signal-field"><span>Second input</span><select id="lab-operation-b" disabled></select></label>
+<div id="lab-operation-parameters" class="signal-form-grid signal-field-wide"></div>
+<label id="lab-discrete-mode-field" class="signal-field signal-field-wide" hidden><span>Discrete-time scaling</span><select id="lab-discrete-mode"><option value="expand">Expansion</option><option value="compress">Compression</option></select></label>
+</div><button class="signal-primary-button" type="submit">Apply operation</button><p id="lab-operation-status" class="signal-status" role="status" aria-live="polite">Operation results remain available for additional operations.</p></form></section>
+<section class="signal-list-section" aria-labelledby="signal-set-heading"><div class="signal-section-heading signal-list-heading"><div><p class="eyebrow">Shared laboratory state</p><h2 id="signal-set-heading">Signal collection</h2></div><button id="lab-clear-signals" class="signal-text-button" type="button" disabled>Clear all</button></div><ul id="lab-signal-list" class="signal-list" aria-label="Generated and transformed signals"></ul><button id="lab-compare-signals" class="signal-secondary-button" type="button" disabled>Compare selected signals</button></section>
 </div>
+<section class="signal-output-panel" id="visualisation" aria-labelledby="visualisation-heading"><div class="signal-section-heading"><p class="eyebrow">Experiment 03 / Signal Visualisation</p><h2 id="visualisation-heading">Visualise and inspect</h2><p>Plot any generated or transformed signal. Continuous signals use line plots; discrete sequences use stem plots.</p></div>
+<div class="signal-plot-frame"><div id="signal-plot-empty" class="signal-plot-empty"><span class="signal-empty-mark" aria-hidden="true">∿</span><strong>Your plot will appear here</strong><span>Generate a signal or apply an operation, then choose Plot from the signal collection.</span></div><div class="signal-chart-container"><canvas id="signal-plot" hidden aria-label="Signal representation plot"></canvas></div></div><p id="signal-plot-status" class="signal-status" role="status" aria-live="polite">No plot has been rendered yet.</p>
+<section class="signal-samples-section" aria-labelledby="signal-samples-heading"><div class="signal-samples-heading"><div><p class="eyebrow">Numerical inspection</p><h2 id="signal-samples-heading">Sample values</h2></div><label class="signal-field signal-sample-select" for="lab-visual-sample"><span>Signal</span><select id="lab-visual-sample" disabled></select></label></div><p id="lab-sample-status" class="signal-help">Generate a signal to inspect its samples.</p><div class="signal-table-scroll"><table class="signal-sample-table"><thead><tr><th scope="col">Coordinate</th><th scope="col">Amplitude</th></tr></thead><tbody id="lab-sample-table"></tbody></table></div></section></section>
+</div>
+<footer class="signal-lab-footer"><p><strong>Workflow:</strong> Generation → Operations → Visualisation. Generation → Visualisation is also supported. Signals remain in page memory and are discarded on refresh or navigation. This laboratory is independent of the MATLAB workspace.</p><a href="{% url 'core:labs' %}">Return to Part 1 experiments →</a></footer>
+</main>
 {% endblock %}
-
-{% block scripts %}
-<script type="module" src="{% static 'js/dist/signal-visualisation.js' %}"></script>
-{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/dist/integrated-dsp-lab.js' %}"></script>{% endblock %}
