@@ -12,13 +12,13 @@ This document is the implementation reference for Part 1. If implementation work
 
 ## 1. Part 1 overview
 
-Part 1 introduces three related but independently implemented module families:
+Part 1 contains exactly three independent student-facing experiments:
 
-1. **Signal Generation** — create basic continuous-time and discrete-time signals.
-2. **Signal Operations** — transform one signal or combine multiple signals.
-3. **Signal Visualisation** — display generated and transformed signals.
+1. **Generation of Basic Signals** — construct basic continuous-time and discrete-time signals.
+2. **Operations on Discrete-Time Signals** — transform one discrete-time signal or combine multiple sequences.
+3. **Visualisation and Representation of Signals** — display and compare generated or transformed signals.
 
-The student-facing experience uses predefined, structured practicals. Internally, practicals are composed from reusable modules. Students may configure parameters explicitly exposed by a practical, but the initial experience does not allow arbitrary module insertion, removal, or rearrangement.
+These are individual experiments, not parent categories. The Labs page must present these three choices directly and must not add a category-selection layer or nest experiments under another heading. Internally, the experiments may reuse calculation and rendering modules. Each experiment follows its own predefined workflow and exposes only the parameters relevant to that workflow; arbitrary module insertion, removal, or rearrangement is not part of the initial student experience.
 
 ### 1.1 Signal Generation scope
 
