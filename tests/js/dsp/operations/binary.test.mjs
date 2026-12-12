@@ -16,7 +16,7 @@ test("binary operations align discrete signals by index over union range with ze
 test("binary operations preserve operand order and handle gaps by coordinate", () => {
   const a = discrete([0, 2], [5, 7]);
   const b = discrete([1, 2], [3, 4]);
-  assert.deepEqual(subtractSignals(a, b).samples, [-3, 5, 3]);
+  assert.deepEqual(subtractSignals(a, b).samples, [5, -3, 3]);
 });
 
 test("continuous binary operations align compatible lattices and zero extend", () => {
@@ -53,4 +53,5 @@ test("binary operations do not mutate operands", () => {
 test("empty compression results can participate in binary operations", () => {
   const empty = { ...discrete([], []), metadata: { emptyResult: "discrete-time-compression" } };
   assert.deepEqual(addSignals(empty, discrete([2, 3], [5, 6])).samples, [5, 6]);
+  assert.throws(() => addSignals(empty, empty), RangeError);
 });
