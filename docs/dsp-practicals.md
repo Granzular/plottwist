@@ -196,6 +196,7 @@ Requirements:
 - Metadata describes provenance or operation details; it must not be required to interpret the signal arrays.
 - Returned outputs are new objects and new arrays. Input objects and arrays remain unchanged.
 - A valid numerical signal must use the axis symbol and unit prescribed for its domain.
+- An empty numerical signal is valid only for a discrete-time compression result that retains no input indices. Such a result must carry `metadata.emptyResult: "discrete-time-compression"`. Non-empty signals must not carry this marker. Operations that preserve an empty result must preserve the marker; binary operations may combine an empty operand with a non-empty operand using the documented zero-extension rule. Combining two empty signals is rejected because there is no represented coordinate range.
 
 ## 4. Signal Operations — normative specification
 
