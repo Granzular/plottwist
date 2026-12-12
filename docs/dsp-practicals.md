@@ -222,7 +222,7 @@ subtractSignals(left, right)
 multiplySignals(left, right)
 shiftTime(signal, amount)
 reverseTime(signal)
-scaleTime(signal, factor)
+scaleTime(signal, factor, mode)
 ```
 
 Each function returns a new signal object or throws a documented `TypeError` for malformed structure/type inputs and a `RangeError` for finite-but-out-of-range or mathematically incompatible parameters/coordinates. Do not return error-shaped objects from calculation functions. The practical/UI layer catches these errors and presents user-facing feedback. Error messages must identify the invalid field or incompatibility without exposing internal stack traces.
@@ -344,6 +344,8 @@ Rules:
 
 Continuous-time:
 
+`scaleTime(signal, factor)` with no `mode` argument.
+
 `y(t) = x(a*t), where a > 0`
 
 Rules:
@@ -356,9 +358,9 @@ Rules:
 
 Discrete-time:
 
-Only integer-factor transformations are supported initially.
+`scaleTime(signal, factor, mode)` requires an explicit mode of `"expand"` or `"compress"`. Omitting the mode or supplying any other value is a `TypeError`. Only integer-factor transformations are supported initially.
 
-**Expansion by integer factor (L):**
+**Expansion by integer factor (L), selected with `mode: "expand"`:**
 
 ```text
 y[n] = x[n/L] when n is divisible by L; otherwise y[n] = 0.
@@ -371,7 +373,7 @@ Rules:
 - Insert zero-valued samples at the intervening integer indices.
 - The output index range runs from (L n_{min}) through (L n_{max}), inclusive.
 
-**Compression by integer factor (M):**
+**Compression by integer factor (M), selected with `mode: "compress"`:**
 
 ```text
 y[n] = x[M*n]
@@ -414,7 +416,8 @@ Reject inputs when any of the following applies:
 - Non-finite amplitude, offset, or time-shift parameter.
 - Fractional discrete-time shift.
 - Non-positive or non-finite continuous time-scale factor.
-- Discrete time-scale factor that is not an integer of at least two (except an explicitly documented identity factor of one).
+- Discrete time-scale factor that is not a safe integer of at least two.
+- Missing or unsupported discrete time-scaling mode (`"expand"` or `"compress"`).
 - An operation applied to an unsupported symbolic representation.
 
 Errors must be predictable and actionable. Do not silently coerce types, drop invalid samples, interpolate, clamp parameters, or fall back to array-position alignment.
@@ -562,7 +565,7 @@ Do not begin UI integration before the calculation contract and operation tests 
 - [x] Discrete time scaling restricted to integer-factor expansion and compression.
 - [x] Detailed operation equations, input requirements, alignment rules, validation, exclusions, and acceptance tests documented.
 - [x] Shared numerical and symbolic signal object contracts finalized.
-- [x] Public Signal Operations function names and signatures finalized.
+- [x] Public Signal Operations function names and signatures finalized, including an explicit mode for discrete time scaling.
 - [x] Continuous-grid absolute/relative tolerance and lattice comparison method documented.
 - [x] Signal Operations module grouping and public entry point documented.
 - [x] Calculation-only test layout and acceptance coverage documented.
@@ -577,4 +580,4 @@ Do not begin UI integration before the calculation contract and operation tests 
 
 ### Next direction
 
-The shared data contract, operation signatures, coordinate tolerance, module grouping, and acceptance-test structure are now specified. The next phase is to implement the shared contract and Signal Operations functions with their tests. Keep this phase calculation-only; do not begin practical UI or visualisation integration. Any proposed deviation must be reviewed and documented first.
+The shared data contract, operation signatures, coordinate tolerance, module grouping, and acceptance-test structure are specified. Discrete `scaleTime` requires an explicit `"expand"` or `"compress"` mode; continuous `scaleTime` uses the two-argument form. The current phase implements the shared contract and Signal Operations functions with tests. Keep this phase calculation-only; do not begin practical UI or visualisation integration. Any further deviation must be reviewed and documented first.
