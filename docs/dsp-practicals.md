@@ -3,7 +3,7 @@
 ## Document status
 
 - **Status:** Part 1 scope adopted; Signal Generation and Signal Operations calculation contracts documented.
-- **Implementation status:** Signal Generation, Signal Operations, and the initial Signal Visualisation renderer implemented; the responsive Labs experiment-selection page is implemented; experiment workspace integration remains outstanding.
+- **Implementation status:** Signal Generation and Signal Operations calculation modules are implemented; the Signal Visualisation renderer and its first student-facing experiment workspace are implemented; the remaining Generation and Operations student-facing workflows are outstanding.
 - **Audience:** Future contributors implementing the frontend DSP practicals.
 - **Normative language:** "Must" and "must not" describe requirements. "Should" describes a strong recommendation. Anything marked "open decision" must be settled before the affected behaviour is implemented.
 - **Scope:** This document defines the agreed Part 1 boundaries and the implementation contracts for Signal Generation and Signal Operations. It is not permission to expand the practicals into later CSC 311 topics.
@@ -691,9 +691,57 @@ The selection page uses an editorial, numbered list rather than a generic dashbo
 - [x] Present exactly the three adopted experiments as independent choices.
 - [x] Add accessible selection feedback and responsive signal illustrations.
 - [x] Add Django route and template/navigation tests.
-- [ ] Connect each selected experiment to its interactive experiment workspace.
+- [x] Connect Signal Visualisation to its interactive experiment workspace.
+- [ ] Connect Signal Generation and Signal Operations to their respective experiment workspaces.
 - [ ] Verify the page in a real browser at desktop and mobile viewport sizes.
 
 ### Limitations and next direction
 
-The current page implements experiment discovery and selection only. Selecting an item updates the selected state and its accessible description; it does not yet launch calculations or an experiment workspace. The calculation and chart-rendering modules remain separate from this page. The next implementation step is to connect each of the three choices to its own structured experiment workflow, reusing the existing browser-native generation, operations, and visualisation modules. Do not add a new category hierarchy or route these calculations through Django's Python execution workflow.
+The page implements experiment discovery and selection. Signal Visualisation now has a dedicated /labs/visualisation/ workspace; Generation and Operations remain selection-only until their own workflows are implemented. Do not add a new category hierarchy or route DSP calculations through Django's Python execution workflow.
+
+## 12. Signal Visualisation experiment workspace
+
+### Scope implemented
+
+- [x] Generate plot inputs by calling the existing seven Signal Generation functions; no generation formula is duplicated in the visualisation layer.
+- [x] Select continuous-time or discrete-time domains and provide explicit intervals and sampling resolution.
+- [x] Add multiple generated signals to a session-local signal set.
+- [x] Plot an individual signal independently.
+- [x] Compare two or more selected signals on shared axes when their domains match.
+- [x] Preserve each signal's original coordinates; do not interpolate, resample, or align by array position.
+- [x] Render continuous numerical signals as line plots and discrete numerical signals as stem plots.
+- [x] Render continuous ideal impulses symbolically, with explanatory text that the arrow is not a finite amplitude.
+- [x] Inspect numerical coordinates and samples in a table. The table displays at most the first 100 samples at a time.
+- [x] Surface input validation, plot incompatibility, empty-state, and display-simplification feedback.
+- [x] Destroy chart instances when the page is left or plotted signals are cleared.
+- [x] Provide responsive desktop/mobile layouts, keyboard focus styles, live status announcements, and reduced-motion support.
+
+### Architecture and decisions
+
+- `static/js/labs/visualisation-model.js` adapts the existing generator API into a small, DOM-independent input model.
+- `static/js/labs/visualisation.js` owns form interaction, the in-memory signal set, plot selection, sample inspection, and chart lifecycle.
+- `static/js/dist/dsp-visualisation.js` remains the existing Chart.js 4.6.3 bundle. The workspace imports its public renderer API; it does not duplicate chart configuration.
+- `templates/core/labs/visualisation.html` and `static/css/signal-visualisation.css` provide the page structure and responsive presentation.
+- Signal data is held in page memory only. Refreshing or leaving the page discards the current set; persistence and export are not part of this phase.
+- A comparison is rejected when selected signals use different domains. The existing plot remains intact when a new comparison is invalid.
+- The sample table shows the first 100 values for large signals to avoid creating an excessively large DOM table.
+
+### Limitations and remaining work
+
+- The Generation and Operations experiments do not yet have their own student-facing workflows.
+- The visualisation workspace currently creates source signals through the existing generation functions. It does not yet receive outputs from a student-facing Signal Operations workflow.
+- Signals are not saved to the account, browser storage, or server.
+- The sample table is read-only and limited to the first 100 samples.
+- Plot export, zoom/pan, frequency-domain views, and interactive sample editing remain excluded.
+- Browser-level visual and interaction verification is still required; the Node tests cover the pure input adapter only.
+
+### Verification
+
+- [x] Add Node tests for generator selection, continuous/discrete inputs, symbolic impulse handling, square-wave generation, and invalid input.
+- [ ] Run `npm run test:dsp` and the browser build in a local project checkout.
+- [ ] Verify the page at desktop and mobile widths in a real browser.
+- [ ] Verify light and dark themes and chart resize behaviour.
+
+### Next direction
+
+Complete the student-facing Generation and Operations workflows as separate experiments. Then add an explicit, documented hand-off so visualisation can plot operation outputs without copying or mutating signal data. Do not add persistence or new chart features until those workflows establish a concrete need.
