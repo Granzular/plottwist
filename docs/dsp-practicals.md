@@ -719,7 +719,7 @@ The page implements experiment discovery and selection. Signal Visualisation now
 
 - `static/js/labs/visualisation-model.js` adapts the existing generator API into a small, DOM-independent input model.
 - `static/js/labs/visualisation.js` owns form interaction, the in-memory signal set, plot selection, sample inspection, and chart lifecycle.
-- `static/js/dist/dsp-visualisation.js` remains the existing Chart.js 4.6.3 renderer bundle. The workspace entry point is loaded as a native browser ES module and imports the renderer API and pure generator adapter.
+- `static/js/dist/dsp-visualisation.js` remains the existing Chart.js 4.6.3 renderer bundle. The asset build bundles the workspace entry point and its local generator/renderer dependencies into `static/js/dist/signal-visualisation.js` so Django's manifest-based static storage can hash a single entry point.
 - `templates/core/labs/visualisation.html` and `static/css/signal-visualisation.css` provide the page structure and responsive presentation.
 - Signal data is held in page memory only. Refreshing or leaving the page discards the current set; persistence and export are not part of this phase.
 - A comparison is rejected when selected signals use different domains. The existing plot remains intact when a new comparison is invalid.
@@ -738,7 +738,7 @@ The page implements experiment discovery and selection. Signal Visualisation now
 
 - [x] Add Node tests for generator selection, continuous/discrete inputs, symbolic impulse handling, square-wave generation, and invalid input.
 - [x] Node 22 DSP JavaScript workflow passed, including the new visualisation input-model tests.
-- [x] Existing minified static assets build successfully. The Signal Visualisation UI remains native ES modules and does not require a second generated bundle.
+- [x] Existing minified static assets and the Signal Visualisation entry point build successfully. The workspace is bundled because production uses manifest-based static storage, which cannot safely resolve its unbundled relative module imports.
 - [ ] Verify the page at desktop and mobile widths in a real browser.
 - [ ] Verify light and dark themes and chart resize behaviour.
 
