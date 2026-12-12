@@ -3,7 +3,7 @@
 ## Document status
 
 - **Status:** Part 1 scope adopted; detailed Signal Operations specification documented.
-- **Implementation status:** Not started.
+- **Implementation status:** Signal Operations calculation layer implemented; practical UI and visualisation integration not started.
 - **Audience:** Future contributors implementing the frontend DSP practicals.
 - **Normative language:** "Must" and "must not" describe requirements. "Should" describes a strong recommendation. Anything marked "open decision" must be settled before the affected behaviour is implemented.
 - **Scope:** This document defines the agreed Part 1 boundaries and the implementation contract for Signal Operations. It is not permission to expand the practicals into later CSC 311 topics.
