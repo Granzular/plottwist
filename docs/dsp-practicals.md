@@ -3,7 +3,7 @@
 ## Document status
 
 - **Status:** Part 1 scope adopted; Signal Generation and Signal Operations calculation contracts documented.
-- **Implementation status:** Signal Generation and Signal Operations calculation modules and the Signal Visualisation renderer are implemented. The visualisation workspace now consumes signals through the shared lab hand-off contract. Student-facing Generation and Operations producer workflows remain outstanding.
+- **Implementation status:** The integrated student-facing laboratory is implemented on the feature branch: Generation, Operations, and Visualisation share one page-memory signal collection. Automated checks are pending for the latest revision; browser verification remains outstanding.
 - **Audience:** Future contributors implementing the frontend DSP practicals.
 - **Normative language:** "Must" and "must not" describe requirements. "Should" describes a strong recommendation. Anything marked "open decision" must be settled before the affected behaviour is implemented.
 - **Scope:** This document defines the agreed Part 1 boundaries and the implementation contracts for Signal Generation and Signal Operations. It is not permission to expand the practicals into later CSC 311 topics.
@@ -698,92 +698,45 @@ The selection page uses an editorial, numbered list rather than a generic dashbo
 
 The page implements experiment discovery and selection. Signal Visualisation now has a dedicated /labs/visualisation/ workspace; Generation and Operations remain selection-only until their own workflows are implemented. Do not add a new category hierarchy or route DSP calculations through Django's Python execution workflow.
 
-## 12. Integrated Part 1 signal flow and visualisation workspace
+## 12. Integrated Part 1 laboratory implementation
 
-### 12.1 Component relationship
-
-The three experiments are individual student-facing components in one integrated laboratory workflow. They are not isolated tools and they are not categories:
-
-1. **Signal Generation** creates a signal using the existing generation API.
-2. **Signal Operations** receives one or more signals, applies an operation, and produces a transformed signal.
-3. **Signal Visualisation** receives a generated or transformed signal and renders it.
-
-The intended flow is:
+The three Part 1 experiments operate together in one browser-native laboratory:
 
 `Signal Generation → Signal Operations → Signal Visualisation`
 
-Signal Generation may also send a signal directly to Signal Visualisation for inspection before an operation. Signal Operations must be able to send its actual operation result to Signal Visualisation. The visualiser must not create substitute input signals or repeat generation/operation calculations.
+Generation can also feed Visualisation directly. They remain three clearly labelled student-facing experiment sections, but they share one page-memory signal collection.
 
-All three experiments remain separate student-facing experiments. Their communication is owned by the DSP laboratory and must not use Plottwist's original MATLAB workspace, workspace state, Groq translation, Python subprocess, generated Python figures, or backend execution pipeline.
+### 12.1 Component responsibilities
+- Generation exposes the seven adopted signal families and continuous/discrete domain parameters. It calls only the pure generator functions.
+- Operations selects one or two entries from the shared collection, calls the eight adopted operation functions, and appends each result to the same collection. Derived results can be used repeatedly.
+- Visualisation plots and inspects any entry from the shared collection. It does not generate or transform signals.
 
-### 12.2 Shared signal hand-off
+### 12.2 Shared state and lifecycle
+- `static/js/labs/integrated-lab.js` owns the page-level signal collection and coordinates all three components.
+- Signal objects retain the canonical contract and are passed directly between components without JSON serialization.
+- State exists only in page memory and is cleared on refresh or navigation.
+- No session storage, database, server execution, cross-page transfer, or original MATLAB workspace coupling is used.
+- `static/js/labs/signal-transfer.js` is legacy from the earlier disconnected-page design and is not imported by the integrated workspace.
 
-- The canonical signal data contract remains the one defined in section 3. Producers must pass the complete numerical or symbolic signal object; they must not reconstruct samples for the visualiser.
-- `static/js/labs/signal-transfer.js` owns the visualisation hand-off.
-- Producers call `sendSignalsToVisualisation(entries, { source })` before navigating to the visualisation experiment. Each entry has a `signal` field and an optional display `label`; the source identifies the producing experiment.
-- The transfer validates each signal against the shared contract and serialises a detached snapshot into tab-scoped `sessionStorage`.
-- The visualisation workspace calls `receiveSignalsForVisualisation()` once on load. Receiving consumes the queued transfer so a refresh does not replay stale input.
-- `clearVisualisationTransfer()` explicitly clears a pending transfer.
-- This is temporary hand-off, not saved history. No account database, permanent browser storage, or server-side signal storage is introduced.
-- The transfer is laboratory-owned. It must not import or depend on original workspace state or APIs.
+### 12.3 Visualisation behaviour
+- Continuous numerical signals use line plots; discrete numerical signals use stem plots.
+- Continuous ideal impulses are rendered symbolically.
+- A signal can be plotted alone or compared with selected signals. The plot model enforces domain compatibility and retains original coordinates without interpolation or resampling.
+- Numerical inspection displays at most the first 100 samples. Symbolic impulses are identified as non-numerical.
+- Users can remove individual signals or clear the full collection.
 
-Example producer call:
+### 12.4 Implemented scope and exclusions
+- [x] Seven signal generators, including square, for continuous and discrete domains where applicable.
+- [x] Eight signal operations with explicit discrete time-scaling mode.
+- [x] Shared signal collection and repeated operation-result chaining.
+- [x] Direct Generation-to-Visualisation and Generation-to-Operations-to-Visualisation paths.
+- [x] Plotting, comparison, symbolic impulse representation, sample inspection, remove and clear controls.
+- [x] Responsive layout, keyboard focus styles, and live status feedback.
+- [ ] Browser verification at desktop/mobile widths and in light/dark themes.
+- Excluded: persistence, export, zoom/pan, frequency-domain analysis, interpolation, arbitrary student-defined operations, backend execution, and MATLAB workspace integration.
 
-```js
-sendSignalsToVisualisation(
-  [{ label: "Scaled sequence", signal: operationResult }],
-  { source: "Signal Operations" }
-);
-```
-
-### 12.3 Visualisation workspace scope
-
-- [x] Consume validated signals transferred from another laboratory experiment.
-- [x] Accept both numerical signals and symbolic continuous-time impulses.
-- [x] Identify the source experiment and display label for each received signal.
-- [x] Plot an individual received signal.
-- [x] Compare two or more selected signals when they share a domain.
-- [x] Preserve each signal's original coordinates and sample arrays; no interpolation, resampling, or index-based alignment.
-- [x] Render continuous numerical signals as line plots and discrete numerical signals as stem plots.
-- [x] Render continuous ideal impulses symbolically.
-- [x] Inspect numerical coordinates and samples in a read-only table, limited to the first 100 values.
-- [x] Provide empty, validation, incompatibility, and display-simplification feedback.
-- [x] Destroy chart instances when the page is left or plotted signals are cleared.
-- [x] Provide responsive desktop/mobile layout, keyboard focus styles, live status announcements, and reduced-motion support.
-
-### 12.4 Architecture and decisions
-
-- `static/js/dsp/generation/` and `static/js/dsp/operations/` remain pure calculation modules. They do not import the chart renderer or manipulate the DOM.
-- `static/js/labs/signal-transfer.js` is the only cross-experiment hand-off boundary for visualisation input.
-- `static/js/labs/visualisation.js` owns receiving, page-memory signal selection, plotting, sample inspection, and chart lifecycle.
-- `static/js/dist/dsp-visualisation.js` remains the Chart.js 4.6.3 renderer bundle.
-- `static/js/dist/signal-visualisation.js` is the bundled visualisation workspace entry point.
-- The visualisation page no longer contains signal-generation controls and does not call the generator API. It only displays signals received from the other experiments.
-- The signal list exists in page memory after receipt. Clearing the list does not alter the source experiment's signal or its operation result.
-
-### 12.5 Current limitations and remaining work
-
-- The transfer contract and visualisation receiver are implemented. The student-facing Generation and Operations producer workflows still need to call the documented hand-off API.
-- Until those producer workflows are integrated, the visualisation page correctly shows an empty state when no signal has been sent to it.
-- The transfer is tab-scoped and temporary. It is not persistent history and is not shared across browser tabs.
-- The sample table is read-only and limited to the first 100 samples.
-- Plot export, zoom/pan, frequency-domain views, and interactive sample editing remain excluded.
-- Browser-level visual and interaction verification remains outstanding. Node 22 CI passes for the signal transfer contract and the existing renderer tests; the static asset build workflow completed successfully.
-- Django test investigation remains outside this implementation task.
-
-### 12.6 Verification
-
-- [x] Add Node tests for one-time transfer of numerical and symbolic signals.
-- [x] Test rejection of invalid signal data and explicit transfer clearing.
-- [x] Run the complete Node 22 DSP test workflow on the updated branch.
-- [x] Build the bundled static assets on the updated branch.
-- [ ] Verify the visualisation page in a real browser at desktop and mobile widths.
-- [ ] Verify light and dark themes and chart resize behaviour.
-
-### 12.7 Next direction
-
-Implement the student-facing Generation and Operations workflows as the producers of this shared contract. Generation must be able to send its generated signal to Operations or directly to Visualisation. Operations must consume generated input, produce its operation result using the existing calculation API, and send that exact result to Visualisation. Do not add a second signal format, duplicate calculations in the UI, or connect any of these workflows to the original MATLAB workspace.
-
+### 12.5 Verification record
+The Node DSP test workflow and static asset build are configured to run in GitHub Actions for the updated branch. Their final results must be checked before merge. Browser verification has not been performed. Django tests are not part of this implementation verification report.
 
 ## 13. Integrated three-experiment workflow
 
