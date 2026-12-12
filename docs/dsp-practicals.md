@@ -704,7 +704,7 @@ The page implements experiment discovery and selection. Signal Visualisation now
 
 - [x] Generate plot inputs by calling the existing seven Signal Generation functions; no generation formula is duplicated in the visualisation layer.
 - [x] Select continuous-time or discrete-time domains and provide explicit intervals and sampling resolution.
-- [x] Add multiple generated signals to a session-local signal set.
+- [x] Add multiple generated signals to a page-memory signal set.
 - [x] Plot an individual signal independently.
 - [x] Compare two or more selected signals on shared axes when their domains match.
 - [x] Preserve each signal's original coordinates; do not interpolate, resample, or align by array position.
