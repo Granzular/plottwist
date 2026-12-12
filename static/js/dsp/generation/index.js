@@ -6,4 +6,4 @@ export {
   generateCosine,
   generateExponential,
   generateSquare,
-} from "../generation.js";
+} from "./signals.js";
