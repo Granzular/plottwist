@@ -3,7 +3,7 @@
 ## Document status
 
 - **Status:** Part 1 scope adopted; Signal Generation and Signal Operations calculation contracts documented.
-- **Implementation status:** Signal Generation, Signal Operations, and the initial Signal Visualisation renderer implemented; practical UI and lab registry integration not started.
+- **Implementation status:** Signal Generation, Signal Operations, and the initial Signal Visualisation renderer implemented; the responsive Labs experiment-selection page is implemented; experiment workspace integration remains outstanding.
 - **Audience:** Future contributors implementing the frontend DSP practicals.
 - **Normative language:** "Must" and "must not" describe requirements. "Should" describes a strong recommendation. Anything marked "open decision" must be settled before the affected behaviour is implemented.
 - **Scope:** This document defines the agreed Part 1 boundaries and the implementation contracts for Signal Generation and Signal Operations. It is not permission to expand the practicals into later CSC 311 topics.
@@ -12,13 +12,13 @@ This document is the implementation reference for Part 1. If implementation work
 
 ## 1. Part 1 overview
 
-Part 1 introduces three related but independently implemented module families:
+Part 1 contains exactly three independent student-facing experiments:
 
-1. **Signal Generation** — create basic continuous-time and discrete-time signals.
-2. **Signal Operations** — transform one signal or combine multiple signals.
-3. **Signal Visualisation** — display generated and transformed signals.
+1. **Generation of Basic Signals** — construct basic continuous-time and discrete-time signals.
+2. **Operations on Discrete-Time Signals** — transform one discrete-time signal or combine multiple sequences.
+3. **Visualisation and Representation of Signals** — display and compare generated or transformed signals.
 
-The student-facing experience uses predefined, structured practicals. Internally, practicals are composed from reusable modules. Students may configure parameters explicitly exposed by a practical, but the initial experience does not allow arbitrary module insertion, removal, or rearrangement.
+These are individual experiments, not parent categories. The Labs page must present these three choices directly and must not add a category-selection layer or nest experiments under another heading. Internally, the experiments may reuse calculation and rendering modules. Each experiment follows its own predefined workflow and exposes only the parameters relevant to that workflow; arbitrary module insertion, removal, or rearrangement is not part of the initial student experience.
 
 ### 1.1 Signal Generation scope
 
@@ -668,3 +668,32 @@ Do not begin UI integration before the calculation contract and operation tests 
 ### Next direction
 
 The shared data contract, operation signatures, coordinate tolerance, module grouping, and acceptance-test structure are specified. Discrete `scaleTime` requires an explicit `"expand"` or `"compress"` mode; continuous `scaleTime` uses the two-argument form. The shared contract and Signal Operations functions have been implemented with tests. The implementation remains calculation-only; practical UI and visualisation integration have not started. CI verification is pending. Any further deviation must be reviewed and documented first.
+
+
+## 11. Labs page and experiment selection
+
+The Labs entry is available from the existing workspace actions panel. On narrow screens the panel is opened through the workspace **More** control; on wider screens the existing Help control opens the same panel. The Labs link is part of the shared panel, so the navigation remains consistent with the current responsive workspace layout.
+
+The dedicated `/labs/` page presents exactly these three independent Part 1 experiments:
+
+1. **Generation of Basic Signals**
+2. **Operations on Discrete-Time Signals**
+3. **Visualisation and Representation of Signals**
+
+These are individual experiments, not categories. Do not add another grouping layer or expand the selection without an explicit scope decision.
+
+The selection page uses an editorial, numbered list rather than a generic dashboard or nested category cards. Each experiment has a concise scope description and a selectable control. Selection is keyboard accessible and announced through a polite live region. The page and its selection state support the existing light/dark theme and responsive layout.
+
+### Current UI scope
+
+- [x] Add Labs to the existing workspace actions panel.
+- [x] Add the dedicated responsive `/labs/` selection page.
+- [x] Present exactly the three adopted experiments as independent choices.
+- [x] Add accessible selection feedback and responsive signal illustrations.
+- [x] Add Django route and template/navigation tests.
+- [ ] Connect each selected experiment to its interactive experiment workspace.
+- [ ] Verify the page in a real browser at desktop and mobile viewport sizes.
+
+### Limitations and next direction
+
+The current page implements experiment discovery and selection only. Selecting an item updates the selected state and its accessible description; it does not yet launch calculations or an experiment workspace. The calculation and chart-rendering modules remain separate from this page. The next implementation step is to connect each of the three choices to its own structured experiment workflow, reusing the existing browser-native generation, operations, and visualisation modules. Do not add a new category hierarchy or route these calculations through Django's Python execution workflow.
