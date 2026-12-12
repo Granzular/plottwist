@@ -4,7 +4,7 @@ import { assertFiniteParameter, assertFiniteOutput, buildSignal } from "./shared
 export function scaleAmplitude(signal, factor) {
   validateNumericalSignal(signal);
   assertFiniteParameter(factor, "Amplitude scale factor");
-  const samples = signal.samples.map((sample) => sample * factor);
+  const samples = signal.samples.map((sample) => sample * factor).map((sample) => sample === 0 ? 0 : sample);
   assertFiniteOutput(samples, "Amplitude scaling");
   return buildSignal(signal, signal.axis.coordinates, samples, "scaleAmplitude", { factor });
 }
