@@ -77,6 +77,9 @@ export function validateNumericalSignal(signal, { allowEmpty = true } = {}) {
   if (!isPlainObject(signal.metadata)) throw new TypeError("Signal metadata must be a plain object.");
 
   const { coordinates } = signal.axis;
+  if (coordinates.length > 0 && signal.metadata.emptyResult === EMPTY_RESULT_MARKER) {
+    throw new TypeError("metadata.emptyResult is only valid on an empty compression result.");
+  }
   if (coordinates.length === 0) {
     const validEmpty = !continuous && signal.metadata.emptyResult === EMPTY_RESULT_MARKER;
     if (!allowEmpty || !validEmpty) throw new RangeError("Empty signals are only valid as documented discrete-time compression results.");
