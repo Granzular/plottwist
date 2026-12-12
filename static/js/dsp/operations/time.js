@@ -17,7 +17,7 @@ export function shiftTime(signal, amount) {
 
 export function reverseTime(signal) {
   validateNumericalSignal(signal);
-  const coordinates = signal.axis.coordinates.map((coordinate) => -coordinate).reverse();
+  const coordinates = signal.axis.coordinates.map((coordinate) => -coordinate).reverse().map((coordinate) => coordinate === 0 ? 0 : coordinate);
   const samples = [...signal.samples].reverse();
   assertFiniteOutput(coordinates, "Time reversal");
   return buildSignal(signal, coordinates, samples, "reverseTime");
