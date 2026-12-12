@@ -1,0 +1,164 @@
+{% extends 'core/public/base.html' %}
+{% load static %}
+
+{% block title %}Signal Visualisation — DSP Labs — plottwist{% endblock %}
+{% block description %}Generate signal data and inspect continuous-time and discrete-time representations in the Plottwist DSP laboratory.{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% static 'css/signal-visualisation.css' %}">
+{% endblock %}
+
+{% block public_content %}
+<div class="signal-lab-page">
+    <header class="signal-lab-header">
+        <a class="signal-lab-back" href="{% url 'core:labs' %}">← All experiments</a>
+        <p class="eyebrow">Digital Signal Processing / Part 1 / Experiment 03</p>
+        <h1>Visualisation and Representation of Signals</h1>
+        <p>Construct signals using the existing deterministic generators, then inspect their continuous-time or discrete-time representation. Compatible signals can be compared on shared axes.</p>
+        <div class="signal-lab-meta"><span>Browser calculations</span><span>No backend execution</span><span>Session-only data</span></div>
+    </header>
+
+    <main class="signal-lab-layout">
+        <section class="signal-source-panel" aria-labelledby="signal-source-heading">
+            <div class="signal-section-heading">
+                <p class="eyebrow">01 / Signal source</p>
+                <h2 id="signal-source-heading">Add a signal</h2>
+                <p>Signal values come from the existing Part 1 generation functions. The visualiser does not alter their calculations.</p>
+            </div>
+
+            <form id="signal-source-form" novalidate>
+                <div class="signal-form-grid">
+                    <label class="signal-field signal-field-wide" for="signal-type">
+                        <span>Signal family</span>
+                        <select id="signal-type" name="signalType">
+                            <option value="sine">Sine</option>
+                            <option value="cosine">Cosine</option>
+                            <option value="square">Square</option>
+                            <option value="step">Step</option>
+                            <option value="ramp">Ramp</option>
+                            <option value="exponential">Exponential</option>
+                            <option value="impulse">Impulse</option>
+                        </select>
+                    </label>
+                    <label class="signal-field signal-field-wide" for="signal-domain">
+                        <span>Signal domain</span>
+                        <select id="signal-domain" name="domain">
+                            <option value="continuous">Continuous-time</option>
+                            <option value="discrete">Discrete-time</option>
+                        </select>
+                    </label>
+
+                    <div data-signal-grid class="signal-grid-fields signal-field-wide">
+                        <label class="signal-field" for="signal-start">
+                            <span><span data-domain-label>Time</span> start</span>
+                            <input id="signal-start" name="start" type="number" step="any" value="0" required>
+                        </label>
+                        <label class="signal-field" for="signal-end">
+                            <span><span data-domain-label>Time</span> end</span>
+                            <input id="signal-end" name="end" type="number" step="any" value="1" required>
+                        </label>
+                        <label class="signal-field" id="signal-step-field" for="signal-step">
+                            <span>Time step</span>
+                            <input id="signal-step" name="step" type="number" step="any" value="0.01" required>
+                        </label>
+                        <p id="signal-grid-help" class="signal-field-help">Use a uniformly spaced time grid. The end point must align with the step.</p>
+                    </div>
+
+                    <label class="signal-field" data-signal-parameter="amplitude" for="signal-amplitude">
+                        <span>Amplitude</span>
+                        <input id="signal-amplitude" name="amplitude" type="number" step="any" value="1">
+                    </label>
+                    <label class="signal-field" data-signal-parameter="frequency" for="signal-frequency">
+                        <span>Frequency</span>
+                        <input id="signal-frequency" name="frequency" type="number" step="any" min="0" value="2">
+                    </label>
+                    <label class="signal-field" data-signal-parameter="phase" for="signal-phase">
+                        <span>Phase (radians)</span>
+                        <input id="signal-phase" name="phase" type="number" step="any" value="0">
+                    </label>
+                    <label class="signal-field" data-signal-parameter="offset" for="signal-offset">
+                        <span>Vertical offset</span>
+                        <input id="signal-offset" name="offset" type="number" step="any" value="0">
+                    </label>
+                    <label class="signal-field" data-signal-parameter="slope" for="signal-slope">
+                        <span>Slope</span>
+                        <input id="signal-slope" name="slope" type="number" step="any" value="1">
+                    </label>
+                    <label class="signal-field" data-signal-parameter="origin" for="signal-origin">
+                        <span>Origin</span>
+                        <input id="signal-origin" name="origin" type="number" step="any" value="0">
+                    </label>
+                    <label class="signal-field" data-signal-parameter="rate" for="signal-rate">
+                        <span>Exponential rate</span>
+                        <input id="signal-rate" name="rate" type="number" step="any" value="1">
+                    </label>
+                    <label class="signal-field" data-signal-parameter="location" for="signal-location">
+                        <span>Impulse location</span>
+                        <input id="signal-location" name="location" type="number" step="any" value="0">
+                    </label>
+                    <label class="signal-field" data-signal-parameter="weight" for="signal-weight">
+                        <span>Impulse weight</span>
+                        <input id="signal-weight" name="weight" type="number" step="any" value="1">
+                    </label>
+                </div>
+                <button class="signal-primary-button" type="submit">Generate and add signal</button>
+                <p id="signal-source-status" class="signal-status" role="status" aria-live="polite">Choose a signal family and domain to begin.</p>
+            </form>
+
+            <div class="signal-list-section">
+                <div class="signal-section-heading signal-list-heading">
+                    <div><p class="eyebrow">02 / Signal set</p><h2>Available signals</h2></div>
+                    <button id="clear-signals" class="signal-text-button" type="button" disabled>Clear all</button>
+                </div>
+                <ul id="signal-list" class="signal-list" aria-label="Generated signals"></ul>
+                <button id="compare-signals" class="signal-secondary-button" type="button" disabled>Compare selected signals</button>
+                <p class="signal-help">Comparison requires at least two signals from the same domain. Each signal keeps its own coordinate grid; no interpolation or resampling is performed.</p>
+            </div>
+        </section>
+
+        <section class="signal-output-panel" aria-labelledby="signal-output-heading">
+            <div class="signal-section-heading">
+                <p class="eyebrow">03 / Representation</p>
+                <h2 id="signal-output-heading">Signal plot</h2>
+                <p>Continuous signals use line plots. Discrete sequences use stem plots with a visible zero baseline.</p>
+            </div>
+            <div class="signal-plot-frame">
+                <div id="signal-plot-empty" class="signal-plot-empty">
+                    <span class="signal-empty-mark" aria-hidden="true">∿</span>
+                    <strong>Your plot will appear here</strong>
+                    <span>Generate a signal to render its representation.</span>
+                </div>
+                <div class="signal-chart-container">
+                    <canvas id="signal-plot" hidden aria-label="Signal representation plot"></canvas>
+                </div>
+            </div>
+            <p id="signal-plot-status" class="signal-status" role="status" aria-live="polite">No plot has been rendered yet.</p>
+
+            <section class="signal-samples-section" aria-labelledby="signal-samples-heading">
+                <div class="signal-samples-heading">
+                    <div><p class="eyebrow">04 / Numerical inspection</p><h2 id="signal-samples-heading">Sample values</h2></div>
+                    <label class="signal-field signal-sample-select" for="sample-signal">
+                        <span>Signal</span>
+                        <select id="sample-signal" aria-label="Choose a signal to inspect"></select>
+                    </label>
+                </div>
+                <p id="signal-sample-status" class="signal-help">Add a signal to inspect its samples.</p>
+                <div class="signal-table-scroll">
+                    <table class="signal-sample-table">
+                        <thead><tr><th scope="col">Coordinate</th><th scope="col">Amplitude</th></tr></thead>
+                        <tbody id="signal-sample-table"></tbody>
+                    </table>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <footer class="signal-lab-footer">
+        <p><strong>Representation note:</strong> An ideal continuous-time impulse is shown symbolically. Its arrow indicates direction and location, not a finite peak amplitude.</p>
+        <a href="{% url 'core:labs' %}">Return to all Part 1 experiments →</a>
+    </footer>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{% static 'js/labs/visualisation.js' %}"></script>
+{% endblock %}
