@@ -28,7 +28,7 @@ export function scaleTime(signal, factor, mode) {
   assertFiniteParameter(factor, "Time scale factor");
 
   if (signal.domain === "continuous") {
-    if (mode !== undefined) throw new TypeError("Continuous time scaling does not accept a mode.");
+    if (arguments.length >= 3) throw new TypeError("Continuous time scaling accepts only signal and factor.");
     if (factor <= 0) throw new RangeError("Continuous time scale factor must be positive.");
     const coordinates = signal.axis.coordinates.map((coordinate) => coordinate / factor);
     assertFiniteOutput(coordinates, "Continuous time scaling");
