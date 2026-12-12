@@ -1,4 +1,4 @@
-import { validateSignal, validateNumericalSignal } from "./signal-contract.js";
+import { validateSignal, validateNumericalSignal } from "../signal-contract.js";
 
 const MAX_SIGNAL_LENGTH = 1_000_000;
 const CONTINUOUS_GRID_TOLERANCE = 1e-9;
