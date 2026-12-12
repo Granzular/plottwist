@@ -153,3 +153,15 @@ html[data-theme="dark"] .signal-remove-button { color: #f0a29d; }
 }
 
 .signal-list-empty { padding: .8rem .15rem; color: var(--color-muted); font-size: .72rem; }
+
+.signal-workflow-section { padding-bottom: 1.4rem; margin-bottom: 1.4rem; border-bottom: 1px solid var(--color-rule); }
+.signal-workflow-section form { margin-top: .8rem; }
+.signal-workflow-section [hidden] { display: none !important; }
+.signal-workflow-section .signal-form-grid { gap: .75rem; }
+.signal-workflow-section .signal-field-wide { grid-column: 1 / -1; }
+.signal-workflow-section .signal-primary-button { margin-top: .8rem; }
+.signal-workflow-section input, .signal-workflow-section select { min-height: 40px; }
+@media (max-width: 560px) {
+  .signal-workflow-section .signal-form-grid { grid-template-columns: minmax(0,1fr); }
+  .signal-workflow-section .signal-field-wide { grid-column: auto; }
+}
