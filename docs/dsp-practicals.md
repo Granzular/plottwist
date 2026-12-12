@@ -536,7 +536,7 @@ Do not create a class hierarchy, generic operation pipeline, plugin registry, or
 
 ### Test execution
 
-Use Node 22's built-in test runner and assertions; do not add a test framework dependency for this calculation layer. The repository does not declare JavaScript as an ES-module package, so keep the package-wide module mode unchanged and invoke the tests with Node's `--experimental-default-type=module` flag. The dedicated GitHub Actions workflow runs: `node --experimental-default-type=module --test tests/js/dsp/*.test.mjs tests/js/dsp/operations/*.test.mjs`.
+Use Node 22's built-in test runner and assertions; do not add a test framework dependency for this calculation layer. The repository does not declare JavaScript as an ES-module package, so keep the package-wide module mode unchanged and invoke the built-in test discovery with `node --experimental-default-type=module --test`. Run the suite locally with `npm run test:dsp`; the dedicated GitHub Actions workflow runs the same command on changes to the DSP modules, tests, or test configuration.
 
 The first test pass should cover the shared contract and all eight operations before any practical UI or visualisation integration begins.
 
