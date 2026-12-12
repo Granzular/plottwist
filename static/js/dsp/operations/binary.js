@@ -11,7 +11,7 @@ function buildDiscreteResult(left, right, operation) {
   const lc = left.axis.coordinates;
   const rc = right.axis.coordinates;
   if (lc.length === 0 && rc.length === 0) {
-    return buildSignal(left, [], [], operation, { sourceSignalTypes: [left.signalType, right.signalType] });
+    throw new RangeError("Binary operations cannot combine two empty signals.");
   }
   let start = Infinity;
   let end = -Infinity;
