@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateSine, generateImpulse } from "../../../static/js/dsp/generation/index.js";
+import { generateSine, generateImpulse } from "../../../../static/js/dsp/generation/index.js";
 import {
   sendSignalsToVisualisation,
   receiveSignalsForVisualisation,
   clearVisualisationTransfer,
-} from "../../../static/js/labs/signal-transfer.js";
+} from "../../../../static/js/labs/signal-transfer.js";
 
 function createStorage() {
   const values = new Map();
