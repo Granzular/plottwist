@@ -768,15 +768,15 @@ sendSignalsToVisualisation(
 - The transfer is tab-scoped and temporary. It is not persistent history and is not shared across browser tabs.
 - The sample table is read-only and limited to the first 100 samples.
 - Plot export, zoom/pan, frequency-domain views, and interactive sample editing remain excluded.
-- Browser-level visual and interaction verification remains outstanding. Node tests cover the signal transfer contract; the existing renderer tests cover chart preparation and rendering logic.
+- Browser-level visual and interaction verification remains outstanding. Node 22 CI passes for the signal transfer contract and the existing renderer tests; the static asset build workflow completed successfully.
 - Django test investigation remains outside this implementation task.
 
 ### 12.6 Verification
 
 - [x] Add Node tests for one-time transfer of numerical and symbolic signals.
 - [x] Test rejection of invalid signal data and explicit transfer clearing.
-- [ ] Run the complete Node 22 DSP test workflow on the updated branch.
-- [ ] Build the bundled static assets on the updated branch.
+- [x] Run the complete Node 22 DSP test workflow on the updated branch.
+- [x] Build the bundled static assets on the updated branch.
 - [ ] Verify the visualisation page in a real browser at desktop and mobile widths.
 - [ ] Verify light and dark themes and chart resize behaviour.
 
