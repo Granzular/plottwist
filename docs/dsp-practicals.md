@@ -155,7 +155,7 @@ A symbolic impulse is not converted to a finite sample or assigned a finite peak
 
 #### Module boundary
 
-The pure plot-model preparation and display-decimation functions must be testable in Node without a DOM or Canvas. The Chart.js adapter exposes `renderSignalPlot(canvas, signals, options)`, `getSignalPlotDisplayInfo(chartOrCanvas)`, and `destroySignalPlot(chartOrCanvas)`. Display information reports original and rendered sample counts and whether the current view is simplified. The adapter owns chart creation, responsive rendering, plugin drawing, and chart destruction. The practical UI and module registry will integrate the renderer in a later phase.
+The pure plot-model preparation and display-decimation functions must be testable in Node without a DOM or Canvas. The Chart.js adapter exposes `renderSignalPlot(canvas, signals, options)`, `getSignalPlotDisplayInfo(chartOrCanvas)`, and `destroySignalPlot(chartOrCanvas)`. Display information reports original and rendered sample counts and whether the current view is simplified. The adapter owns chart creation, responsive rendering, plugin drawing, and chart destruction. The Signal Visualisation workspace integrates the renderer with the existing generation API. The workspace owns practical controls, plot selection, and tabular sample inspection.
 ### 1.4 Topics outside Part 1
 
 The following are not part of these three initial module families:
@@ -661,13 +661,12 @@ Do not begin UI integration before the calculation contract and operation tests 
 
 - The shared numerical and symbolic signal object shapes, property names, signal-type values, and eight public operation function signatures are now fixed in sections 3 and 4.
 - Continuous-grid absolute and relative tolerances are fixed at 1e-9 in section 5; acceptance tests must verify both harmless-noise acceptance and genuine-grid-mismatch rejection.
-- The student-facing practical sequence and parameter presentation are not specified here.
-- The charting library and visual styling are not selected by this document.
+- The student-facing Generation and Operations workflows remain outstanding. The visualisation workspace uses the Chart.js renderer specified in section 1.3.1.
 - Symbolic continuous-time impulse operations are intentionally unsupported by the initial numerical operations API.
 
 ### Next direction
 
-The shared data contract, operation signatures, coordinate tolerance, module grouping, and acceptance-test structure are specified. Discrete `scaleTime` requires an explicit `"expand"` or `"compress"` mode; continuous `scaleTime` uses the two-argument form. The shared contract and Signal Operations functions have been implemented with tests. The implementation remains calculation-only; practical UI and visualisation integration have not started. CI verification is pending. Any further deviation must be reviewed and documented first.
+The shared data contract, operation signatures, coordinate tolerance, module grouping, and acceptance-test structure are specified. Discrete `scaleTime` requires an explicit `"expand"` or `"compress"` mode; continuous `scaleTime` uses the two-argument form. The shared contract and Signal Operations functions have been implemented with tests. The initial Signal Visualisation renderer and its student-facing workspace are now integrated. The Generation and Operations student-facing workflows remain outstanding. Any further deviation must be reviewed and documented first.
 
 
 ## 11. Labs page and experiment selection
