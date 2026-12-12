@@ -111,7 +111,7 @@ test("discrete grids use inclusive safe-integer indices", () => {
 
 test("generation rejects invalid domains, ranges, parameters, and grid options", () => {
   assert.throws(() => generateStep({ domain: "other", start: 0, end: 1, amplitude: 1, origin: 0 }), TypeError);
-  assert.throws(() => generateStep({ domain: "discrete", start: 1, end: 1, amplitude: 1, origin: 0 }), RangeError);
+  assert.throws(() => generateStep({ domain: "discrete", start: 1, end: 0, amplitude: 1, origin: 0 }), RangeError);
   assert.throws(() => generateStep({ domain: "discrete", start: 0.5, end: 2, amplitude: 1, origin: 0 }), RangeError);
   assert.throws(() => generateStep({ domain: "discrete", start: 0, end: 2, step: 1, amplitude: 1, origin: 0 }), TypeError);
   assert.throws(() => generateSine({ ...discrete, amplitude: 1, frequency: 0, phase: 0, offset: 0 }), RangeError);
