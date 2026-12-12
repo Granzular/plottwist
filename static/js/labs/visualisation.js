@@ -107,6 +107,12 @@ import {
 
   function renderSignalList() {
     signalList.replaceChildren();
+    if (signals.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "signal-list-empty";
+      empty.textContent = "No signals added yet.";
+      signalList.append(empty);
+    }
     signals.forEach((entry) => {
       const item = document.createElement("li");
       item.className = "signal-list-item";
