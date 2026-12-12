@@ -323,7 +323,9 @@ import {
     setStatus(plotStatus, "No plot has been rendered yet.");
   });
 
-  window.addEventListener("pagehide", () => destroySignalPlot(plotCanvas));
+  window.addEventListener("pagehide", (event) => {
+    if (!event.persisted) destroySignalPlot(plotCanvas);
+  });
 
   updateParameterFields();
   renderSignalList();
