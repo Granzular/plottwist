@@ -110,7 +110,8 @@ uv run python manage.py runserver
 ```
 
 Open `http://127.0.0.1:8000/` for the public website,
-`http://127.0.0.1:8000/workspace/` for the workspace, or
+`http://127.0.0.1:8000/workspace/` for the workspace,
+`http://127.0.0.1:8000/labs/` for the Part 1 experiment selection page, or
 `http://127.0.0.1:8000/guide/` for the user guide. The former `/home/` route
 has been removed.
 
@@ -442,7 +443,7 @@ artifacts are temporary and cleaned after the test.
 
 plottwist is under active development.
 
-The [Part 1 DSP practical specification](docs/dsp-practicals.md) documents the adopted signal generation, signal operations, and signal visualisation scope. Browser-native Signal Generation and Signal Operations calculation layers, plus the initial Chart.js Signal Visualisation renderer, are implemented and covered by Node 22 tests. Practical UI integration and the lab registry remain unimplemented.
+The [Part 1 DSP practical specification](docs/dsp-practicals.md) documents the adopted three-experiment scope and implementation contracts. Browser-native Signal Generation and Signal Operations calculation layers, plus the initial Chart.js Signal Visualisation renderer, are implemented and covered by Node 22 tests. The responsive Labs selection page is implemented; interactive experiment workspaces remain the next integration step.
 
 The Run workflow and downloads are integrated. Accounts, saved plots, and CSV exports remain outside the implemented scope. Live Groq translation quality has not been verified by mocked tests. DOCX pagination is checked structurally; final rendering can vary by word processor. Passing checks does not establish production execution security.
 
