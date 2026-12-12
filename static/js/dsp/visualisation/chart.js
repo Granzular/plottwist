@@ -1,11 +1,14 @@
 import {
   Chart,
+  Decimation,
+  Decimation,
   Legend,
   LineController,
   LineElement,
   LinearScale,
   PointElement,
   ScatterController,
+  Title,
   Tooltip,
 } from "chart.js";
 import { decimateStemPoints } from "./decimation.js";
@@ -18,6 +21,7 @@ Chart.register(
   LinearScale,
   PointElement,
   ScatterController,
+  Title,
   Tooltip
 );
 
@@ -147,7 +151,7 @@ const impulsePlugin = {
 
 function buildDatasets(model) {
   const datasets = model.datasets.map((dataset, index) => {
-    const color = SERIES_COLORS[index % SERIES_COLORS.length];
+    const color = SERIES_COLORS[dataset.sourceIndex % SERIES_COLORS.length];
     if (model.domain === "discrete") {
       return {
         type: "scatter",
@@ -225,6 +229,11 @@ export function renderSignalPlot(canvas, signals, options = {}) {
           display: hasMultipleSeries,
           labels: { color: theme.ink, usePointStyle: true, boxWidth: 9 },
         },
+        title: {
+          display: Boolean(model.title),
+          text: model.title,
+          color: theme.ink,
+        },
         tooltip: {
           callbacks: {
             label(context) {
@@ -276,9 +285,12 @@ export function renderSignalPlot(canvas, signals, options = {}) {
 }
 
 export function destroySignalPlot(target) {
-  const chart = target && typeof target.destroy === "function"
+  if (!target) return;
+  const chart = typeof target.destroy === "function"
     ? target
-    : chartInstances.get(target);
+    : typeof target.getContext === "function"
+      ? chartInstances.get(target)
+      : null;
   if (!chart) return;
   chart.destroy();
   if (chart.canvas) chartInstances.delete(chart.canvas);
