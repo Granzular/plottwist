@@ -200,6 +200,7 @@ import {
 
   function updateSampleOptions(preferredId) {
     sampleSelect.replaceChildren();
+    sampleSelect.disabled = signals.length === 0;
     signals.forEach((entry) => {
       const option = document.createElement("option");
       option.value = String(entry.id);
