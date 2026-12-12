@@ -737,7 +737,8 @@ The page implements experiment discovery and selection. Signal Visualisation now
 ### Verification
 
 - [x] Add Node tests for generator selection, continuous/discrete inputs, symbolic impulse handling, square-wave generation, and invalid input.
-- [ ] Run `npm run test:dsp` and the browser build in a local project checkout.
+- [x] Node 22 DSP JavaScript workflow passed, including the new visualisation input-model tests.
+- [x] Static asset build completed, including the bundled Signal Visualisation entry point; the generated bundle still needs to be published to the branch.
 - [ ] Verify the page at desktop and mobile widths in a real browser.
 - [ ] Verify light and dark themes and chart resize behaviour.
 
