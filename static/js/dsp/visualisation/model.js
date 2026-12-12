@@ -134,7 +134,7 @@ export function prepareSignalPlot(signals, options = {}) {
   const yLabel = readTextOption(options, "yLabel") ?? "Amplitude";
 
   const impulseSummary = impulses.length
-    ? `, ${impulses.length} symbolic impulse${impulses.length === 1 ? "" : "s"}`
+    ? `; ${impulses.map((impulse) => `${impulse.label} at ${formatNumber(impulse.location)} (weight ${formatNumber(impulse.weight)})`).join("; ")}`
     : "";
   const labelSummary = labels.join(", ");
   const summary = `${domain}-time plot: ${labelSummary}; ${sampleCount} numerical sample${sampleCount === 1 ? "" : "s"}${impulseSummary}.`;
