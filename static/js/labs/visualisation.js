@@ -208,22 +208,25 @@ import {
     }
   }
 
-  function updatePlotInformation() {
+  function updatePlotInformation(selected) {
     const info = getSignalPlotDisplayInfo(plotCanvas);
+    const description = selected.map((entry) => entry.label).join(", ");
     if (!info) {
       setStatus(plotStatus, "No plot has been rendered yet.");
       return;
     }
-    if (info.simplified) {
+    if (info.originalSampleCount === 0) {
+      setStatus(plotStatus, `Rendered ${description}. Symbolic impulse shown without a finite sample amplitude.`, "success");
+    } else if (info.simplified) {
       setStatus(
         plotStatus,
-        `Display simplified for performance: ${info.displayedSampleCount.toLocaleString()} of ${info.originalSampleCount.toLocaleString()} numerical samples are drawn. Signal data is unchanged.`,
+        `Rendered ${description}. Display simplified for performance: ${info.displayedSampleCount.toLocaleString()} of ${info.originalSampleCount.toLocaleString()} numerical samples are drawn. Signal data is unchanged.`,
         "notice"
       );
     } else {
       setStatus(
         plotStatus,
-        `${info.originalSampleCount.toLocaleString()} numerical samples displayed without display reduction.`,
+        `Rendered ${description}. ${info.originalSampleCount.toLocaleString()} numerical samples displayed without display reduction.`,
         "success"
       );
     }
@@ -246,7 +249,7 @@ import {
       );
       plottedIds = selected.map((entry) => entry.id);
       setStatus(plotStatus, `Plot updated: ${selected.map((entry) => entry.label).join(", ")}.`, "success");
-      updatePlotInformation();
+      updatePlotInformation(selected);
       renderSignalList();
       updateSampleOptions(selected[0].id);
     } catch (error) {
