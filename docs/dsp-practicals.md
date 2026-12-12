@@ -3,7 +3,7 @@
 ## Document status
 
 - **Status:** Part 1 scope adopted; Signal Generation and Signal Operations calculation contracts documented.
-- **Implementation status:** Signal Generation and Signal Operations calculation layers implemented; practical UI and visualisation integration not started.
+- **Implementation status:** Signal Generation and Signal Operations calculation layers implemented; Signal Visualisation renderer in progress; practical UI integration not started.
 - **Audience:** Future contributors implementing the frontend DSP practicals.
 - **Normative language:** "Must" and "must not" describe requirements. "Should" describes a strong recommendation. Anything marked "open decision" must be settled before the affected behaviour is implemented.
 - **Scope:** This document defines the agreed Part 1 boundaries and the implementation contracts for Signal Generation and Signal Operations. It is not permission to expand the practicals into later CSC 311 topics.
@@ -108,6 +108,54 @@ The initial visualisation capabilities are:
 
 Visualisation consumes signal data. It must not implement signal generation or signal-operation mathematics.
 
+### 1.3.1 Signal Visualisation calculation and rendering contract
+
+The visualisation layer consumes the shared signal objects defined in section 3. It does not generate, transform, interpolate, or otherwise modify signal samples.
+
+#### Charting library
+
+Use **Chart.js 4.6.3** for the initial renderer. It provides responsive Canvas charts, linear axes, legends, tooltips, and a plugin API. Its built-in min/max decimation is limited to line datasets, so discrete stem rendering uses a small Plottwist-owned display decimator. Only the Chart.js components required by this visualiser should be registered; do not add a second charting library or a time-axis adapter.
+
+- [Chart.js documentation](https://www.chartjs.org/docs/latest/)
+- [Responsive charts](https://www.chartjs.org/docs/latest/configuration/responsive.html)
+- [Data decimation](https://www.chartjs.org/docs/latest/configuration/decimation.html)
+- [Plugin API](https://www.chartjs.org/docs/latest/developers/plugins.html)
+
+Chart.js is a rendering dependency only. It must not be imported by signal generation or signal operations modules.
+
+#### Plot types and compatibility
+
+- Continuous numerical signals render as straight line plots against their actual continuous coordinates. Do not use curve smoothing.
+- Discrete numerical signals render as stem plots: each sample has a vertical stem from zero to its value and a marker at the sample coordinate.
+- A plot contains signals from one domain only. Continuous and discrete signals cannot be overlaid.
+- Continuous signals may use different valid uniform grids. Discrete signals may represent different integer-index ranges. Overlay uses each signal's own coordinates on the shared linear x-axis; it does not interpolate, resample, or align samples.
+- A symbolic continuous impulse may be plotted alone or overlaid with continuous numerical signals. A discrete impulse is an ordinary numerical sequence and uses the stem renderer.
+- Separate plots are separate chart instances. A chart instance must be destroyed before its canvas is reused.
+
+#### Axes, legends, and interaction
+
+- The horizontal axis is labelled `t (s)` for continuous signals and `n` for discrete signals. The vertical axis is labelled `Amplitude` unless the caller supplies a clearer label.
+- The zero level must remain visible because it is the stem baseline and the reference for signal polarity.
+- Each signal receives a distinct, consistent series style. Legends identify the supplied signal labels; absent labels use stable generated names.
+- Tooltips identify the signal and report the actual coordinate and sample value.
+- Charts resize with their containing layout. The canvas must have a dedicated, relatively positioned responsive container.
+- Initial rendering disables animation to reduce CPU use and avoid unnecessary motion on low-resource devices.
+- The canvas exposes an accessible text label describing the plot. The surrounding practical UI remains responsible for explanatory text and any tabular sample inspection.
+
+#### Symbolic continuous-time impulse
+
+A symbolic impulse is not converted to a finite sample or assigned a finite peak amplitude. Render it as a vertical arrow from the zero axis, with direction indicating the sign of its weight and an adjacent label identifying its location and weight. The arrow length is diagrammatic and must not be interpreted as a measured amplitude. When impulses are present, the finite y-axis range must leave room on both sides of zero for the arrows.
+
+#### Large datasets
+
+- Continuous line datasets use Chart.js min/max decimation when needed. The original signal object and its sample arrays remain unchanged.
+- Discrete stem datasets use display-only min/max bucket reduction when the sample count exceeds the current canvas display budget. Preserve the first/last samples and local minima/maxima in each bucket. The original sequence remains unchanged.
+- When display reduction occurs, the UI must disclose that the plot is simplified and report the original and displayed sample counts. This is a rendering optimisation, not a signal operation.
+- No zoom/pan plugin, signal export, frequency-domain display, or interactive signal editing is included in this initial visualisation phase.
+
+#### Module boundary
+
+The pure plot-model preparation and display-decimation functions must be testable in Node without a DOM or Canvas. The Chart.js adapter owns chart creation, responsive rendering, plugin drawing, and chart destruction. The practical UI and module registry will integrate the renderer in a later phase.
 ### 1.4 Topics outside Part 1
 
 The following are not part of these three initial module families:
