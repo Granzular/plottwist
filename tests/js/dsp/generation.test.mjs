@@ -8,7 +8,7 @@ import {
   generateCosine,
   generateExponential,
   generateSquare,
-} from "../../../static/js/dsp/generation.js";
+} from "../../../static/js/dsp/generation/index.js";
 
 const close = (actual, expected, tolerance = 1e-9) => {
   assert.ok(Math.abs(actual - expected) <= tolerance, `Expected ${actual} to be within ${tolerance} of ${expected}`);
@@ -137,4 +137,58 @@ test("generated numerical signals are accepted by the shared signal contract", (
   assert.equal(signal.axis.symbol, "n");
   assert.equal(signal.axis.unit, "sample");
   assert.equal(signal.samples.length, signal.axis.coordinates.length);
+});
+
+
+test("step and ramp also generate continuous-time samples", () => {
+  const step = generateStep({
+    domain: "continuous", start: -1, end: 1, step: 0.5, amplitude: 3, origin: 0,
+  });
+  assert.deepEqual(step.samples, [0, 0, 3, 3, 3]);
+
+  const ramp = generateRamp({
+    domain: "continuous", start: -1, end: 1, step: 0.5, slope: 2, origin: 0,
+  });
+  assert.deepEqual(ramp.samples, [0, 0, 0, 1, 2]);
+});
+
+test("sine and cosine also generate discrete-time sequences", () => {
+  const sine = generateSine({
+    domain: "discrete", start: 0, end: 2, amplitude: 1, frequency: 0.25, phase: 0, offset: 0,
+  });
+  close(sine.samples[0], 0);
+  close(sine.samples[1], 1);
+  close(sine.samples[2], 0);
+
+  const cosine = generateCosine({
+    domain: "discrete", start: 0, end: 2, amplitude: 1, frequency: 0.25, phase: 0, offset: 0,
+  });
+  close(cosine.samples[0], 1);
+  close(cosine.samples[1], 0);
+  close(cosine.samples[2], -1);
+});
+
+test("exponential and square also generate continuous and discrete forms", () => {
+  const exponential = generateExponential({
+    domain: "continuous", start: 0, end: 1, step: 0.5,
+    amplitude: 1, rate: Math.log(2), origin: 0,
+  });
+  close(exponential.samples[0], 1);
+  close(exponential.samples[1], Math.sqrt(2));
+  close(exponential.samples[2], 2);
+
+  const square = generateSquare({
+    domain: "discrete", start: 0, end: 3, amplitude: 2, frequency: 0.25, phase: 0,
+  });
+  assert.deepEqual(square.samples, [2, 2, -2, -2]);
+});
+
+test("generator inputs are not mutated", () => {
+  const options = {
+    domain: "continuous", start: 0, end: 1, step: 0.5,
+    amplitude: 2, frequency: 1, phase: 0, offset: 1,
+  };
+  const original = structuredClone(options);
+  generateSine(options);
+  assert.deepEqual(options, original);
 });
