@@ -237,14 +237,14 @@ import {
     }
 
     try {
+      plotEmpty.hidden = true;
+      plotCanvas.hidden = false;
       renderSignalPlot(
         plotCanvas,
         selected.map((entry) => entry.signal),
         { labels: selected.map((entry) => entry.label) }
       );
       plottedIds = selected.map((entry) => entry.id);
-      plotEmpty.hidden = true;
-      plotCanvas.hidden = false;
       setStatus(plotStatus, `Plot updated: ${selected.map((entry) => entry.label).join(", ")}.`, "success");
       updatePlotInformation();
       renderSignalList();
