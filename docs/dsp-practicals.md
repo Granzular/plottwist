@@ -536,7 +536,7 @@ Do not create a class hierarchy, generic operation pipeline, plugin registry, or
 
 ### Test execution
 
-Use Node's built-in test runner and assertions; do not add a test framework dependency for this calculation layer. The repository currently does not declare JavaScript as an ES-module package, so confirm the supported Node version and choose an explicit ESM test invocation/configuration before adding tests. Do not silently change the package-wide module mode if that would affect existing scripts. The test command and any minimal package configuration change must be documented with the implementation.
+Use Node 22's built-in test runner and assertions; do not add a test framework dependency for this calculation layer. The repository does not declare JavaScript as an ES-module package, so keep the package-wide module mode unchanged and invoke the tests with Node's `--experimental-default-type=module` flag. The dedicated GitHub Actions workflow runs: `node --experimental-default-type=module --test tests/js/dsp/*.test.mjs tests/js/dsp/operations/*.test.mjs`.
 
 The first test pass should cover the shared contract and all eight operations before any practical UI or visualisation integration begins.
 
@@ -570,6 +570,9 @@ Do not begin UI integration before the calculation contract and operation tests 
 - [x] Continuous-grid absolute/relative tolerance and lattice comparison method documented.
 - [x] Signal Operations module grouping and public entry point documented.
 - [x] Calculation-only test layout and acceptance coverage documented.
+- [x] Shared signal contract and eight Signal Operations functions implemented as browser-native ES modules.
+- [x] Node 22 test suite added for contract validation and operation behaviour.
+- [x] Dedicated GitHub Actions workflow added for DSP JavaScript tests.
 
 ### Limitations and open decisions
 
@@ -581,4 +584,4 @@ Do not begin UI integration before the calculation contract and operation tests 
 
 ### Next direction
 
-The shared data contract, operation signatures, coordinate tolerance, module grouping, and acceptance-test structure are specified. Discrete `scaleTime` requires an explicit `"expand"` or `"compress"` mode; continuous `scaleTime` uses the two-argument form. The current phase implements the shared contract and Signal Operations functions with tests. Keep this phase calculation-only; do not begin practical UI or visualisation integration. Any further deviation must be reviewed and documented first.
+The shared data contract, operation signatures, coordinate tolerance, module grouping, and acceptance-test structure are specified. Discrete `scaleTime` requires an explicit `"expand"` or `"compress"` mode; continuous `scaleTime` uses the two-argument form. The shared contract and Signal Operations functions have been implemented with tests. The implementation remains calculation-only; practical UI and visualisation integration have not started. CI verification is pending. Any further deviation must be reviewed and documented first.
