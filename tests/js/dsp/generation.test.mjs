@@ -192,3 +192,27 @@ test("generator inputs are not mutated", () => {
   generateSine(options);
   assert.deepEqual(options, original);
 });
+
+
+test("discrete generation accepts a one-index inclusive interval", () => {
+  const step = generateStep({
+    domain: "discrete", start: 4, end: 4, amplitude: 3, origin: 4,
+  });
+  assert.deepEqual(step.axis.coordinates, [4]);
+  assert.deepEqual(step.samples, [3]);
+
+  const impulse = generateImpulse({
+    domain: "discrete", start: -2, end: -2, location: -2, weight: 5,
+  });
+  assert.deepEqual(impulse.axis.coordinates, [-2]);
+  assert.deepEqual(impulse.samples, [5]);
+});
+
+test("continuous generation still requires at least two samples", () => {
+  assert.throws(
+    () => generateStep({
+      domain: "continuous", start: 1, end: 1, step: 0.1, amplitude: 1, origin: 1,
+    }),
+    RangeError
+  );
+});
