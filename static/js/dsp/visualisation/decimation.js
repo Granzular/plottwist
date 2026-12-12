@@ -6,8 +6,6 @@ export function decimateStemPoints(points, maximumPoints) {
     throw new RangeError("Maximum stem points must be a safe integer of at least four.");
   }
 
-  if (points.length <= maximumPoints) return points.slice();
-
   for (let index = 0; index < points.length; index += 1) {
     const point = points[index];
     if (
@@ -24,6 +22,8 @@ export function decimateStemPoints(points, maximumPoints) {
       throw new RangeError("Stem point coordinates must be strictly increasing.");
     }
   }
+
+  if (points.length <= maximumPoints) return points.slice();
 
   const bucketCount = Math.max(1, Math.floor((maximumPoints - 2) / 2));
   const bucketSize = Math.ceil(points.length / bucketCount);
