@@ -31,8 +31,11 @@ function readGrid(options, generatorName) {
   assertFiniteNumber(options.start, "Start");
   assertFiniteNumber(options.end, "End");
 
-  if (options.end <= options.start) {
-    throw new RangeError("End must be greater than start.");
+  if (options.domain === "continuous" && options.end <= options.start) {
+    throw new RangeError("Continuous-time end must be greater than start.");
+  }
+  if (options.domain === "discrete" && options.end < options.start) {
+    throw new RangeError("Discrete-time end must not be less than start.");
   }
 
   let coordinates;
@@ -53,7 +56,7 @@ function readGrid(options, generatorName) {
     }
 
     const length = nearestIntervalCount + 1;
-    assertLength(length);
+    assertLength(length, 2);
     coordinates = Array.from({ length }, (_, index) => options.start + index * options.step);
     coordinates[length - 1] = options.end;
     axis = { symbol: "t", unit: "s", coordinates };
@@ -65,7 +68,7 @@ function readGrid(options, generatorName) {
       throw new RangeError("Discrete-time start and end must be safe integers.");
     }
     const length = options.end - options.start + 1;
-    assertLength(length);
+    assertLength(length, 1);
     coordinates = Array.from({ length }, (_, index) => options.start + index);
     axis = { symbol: "n", unit: "sample", coordinates };
   }
@@ -73,9 +76,9 @@ function readGrid(options, generatorName) {
   return { domain: options.domain, axis };
 }
 
-function assertLength(length) {
-  if (!Number.isSafeInteger(length) || length < 2 || length > MAX_SIGNAL_LENGTH) {
-    throw new RangeError("Generated signal length must be between 2 and 1000000 samples.");
+function assertLength(length, minimum) {
+  if (!Number.isSafeInteger(length) || length < minimum || length > MAX_SIGNAL_LENGTH) {
+    throw new RangeError(`Generated signal length must be between ${minimum} and 1000000 samples.`);
   }
 }
 
