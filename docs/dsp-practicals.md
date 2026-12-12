@@ -783,3 +783,25 @@ sendSignalsToVisualisation(
 ### 12.7 Next direction
 
 Implement the student-facing Generation and Operations workflows as the producers of this shared contract. Generation must be able to send its generated signal to Operations or directly to Visualisation. Operations must consume generated input, produce its operation result using the existing calculation API, and send that exact result to Visualisation. Do not add a second signal format, duplicate calculations in the UI, or connect any of these workflows to the original MATLAB workspace.
+
+
+## 13. Integrated three-experiment workflow
+
+The three student-facing experiments are coordinated components of one practical workflow, not disconnected pages and not a later integration phase:
+
+`Signal Generation → Signal Operations → Signal Visualisation`
+
+The direct `Signal Generation → Signal Visualisation` path is also supported. The integrated workspace is a single page with three clearly identified experiment sections. A single page-memory collection owns the signal objects. Generation appends validated outputs; Operations selects one or two entries, invokes the existing pure operation functions, and appends each derived result; Visualisation plots any collection entry. Derived outputs remain eligible for further operations. No JSON serialization, session storage, database, server execution, or cross-page transfer is used.
+
+### Component boundaries
+- Generation owns generator selection, domain and sampling parameters, and calls the seven functions exported by `static/js/dsp/generation/index.js`.
+- Operations owns signal selection and operation parameters, and calls the eight functions exported by `static/js/dsp/operations/index.js`. Discrete time scaling explicitly selects expansion or compression; continuous scaling uses the existing two-argument API.
+- Visualisation owns plot selection, comparison, chart lifecycle and numerical inspection. It consumes the exact signal objects in the shared collection and does not generate or transform signals.
+- The shared collection is page-local state. Refresh/navigation clears it. It is not connected to the MATLAB workspace or backend execution.
+- `static/js/labs/signal-transfer.js` is legacy from the earlier disconnected-page design and is not used by the integrated workspace.
+
+### Implementation status and limitations
+- Implemented in this branch: integrated single-page UI, seven generator controls, eight operation controls, derived-result chaining, direct plotting, multi-signal comparison, symbolic impulse rendering, numerical sample inspection (first 100 samples), remove/clear actions, responsive styling and live status feedback.
+- Existing pure DSP calculation modules and Chart.js renderer remain the source of calculations and plotting.
+- No persistence, export, zoom/pan, frequency-domain analysis, interpolation, arbitrary student-defined operations, MATLAB workspace integration, or server-side calculation is included.
+- Browser verification and Django test investigation remain outstanding. Node DSP tests and static bundle build must pass in CI before release.
