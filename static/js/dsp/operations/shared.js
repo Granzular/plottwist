@@ -10,8 +10,8 @@ export function assertFiniteOutput(values, name) {
 }
 
 export function assertOutputLength(length, name = "Operation output") {
-  if (!Number.isSafeInteger(length) || length < 0 || length > 0xffffffff) {
-    throw new RangeError(`${name} exceeds the supported JavaScript array length.`);
+  if (!Number.isSafeInteger(length) || length < 0 || length > 1_000_000) {
+    throw new RangeError(`${name} exceeds the supported result length (maximum 1000000).`);
   }
 }
 
