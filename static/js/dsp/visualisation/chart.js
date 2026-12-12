@@ -93,6 +93,21 @@ const stemPlugin = {
   },
 };
 
+const displayInfoPlugin = {
+  id: "dspDisplayInfo",
+
+  afterDatasetsUpdate(chart) {
+    const datasets = chart.data.datasets.filter((dataset) => Array.isArray(dataset.dspSourceData));
+    const originalSampleCount = datasets.reduce((total, dataset) => total + dataset.dspSourceData.length, 0);
+    const displayedSampleCount = datasets.reduce((total, dataset) => total + dataset.data.length, 0);
+    chart.$dspVisualisation = {
+      originalSampleCount,
+      displayedSampleCount,
+      simplified: displayedSampleCount < originalSampleCount,
+    };
+  },
+};
+
 const impulsePlugin = {
   id: "dspImpulseRenderer",
 
@@ -157,6 +172,7 @@ function buildDatasets(model) {
         type: "scatter",
         label: dataset.label,
         data: dataset.data,
+        dspSourceData: dataset.data,
         dspStem: true,
         dspStemSource: dataset.data,
         borderColor: color,
@@ -171,6 +187,7 @@ function buildDatasets(model) {
       type: "line",
       label: dataset.label,
       data: dataset.data,
+      dspSourceData: dataset.data,
       borderColor: color,
       backgroundColor: color,
       borderWidth: 2,
@@ -213,7 +230,7 @@ export function renderSignalPlot(canvas, signals, options = {}) {
   const chart = new Chart(canvas, {
     type: model.domain === "continuous" ? "line" : "scatter",
     data: { datasets },
-    plugins: [stemPlugin, impulsePlugin],
+    plugins: [stemPlugin, displayInfoPlugin, impulsePlugin],
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -284,13 +301,22 @@ export function renderSignalPlot(canvas, signals, options = {}) {
   return chart;
 }
 
+function resolveChart(target) {
+  if (!target) return null;
+  if (typeof target.destroy === "function") return target;
+  if (typeof target.getContext === "function") return chartInstances.get(target) ?? null;
+  return null;
+}
+
+export function getSignalPlotDisplayInfo(target) {
+  const chart = resolveChart(target);
+  return chart?.$dspVisualisation
+    ? { ...chart.$dspVisualisation }
+    : null;
+}
+
 export function destroySignalPlot(target) {
-  if (!target) return;
-  const chart = typeof target.destroy === "function"
-    ? target
-    : typeof target.getContext === "function"
-      ? chartInstances.get(target)
-      : null;
+  const chart = resolveChart(target);
   if (!chart) return;
   chart.destroy();
   if (chart.canvas) chartInstances.delete(chart.canvas);
