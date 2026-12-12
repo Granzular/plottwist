@@ -109,3 +109,15 @@ html[data-theme="dark"] .lab-choice[aria-current="true"] .lab-select-button { co
     .lab-choice, .lab-select-button { transition: none; }
     .lab-choice[aria-current="true"] .lab-select-button span { transform: none; }
 }
+
+.lab-choice-action { flex-direction: column; align-items: stretch; gap: .5rem; }
+.lab-open-link {
+    display: inline-flex; justify-content: flex-end; align-items: center; min-height: 30px;
+    color: var(--color-accent); font-size: .7rem; font-weight: 650;
+    text-decoration: underline; text-underline-offset: 3px;
+}
+.lab-open-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+@media (max-width: 760px) {
+    .lab-choice-action { gap: .25rem; }
+    .lab-open-link { justify-content: center; }
+}

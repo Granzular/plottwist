@@ -19,6 +19,7 @@ urlpatterns = [
     path('account/verify/<str:purpose>/resend/', accounts.resend, name='resend_account_code'),
     path('workspace/', views.home, name='home'),
     path('labs/', TemplateView.as_view(template_name='core/labs/index.html'), name='labs'),
+    path('labs/visualisation/', TemplateView.as_view(template_name='core/labs/visualisation.html'), name='signal_visualisation'),
     path('workspaces/', workspaces.workspace_list, name='workspace_list'),
     path('workspaces/save/', workspaces.workspace_save, name='workspace_save'),
     path('workspaces/<int:workspace_id>/', workspaces.workspace_detail, name='workspace_detail'),
