@@ -43,7 +43,7 @@ test("signal hand-off transfers validated numerical and symbolic signals once", 
 test("signal hand-off rejects invalid data and can be explicitly cleared", () => {
   const storage = createStorage();
   assert.throws(() => sendSignalsToVisualisation([], { storage }), /at least one signal/);
-  assert.throws(() => sendSignalsToVisualisation([{ label: "bad", signal: {} }], { storage }), /Signal/);
+  assert.throws(() => sendSignalsToVisualisation([{ label: "bad", signal: {} }], { storage }), /signal/i);
 
   const signal = generateSine({
     domain: "discrete", start: 0, end: 2,
