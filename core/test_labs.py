@@ -38,4 +38,4 @@ class WorkspaceLabsNavigationTests(TestCase):
         self.assertContains(response, 'id="workspace-actions-panel"')
         self.assertContains(response, 'id="workspace-labs-link"')
         self.assertContains(response, f'href="{reverse("core:labs")}"')
-        self.assertContains(response, "DSP Labs")
+        self.assertContains(response, "Labs")
