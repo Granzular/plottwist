@@ -55,9 +55,9 @@ Common sampling options:
 | Domain | Required fields | Rules |
 |---|---|---|
 | Continuous | `domain: "continuous"`, `start`, `end`, `step` | All values are finite; `end > start`; `step > 0`; the interval must contain a whole number of steps. Both endpoints are included. |
-| Discrete | `domain: "discrete"`, `start`, `end` | Start and end are safe integers; `end > start`; every integer index from start through end is included. A `step` option is invalid. |
+| Discrete | `domain: "discrete"`, `start`, `end` | Start and end are safe integers; `end >= start`; every integer index from start through end is included, so a one-sample sequence is valid. A `step` option is invalid. |
 
-Generated numerical signals contain between 2 and 1,000,000 samples. Continuous coordinates are constructed uniformly from the supplied start and step, with the aligned end as the final coordinate. Discrete coordinates are integer indices. Invalid or non-aligned grids are rejected; generators do not silently truncate or extend the requested interval.
+Generated continuous numerical signals contain between 2 and 1,000,000 samples; discrete numerical signals contain between 1 and 1,000,000 samples. Continuous coordinates are constructed uniformly from the supplied start and step, with the aligned end as the final coordinate. Discrete coordinates are integer indices. Invalid or non-aligned grids are rejected; generators do not silently truncate or extend the requested interval.
 
 The public functions and mathematical definitions are:
 
