@@ -6,7 +6,7 @@
     const descriptions = {
         generation: "Generation of Basic Signals selected. The experiment covers impulse, step, ramp, sine, cosine, exponential, and square signals.",
         operations: "Operations on Discrete-Time Signals selected. The experiment covers amplitude scaling and shifting, addition, subtraction, multiplication, time shifting, reversal, and integer-factor time scaling.",
-        visualisation: "Visualisation and Representation of Signals selected. The experiment covers continuous-time line plots, discrete-time stem plots, and compatible signal overlays."
+        visualisation: "Visualisation and Representation of Signals selected. Its interactive workspace is available through the Open experiment link."
     };
 
     choices.forEach((choice) => {
@@ -25,7 +25,7 @@
             });
             status.classList.add("is-selected");
             status.querySelector("span:last-child").textContent =
-                descriptions[selected] + " The interactive experiment workspace is the next integration step.";
+                descriptions[selected];
         });
     });
 })();
