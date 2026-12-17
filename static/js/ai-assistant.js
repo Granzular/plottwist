@@ -18,7 +18,12 @@
     const authenticated = trigger.dataset.authenticated === 'true';
     const userId = trigger.dataset.userId || '';
     const loginUrl = trigger.dataset.loginUrl || '/account/login/';
-    const storageKey = userId ? `plottwist.ai-assistant.v1.${userId}` : '';
+    const legacyStorageKey = userId ? `plottwist.ai-assistant.v1.${userId}` : '';
+    const workspaceIdInput = document.querySelector('#workspace-id');
+    let activeWorkspaceId = workspaceIdInput?.value || 'draft';
+    const storageKeyFor = id => userId
+        ? `plottwist.ai-assistant.v2.${userId}.${id || 'draft'}` : '';
+    let storageKey = storageKeyFor(activeWorkspaceId);
     const maxQuestion = 8000;
     const maxCode = 24000;
     let returnFocus = null;
@@ -77,20 +82,56 @@
     };
 
     const restore = () => {
+        question.value = '';
+        clearSolution();
+        setStatus('');
         if (!authenticated || !storageKey) return;
         try {
-            const raw = localStorage.getItem(storageKey);
+            let raw = localStorage.getItem(storageKey);
+            // Preserve the existing user-level assistant state as the unsaved workspace.
+            if (!raw && activeWorkspaceId === 'draft' && legacyStorageKey) {
+                raw = localStorage.getItem(legacyStorageKey);
+                if (raw) {
+                    localStorage.setItem(storageKey, raw);
+                    localStorage.removeItem(legacyStorageKey);
+                }
+            }
             if (!raw) return;
             const parsed = JSON.parse(raw);
             if (!validState(parsed)) throw new Error('Invalid assistant state');
             question.value = parsed.question;
             if (parsed.solution) renderSolution(parsed.solution);
         } catch {
-            try { localStorage.removeItem(storageKey); } catch { /* Ignore unavailable storage. */ }
+            try {
+                localStorage.removeItem(storageKey);
+                if (activeWorkspaceId === 'draft') localStorage.removeItem(legacyStorageKey);
+            } catch { /* Ignore unavailable storage. */ }
             question.value = '';
             clearSolution();
         }
     };
+
+    document.addEventListener('plottwist:workspace-changed', event => {
+        if (!authenticated || !userId) return;
+        persist();
+        const previousWorkspaceId = activeWorkspaceId;
+        const previousState = (() => {
+            try { return localStorage.getItem(storageKey); } catch { return null; }
+        })();
+        activeWorkspaceId = String(event.detail?.workspaceId || 'draft');
+        storageKey = storageKeyFor(activeWorkspaceId);
+        try {
+            // The first save promotes the unsaved conversation into the new workspace.
+            if (!localStorage.getItem(storageKey)
+                    && previousWorkspaceId === 'draft'
+                    && activeWorkspaceId !== 'draft'
+                    && previousState) {
+                localStorage.setItem(storageKey, previousState);
+                localStorage.removeItem(storageKeyFor('draft'));
+            }
+        } catch { /* Keep the current interaction usable if storage is unavailable. */ }
+        restore();
+    });
 
     const setStatus = (message, kind = 'info') => {
         status.textContent = message;
