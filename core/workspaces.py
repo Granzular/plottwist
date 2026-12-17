@@ -179,3 +179,80 @@ def workspace_delete(request, workspace_id):
         raise Http404("Workspace not found.")
     workspace.delete()
     return JsonResponse({"deleted": True})
+
+
+
+_ASSISTANT_MAX_QUESTION_CHARS = 8000
+_ASSISTANT_MAX_CODE_CHARS = 24000
+_ASSISTANT_MAX_EXPLANATION_CHARS = 5000
+_ASSISTANT_MAX_NOTES = 8
+_ASSISTANT_MAX_NOTE_CHARS = 500
+
+
+def _valid_assistant_state(payload):
+    if not isinstance(payload, dict) or set(payload) != {"question", "solution"}:
+        return False
+    question = payload["question"]
+    solution = payload["solution"]
+    if not isinstance(question, str) or len(question) > _ASSISTANT_MAX_QUESTION_CHARS:
+        return False
+    if solution is None:
+        return True
+    if not isinstance(solution, dict) or set(solution) != {"matlab_code", "explanation", "notes"}:
+        return False
+    code = solution["matlab_code"]
+    explanation = solution["explanation"]
+    notes = solution["notes"]
+    return (
+        isinstance(code, str) and len(code) <= _ASSISTANT_MAX_CODE_CHARS
+        and isinstance(explanation, str) and len(explanation) <= _ASSISTANT_MAX_EXPLANATION_CHARS
+        and isinstance(notes, list) and len(notes) <= _ASSISTANT_MAX_NOTES
+        and all(isinstance(note, str) and len(note) <= _ASSISTANT_MAX_NOTE_CHARS for note in notes)
+    )
+
+
+@login_required
+@require_GET
+def workspace_assistant_state(request, workspace_id):
+    from .models import WorkspaceAssistantState
+
+    try:
+        workspace = Workspace.objects.get(pk=workspace_id, user=request.user)
+    except (Workspace.DoesNotExist, ValueError):
+        raise Http404("Workspace not found.")
+    state = WorkspaceAssistantState.objects.filter(workspace=workspace).first()
+    response = JsonResponse({
+        "exists": state is not None,
+        "question": state.question if state else "",
+        "solution": state.solution if state else None,
+    })
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
+@login_required
+@require_POST
+def workspace_assistant_state_save(request, workspace_id):
+    from .models import WorkspaceAssistantState
+
+    payload = _payload(request)
+    if payload is None or not _valid_assistant_state(payload):
+        return JsonResponse({"error": "Invalid assistant state."}, status=400)
+    try:
+        workspace = Workspace.objects.get(pk=workspace_id, user=request.user)
+    except (Workspace.DoesNotExist, ValueError):
+        raise Http404("Workspace not found.")
+    state, _ = WorkspaceAssistantState.objects.update_or_create(
+        workspace=workspace,
+        defaults={"question": payload["question"], "solution": payload["solution"]},
+    )
+    response = JsonResponse({
+        "saved": True,
+        "question": state.question,
+        "solution": state.solution,
+        "updated_at": state.updated_at.isoformat(),
+    })
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response

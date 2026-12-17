@@ -358,7 +358,7 @@ hljs.registerLanguage("python", python);
 
             workspaceId.value = String(data.id);
             document.dispatchEvent(new CustomEvent('plottwist:workspace-changed', {
-                detail: {workspaceId: workspaceId.value},
+                detail: {workspaceId: workspaceId.value, action: 'restore'},
             }));
             currentWorkspaceName = data.name;
             workspaceName.value = data.name;
@@ -430,7 +430,7 @@ hljs.registerLanguage("python", python);
             });
             workspaceId.value = String(data.id);
             document.dispatchEvent(new CustomEvent('plottwist:workspace-changed', {
-                detail: {workspaceId: workspaceId.value},
+                detail: {workspaceId: workspaceId.value, action: 'save'},
             }));
             currentWorkspaceName = data.name;
             workspaceName.value = data.name;

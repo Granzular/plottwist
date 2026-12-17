@@ -18,6 +18,7 @@
     const authenticated = trigger.dataset.authenticated === 'true';
     const userId = trigger.dataset.userId || '';
     const loginUrl = trigger.dataset.loginUrl || '/account/login/';
+    const stateUrl = trigger.dataset.stateUrl || '';
     const legacyStorageKey = userId ? `plottwist.ai-assistant.v1.${userId}` : '';
     const workspaceIdInput = document.querySelector('#workspace-id');
     let activeWorkspaceId = workspaceIdInput?.value || 'draft';
@@ -40,6 +41,43 @@
             && value.solution.notes.every(note => typeof note === 'string' && note.length <= 500)
         ));
 
+    let syncTimer = null;
+    let syncSequence = 0;
+    const serverUrlFor = id => stateUrl && id && id !== 'draft'
+        ? stateUrl.replace(/0\/$/, String(id) + '/') : '';
+
+    const sendServerState = async (id, state) => {
+        const url = serverUrlFor(id);
+        if (!url) return false;
+        const response = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrf,
+            },
+            body: JSON.stringify({question: state.question, solution: state.solution}),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Assistant state could not be saved.');
+        return true;
+    };
+
+    const scheduleServerSync = state => {
+        if (!serverUrlFor(activeWorkspaceId)) return;
+        const sequence = ++syncSequence;
+        window.clearTimeout(syncTimer);
+        syncTimer = window.setTimeout(async () => {
+            if (sequence !== syncSequence) return;
+            try {
+                await sendServerState(activeWorkspaceId, state);
+            } catch {
+                // Keep the local copy; the next interaction or workspace visit retries.
+            }
+        }, 400);
+    };
+
     const persist = () => {
         if (!authenticated || !storageKey) return;
         const state = {
@@ -48,6 +86,7 @@
             solution: currentSolution,
         };
         try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch { /* Session remains usable. */ }
+        scheduleServerSync(state);
     };
 
     let currentSolution = null;
@@ -111,25 +150,73 @@
         }
     };
 
-    document.addEventListener('plottwist:workspace-changed', event => {
+    const applyServerState = state => {
+        question.value = state.question || '';
+        clearSolution();
+        if (state.solution) renderSolution(state.solution);
+        setStatus('');
+    };
+
+    const restoreServerState = async id => {
+        const sequence = ++syncSequence;
+        const url = serverUrlFor(id);
+        if (!url) return;
+        setStatus('Loading assistant state…');
+        try {
+            const response = await fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}});
+            if (!response.ok) throw new Error('Assistant state could not be loaded.');
+            const data = await response.json();
+            if (sequence !== syncSequence || activeWorkspaceId !== id) return;
+            let state = {question: data.question || '', solution: data.solution || null};
+            if (!data.exists) {
+                // One-time migration of an existing browser-local workspace state.
+                try {
+                    const cached = JSON.parse(localStorage.getItem(storageKey) || 'null');
+                    if (validState(cached)) {
+                        state = {question: cached.question, solution: cached.solution};
+                        await sendServerState(id, state);
+                    }
+                } catch { /* A missing or invalid local copy is not fatal. */ }
+            }
+            if (sequence !== syncSequence || activeWorkspaceId !== id) return;
+            applyServerState(state);
+            try {
+                localStorage.setItem(storageKey, JSON.stringify({...state, version: 1}));
+            } catch { /* Server remains authoritative for saved workspaces. */ }
+        } catch (error) {
+            if (sequence !== syncSequence || activeWorkspaceId !== id) return;
+            // Preserve a usable cached state when the network is unavailable.
+            restore();
+            setStatus('Could not synchronize assistant state. Showing the saved browser copy.', 'error');
+        }
+    };
+
+    document.addEventListener('plottwist:workspace-changed', async event => {
         if (!authenticated || !userId) return;
-        persist();
         const previousWorkspaceId = activeWorkspaceId;
-        const previousState = (() => {
-            try { return localStorage.getItem(storageKey); } catch { return null; }
-        })();
+        const previousState = {
+            question: question.value,
+            solution: currentSolution,
+        };
+        persist();
         activeWorkspaceId = String(event.detail?.workspaceId || 'draft');
         storageKey = storageKeyFor(activeWorkspaceId);
-        try {
-            // The first save promotes the unsaved conversation into the new workspace.
-            if (!localStorage.getItem(storageKey)
-                    && previousWorkspaceId === 'draft'
-                    && activeWorkspaceId !== 'draft'
-                    && previousState) {
-                localStorage.setItem(storageKey, previousState);
-                localStorage.removeItem(storageKeyFor('draft'));
+        const action = event.detail?.action;
+        if (action === 'save' && previousWorkspaceId === 'draft' && activeWorkspaceId !== 'draft') {
+            try {
+                await sendServerState(activeWorkspaceId, previousState);
+                try { localStorage.removeItem(storageKeyFor('draft')); } catch { /* Ignore storage errors. */ }
+                applyServerState(previousState);
+            } catch {
+                try { localStorage.setItem(storageKey, JSON.stringify({...previousState, version: 1})); } catch { /* Ignore storage errors. */ }
+                setStatus('Assistant state is saved in this browser but could not reach the server.', 'error');
             }
-        } catch { /* Keep the current interaction usable if storage is unavailable. */ }
+            return;
+        }
+        if (action === 'restore' && activeWorkspaceId !== 'draft') {
+            await restoreServerState(activeWorkspaceId);
+            return;
+        }
         restore();
     });
 

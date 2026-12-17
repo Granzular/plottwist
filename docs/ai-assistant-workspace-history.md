@@ -1,32 +1,30 @@
-# Workspace-specific AI assistant state
+# Workspace-specific AI assistant persistence
 
 ## Behaviour
+- Every saved workspace has one associated AI assistant state.
+- The stored state retains the latest question and generated solution, matching the current assistant UI. It is not a multi-turn transcript.
+- Switching workspaces loads that workspace's state from Django.
+- New workspace creation promotes the unsaved draft state to the newly created workspace.
+- Editing the question clears its previous solution, and the cleared state is synchronized.
+- The database is authoritative for saved workspaces. Browser storage remains a draft/offline fallback and supports migration of previously saved browser-local states.
 
-- Each saved workspace has a separate AI assistant state.
-- Switching to a saved workspace restores the question and generated solution last stored for that workspace.
-- Saving a new workspace promotes the current unsaved assistant state to that workspace's ID.
-- An unsaved workspace uses a separate draft state.
-- Editing the question clears its previous solution, matching the existing assistant behaviour.
+## Data model
+`WorkspaceAssistantState` has a one-to-one relationship with `Workspace`. It stores the question, nullable structured solution JSON, and update timestamp. Deleting a workspace cascades to its assistant state.
 
-## Persistence and scope
+## API and security
+- `GET /workspaces/<id>/assistant/` returns the saved state or an empty state.
+- `POST /workspaces/<id>/assistant/` creates or replaces the state.
+- Both endpoints require authentication and filter the workspace by the current user. Foreign workspace IDs return 404.
+- State fields and sizes are validated server-side. Responses are private and non-cacheable; writes remain protected by Django CSRF middleware.
 
-Assistant state remains in browser `localStorage`; it is not added to the Django workspace model or database. The storage key is scoped by authenticated user ID and workspace ID. This preserves the existing client-side persistence decision and avoids introducing server-side conversation storage.
+## Synchronization
+- Draft interactions remain in user-scoped browser storage until a workspace is saved.
+- Saving a new workspace uploads the draft state to its new database record.
+- Restoring a saved workspace fetches server state. A valid pre-existing local v2 state is uploaded once when the server has no record for that workspace.
+- Changes are synchronized after a short debounce. If the network is unavailable, the local copy remains usable and the next interaction/restore retries synchronization.
 
-The current assistant UI stores one question and its generated solution, not a multi-turn message transcript. This change scopes that existing state per workspace; it does not introduce multi-turn chat, cross-device synchronization, or server-side history.
-
-Existing user-scoped v1 state is migrated to the unsaved draft state on first restore. Invalid state continues to be discarded rather than rendered.
-
-## Integration
-
-The existing workspace save and restore workflow emits a workspace-change event whenever it assigns a workspace ID. The assistant persists the outgoing state and restores the incoming workspace state. Both the workspace source module and its checked-in browser bundle are updated.
-
-## Limitations
-
-- Assistant state is browser-local and is not available on another browser or device.
-- Clearing site storage removes assistant state.
-- Workspace deletion does not currently expose a dedicated UI flow; cleanup of orphaned browser keys is not part of this change.
-- Only the existing latest question and solution are retained.
-
-## Future direction
-
-If Plottwist later adopts server-backed assistant history, store assistant state or conversation records with an explicit workspace foreign key and enforce workspace ownership on every read and write. That is a separate persistence change and is not required for this client-side workspace isolation.
+## Scope and limitations
+- The existing latest-question/latest-solution interaction is preserved; no multi-turn transcript, message list, or assistant provider changes are introduced.
+- Server synchronization requires an authenticated session and a reachable application server.
+- The UI currently retains local cached copies; server state remains the source of truth for saved workspaces.
+- Automated and browser verification must be completed before release.

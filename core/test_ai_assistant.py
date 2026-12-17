@@ -116,3 +116,78 @@ class AIAssistantTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["matlab_code"], "")
         self.assertIn("outside Plottwist", response.json()["explanation"])
+
+
+
+class WorkspaceAssistantStateTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="assistant-state-user", email="assistant-state@example.com", password="test-password-123",
+        )
+        self.other_user = User.objects.create_user(
+            username="other-assistant-user", email="other-assistant@example.com", password="test-password-123",
+        )
+        self.workspace = __import__("core.models", fromlist=["Workspace"]).Workspace.objects.create(
+            user=self.user, name="DSP workspace", matlab_code="x = 1;", python_code="x = 1",
+        )
+        self.url = reverse("core:workspace_assistant_state", args=[self.workspace.pk])
+        self.client.force_login(self.user)
+
+    def test_state_is_created_and_restored_for_its_workspace(self):
+        payload = {
+            "question": "Generate a sampled sine wave.",
+            "solution": {
+                "matlab_code": "x = sin(t);",
+                "explanation": "A sine wave.",
+                "notes": ["Sample the signal."],
+            },
+        }
+        saved = self.client.post(self.url, data=json.dumps(payload), content_type="application/json")
+        self.assertEqual(saved.status_code, 200)
+        self.assertTrue(saved.json()["saved"])
+
+        restored = self.client.get(self.url)
+        self.assertEqual(restored.status_code, 200)
+        self.assertTrue(restored.json()["exists"])
+        self.assertEqual(restored.json()["question"], payload["question"])
+        self.assertEqual(restored.json()["solution"], payload["solution"])
+        self.assertIn("no-store", restored["Cache-Control"])
+
+    def test_state_is_isolated_by_workspace(self):
+        first = {"question": "First", "solution": None}
+        self.client.post(self.url, data=json.dumps(first), content_type="application/json")
+        second_workspace = __import__("core.models", fromlist=["Workspace"]).Workspace.objects.create(
+            user=self.user, name="Second workspace", matlab_code="y = 2;",
+        )
+        second_url = reverse("core:workspace_assistant_state", args=[second_workspace.pk])
+        response = self.client.get(second_url)
+        self.assertFalse(response.json()["exists"])
+        self.assertEqual(response.json()["question"], "")
+
+    def test_another_user_cannot_read_or_write_workspace_state(self):
+        self.client.force_login(self.other_user)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        response = self.client.post(
+            self.url, data=json.dumps({"question": "Private", "solution": None}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_invalid_or_oversized_state_is_rejected(self):
+        for payload in (
+            {"question": "x" * 8001, "solution": None},
+            {"question": "Valid", "solution": {"matlab_code": "x", "explanation": "y", "notes": [], "extra": True}},
+            {"question": "Valid", "solution": {"matlab_code": "x", "explanation": "y", "notes": ["n"] * 9}},
+            {"question": "Valid", "solution": None, "extra": True},
+        ):
+            response = self.client.post(self.url, data=json.dumps(payload), content_type="application/json")
+            self.assertEqual(response.status_code, 400)
+
+    def test_workspace_deletion_cascades_assistant_state(self):
+        from .models import Workspace, WorkspaceAssistantState
+        self.client.post(
+            self.url, data=json.dumps({"question": "Keep me?", "solution": None}),
+            content_type="application/json",
+        )
+        self.workspace.delete()
+        self.assertFalse(WorkspaceAssistantState.objects.exists())

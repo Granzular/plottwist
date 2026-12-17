@@ -131,6 +131,20 @@ class Workspace(models.Model):
         return self.name
 
 
+class WorkspaceAssistantState(models.Model):
+    """The latest AI assistant interaction associated with a saved workspace."""
+
+    workspace = models.OneToOneField(
+        Workspace, on_delete=models.CASCADE, related_name="assistant_state"
+    )
+    question = models.TextField(blank=True)
+    solution = models.JSONField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"AI assistant state: {self.workspace}"
+
+
 class WorkspaceFigure(models.Model):
     """PNG output stored in the database with its saved workspace."""
 
