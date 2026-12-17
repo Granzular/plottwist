@@ -45,7 +45,7 @@
     let syncSequence = 0;
     let syncQueue = Promise.resolve();
     const serverUrlFor = id => stateUrl && id && id !== 'draft'
-        ? stateUrl.replace(/0\/$/, String(id) + '/') : '';
+        ? stateUrl.replace(/\/0\/assistant\/$/, '/' + String(id) + '/assistant/') : '';
 
     const sendServerState = (id, state) => {
         const save = async () => {
