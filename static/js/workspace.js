@@ -357,6 +357,9 @@ hljs.registerLanguage("python", python);
             }
 
             workspaceId.value = String(data.id);
+            document.dispatchEvent(new CustomEvent('plottwist:workspace-changed', {
+                detail: {workspaceId: workspaceId.value},
+            }));
             currentWorkspaceName = data.name;
             workspaceName.value = data.name;
             latestExecutionId = '';
@@ -426,6 +429,9 @@ hljs.registerLanguage("python", python);
                 body: JSON.stringify(payload),
             });
             workspaceId.value = String(data.id);
+            document.dispatchEvent(new CustomEvent('plottwist:workspace-changed', {
+                detail: {workspaceId: workspaceId.value},
+            }));
             currentWorkspaceName = data.name;
             workspaceName.value = data.name;
             savedStatus.textContent = 'Saved ' + data.name + '.';
