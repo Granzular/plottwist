@@ -18,7 +18,7 @@ Existing user-scoped v1 state is migrated to the unsaved draft state on first re
 
 ## Integration
 
-The workspace ID is assigned by the existing save and restore workflow. A small synchronization script observes changes to that input and emits a workspace-change event; the assistant persists the outgoing state and restores the incoming workspace state.
+The existing workspace save and restore workflow emits a workspace-change event whenever it assigns a workspace ID. The assistant persists the outgoing state and restores the incoming workspace state. Both the workspace source module and its checked-in browser bundle are updated.
 
 ## Limitations
 
