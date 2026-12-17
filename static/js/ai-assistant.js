@@ -65,13 +65,14 @@
     };
 
     const scheduleServerSync = state => {
-        if (!serverUrlFor(activeWorkspaceId)) return;
+        const workspaceId = activeWorkspaceId;
+        if (!serverUrlFor(workspaceId)) return;
         const sequence = ++syncSequence;
         window.clearTimeout(syncTimer);
         syncTimer = window.setTimeout(async () => {
             if (sequence !== syncSequence) return;
             try {
-                await sendServerState(activeWorkspaceId, state);
+                await sendServerState(workspaceId, state);
             } catch {
                 // Keep the local copy; the next interaction or workspace visit retries.
             }
@@ -199,6 +200,12 @@
             solution: currentSolution,
         };
         persist();
+        if (previousWorkspaceId !== 'draft') {
+            window.clearTimeout(syncTimer);
+            try { await sendServerState(previousWorkspaceId, previousState); } catch {
+                // The browser cache remains available if the outgoing sync fails.
+            }
+        }
         activeWorkspaceId = String(event.detail?.workspaceId || 'draft');
         storageKey = storageKeyFor(activeWorkspaceId);
         const action = event.detail?.action;
