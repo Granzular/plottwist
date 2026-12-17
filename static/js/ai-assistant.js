@@ -43,25 +43,31 @@
 
     let syncTimer = null;
     let syncSequence = 0;
+    let syncQueue = Promise.resolve();
     const serverUrlFor = id => stateUrl && id && id !== 'draft'
         ? stateUrl.replace(/0\/$/, String(id) + '/') : '';
 
-    const sendServerState = async (id, state) => {
-        const url = serverUrlFor(id);
-        if (!url) return false;
-        const response = await fetch(url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: {
-                'Accept': 'application/json',
-                'Content-Type': 'application/json',
-                'X-CSRFToken': csrf,
-            },
-            body: JSON.stringify({question: state.question, solution: state.solution}),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Assistant state could not be saved.');
-        return true;
+    const sendServerState = (id, state) => {
+        const save = async () => {
+            const url = serverUrlFor(id);
+            if (!url) return false;
+            const response = await fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrf,
+                },
+                body: JSON.stringify({question: state.question, solution: state.solution}),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Assistant state could not be saved.');
+            return true;
+        };
+        const pending = syncQueue.then(save, save);
+        syncQueue = pending.catch(() => {});
+        return pending;
     };
 
     const scheduleServerSync = state => {
@@ -212,7 +218,10 @@
         if (action === 'save' && previousWorkspaceId === 'draft' && activeWorkspaceId !== 'draft') {
             try {
                 await sendServerState(activeWorkspaceId, previousState);
-                try { localStorage.removeItem(storageKeyFor('draft')); } catch { /* Ignore storage errors. */ }
+                try {
+                    localStorage.setItem(storageKey, JSON.stringify({...previousState, version: 1}));
+                    localStorage.removeItem(storageKeyFor('draft'));
+                } catch { /* Keep the server copy if browser storage is unavailable. */ }
                 applyServerState(previousState);
             } catch {
                 try { localStorage.setItem(storageKey, JSON.stringify({...previousState, version: 1})); } catch { /* Ignore storage errors. */ }

@@ -7,7 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.http import FileResponse, Http404, JsonResponse
 from django.urls import reverse
-from django.views.decorators.http import require_GET, require_POST, require_http_methods
+from django.views.decorators.http import require_GET, require_POST
 
 from . import artifacts
 from . import workflow
@@ -212,10 +212,8 @@ def _valid_assistant_state(payload):
 
 
 @login_required
-@require_http_methods(["GET", "POST"])
+@require_GET
 def workspace_assistant_state(request, workspace_id):
-    if request.method == "POST":
-        return workspace_assistant_state_save(request, workspace_id)
     from .models import WorkspaceAssistantState
 
     try:
