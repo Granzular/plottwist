@@ -33,8 +33,17 @@
 - Up to the six most recent messages are supplied as context for follow-up generation, within a bounded context size; provider output remains validated against the existing MATLAB/DSP contract.
 - Historical conversations are fetched separately and never replace the active workspace conversation.
 
+## Interface behaviour and design
+- The assistant uses a transcript-first workspace panel. Questions and assistant responses are presented as a single chronological thread.
+- Generated MATLAB code, notes, copy actions and editor replacement are attached to assistant responses in the thread.
+- The cross-workspace archive is a separate view. Opening an item displays its read-only transcript and does not activate its workspace.
+- Historical transcripts provide an explicit **Load workspace** action. Only that action activates the associated workspace.
+- On narrow screens, the assistant becomes a full-height view, archive entries use one column, and composer controls remain touch accessible.
+- Focus-visible, loading, disabled, live status and reduced-motion states are retained.
+
 ## Scope, limitations and verification
 - This milestone does not add multiple conversations per workspace, conversation renaming, or a conversation deletion control independent of workspace deletion.
 - Historical conversation viewing is read-only; loading its workspace is required before interacting with its assistant.
 - Regeneration relationships are represented in the model/API. A dedicated regeneration control is not part of this UI change.
-- Browser visual and interaction verification must be completed before release. Automated Django and asset-build workflows are the release gates.
+- Regeneration is represented in the data model but has no dedicated interface control.
+- Browser visual and interaction verification remains a release check. Automated Django and asset-build workflows are also required.
