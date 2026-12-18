@@ -127,6 +127,9 @@ class WorkspaceAssistantConversationTests(TestCase):
         self.workspace = Workspace.objects.create(user=self.user, name="DSP workspace", matlab_code="x = 1;", python_code="x = 1")
         self.url = reverse("core:workspace_assistant_conversation", args=[self.workspace.pk])
         self.client.force_login(self.user)
+        session = self.client.session
+        session["active_workspace_id"] = self.workspace.pk
+        session.save()
 
     def post_message(self, role, content, metadata=None, reply_to=None):
         payload = {"role": role, "content": content, "metadata": metadata or {}}
