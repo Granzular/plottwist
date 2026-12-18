@@ -30,7 +30,7 @@
 - Saving a new workspace promotes its draft messages to that workspace's conversation.
 - Saved workspace conversations load from Django; browser storage is a fallback cache.
 - Message writes are serialized to preserve append order.
-- The latest twelve messages are supplied as context for follow-up generation; provider output remains validated against the existing MATLAB/DSP contract.
+- Up to the six most recent messages are supplied as context for follow-up generation, within a bounded context size; provider output remains validated against the existing MATLAB/DSP contract.
 - Historical conversations are fetched separately and never replace the active workspace conversation.
 
 ## Scope, limitations and verification
