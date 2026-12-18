@@ -163,7 +163,6 @@
                 let raw = localStorage.getItem(storageKey);
                 if (!raw) {
                     raw = localStorage.getItem(legacyStorageKeyFor('draft'));
-                    if (raw) localStorage.removeItem(legacyStorageKeyFor('draft'));
                 }
                 const saved = JSON.parse(raw || '[]');
                 if (Array.isArray(saved)) messages = saved;
@@ -200,7 +199,10 @@
                 setStatus('Could not load the latest conversation. Showing the browser copy.', 'error');
             }
         }
-        if (id === 'draft') cacheDraft();
+        if (id === 'draft') {
+            cacheDraft();
+            try { localStorage.removeItem(legacyStorageKeyFor('draft')); } catch { /* Preserve the new cache if cleanup is unavailable. */ }
+        }
         currentSolution = [...messages].reverse().find(item => item.role === 'assistant' && item.metadata?.solution)?.metadata.solution || null;
         renderMessages();
         showCurrentSolution();
