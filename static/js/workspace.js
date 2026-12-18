@@ -370,6 +370,9 @@ hljs.registerLanguage("python", python);
             updateCopyControls();
         } catch (error) {
             savedStatus.textContent = error.message;
+            document.dispatchEvent(new CustomEvent('plottwist:workspace-load-failed', {
+                detail: {workspaceId: String(id), message: error.message},
+            }));
         }
     };
 
