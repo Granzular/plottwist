@@ -18,6 +18,7 @@
     const content = modal.querySelector('#ai-assistant-content');
     const transcript = modal.querySelector('#ai-assistant-transcript');
     const historyPanel = modal.querySelector('#ai-assistant-history');
+    const currentView = modal.querySelector('#ai-assistant-current-view');
     const historyList = modal.querySelector('#ai-assistant-history-list');
     const historyStatus = modal.querySelector('#ai-assistant-history-status');
     const historyToggle = modal.querySelector('#ai-assistant-history-toggle');
@@ -173,6 +174,7 @@
     const restoreWorkspace = async id => {
         readOnly = false;
         historyPanel.hidden = true;
+        currentView.hidden = false;
         transcript.hidden = false;
         question.hidden = false;
         questionLabel.hidden = false;
@@ -250,6 +252,7 @@
     };
     const showHistory = async () => {
         historyPanel.hidden = false;
+        currentView.hidden = true;
         transcript.hidden = true;
         question.hidden = true;
         questionLabel.hidden = true;
@@ -295,6 +298,7 @@
             historicalWorkspaceId = String(data.workspace_id);
             readOnly = true;
             historyPanel.hidden = true;
+            currentView.hidden = false;
             transcript.hidden = false;
             question.hidden = true;
             questionLabel.hidden = true;
