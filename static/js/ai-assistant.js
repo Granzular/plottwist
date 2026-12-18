@@ -197,6 +197,7 @@
                         }
                     } catch { /* Invalid legacy cache is ignored. */ }
                 }
+                let pendingSyncFailed = false;
                 let cached = [];
                 try {
                     const cachedValue = JSON.parse(localStorage.getItem(storageKey) || '[]');
@@ -209,13 +210,13 @@
                             messages.push(savedMessage.message || pending);
                         } catch {
                             messages.push(pending);
-                            setStatus('Some conversation messages remain in the browser and have not synchronized.', 'error');
+                            pendingSyncFailed = true;
                             break;
                         }
                     }
                 }
                 try { localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* Server remains authoritative. */ }
-                setStatus('');
+                if (!pendingSyncFailed) setStatus('');
             } catch {
                 try { messages = JSON.parse(localStorage.getItem(storageKey) || '[]'); } catch { messages = []; }
                 setStatus('Could not load the latest conversation. Showing the browser copy.', 'error');
