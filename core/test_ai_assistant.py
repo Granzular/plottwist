@@ -65,6 +65,25 @@ class AIAssistantTests(TestCase):
             {"matlab_code", "explanation", "notes"},
         )
 
+    def test_follow_up_generation_receives_recent_conversation_context(self):
+        self.respond({"matlab_code": "y = conv(x, h);", "explanation": "Convolution.", "notes": []})
+        response = self.client.post(
+            self.url,
+            data=json.dumps({
+                "question": "Now explain the output length.",
+                "history": [
+                    {"role": "user", "content": "Explain discrete convolution."},
+                    {"role": "assistant", "content": "It combines two sequences."},
+                ],
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        messages = self.create.call_args.kwargs["messages"]
+        self.assertEqual(messages[1]["content"], "Explain discrete convolution.")
+        self.assertEqual(messages[2]["content"], "It combines two sequences.")
+        self.assertEqual(messages[3]["content"], "Now explain the output length.")
+
     def test_generation_requires_authentication(self):
         self.client.logout()
         response = self.client.post(
@@ -172,6 +191,12 @@ class WorkspaceAssistantConversationTests(TestCase):
         self.assertTrue(self.client.get(url).json()["read_only"])
         self.client.force_login(self.other_user)
         self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_message_writes_require_the_workspace_to_be_active(self):
+        session = self.client.session
+        session.pop("active_workspace_id", None)
+        session.save()
+        self.assertEqual(self.post_message("user", "Not loaded").status_code, 409)
 
     def test_workspace_conversation_api_enforces_ownership(self):
         self.client.force_login(self.other_user)
