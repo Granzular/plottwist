@@ -157,7 +157,8 @@ class WorkspaceAssistantConversationTests(TestCase):
 
     def test_history_lists_only_the_current_users_workspaces(self):
         from .models import Workspace, WorkspaceAssistantConversation
-        WorkspaceAssistantConversation.objects.create(workspace=self.workspace)
+        own_conversation = WorkspaceAssistantConversation.objects.create(workspace=self.workspace)
+        WorkspaceAssistantMessage.objects.create(conversation=own_conversation, role="user", content="Own question")
         other = Workspace.objects.create(user=self.other_user, name="Private", matlab_code="x=2;")
         WorkspaceAssistantConversation.objects.create(workspace=other)
         response = self.client.get(reverse("core:assistant_conversation_history"))
