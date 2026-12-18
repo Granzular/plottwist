@@ -251,6 +251,8 @@
         showCurrentSolution();
     };
     const showHistory = async () => {
+        transferConfirmation.hidden = true;
+        transfer.hidden = false;
         historyPanel.hidden = false;
         currentView.hidden = true;
         transcript.hidden = true;
@@ -290,6 +292,8 @@
         }
     };
     const openHistorical = async item => {
+        transferConfirmation.hidden = true;
+        transfer.hidden = false;
         historyStatus.textContent = 'Loading conversation…';
         try {
             const url = detailUrl.replace('/0/', '/' + item.id + '/');
@@ -354,6 +358,8 @@
         }
     };
     const close = () => {
+        transferConfirmation.hidden = true;
+        transfer.hidden = false;
         modal.hidden = true;
         document.documentElement.classList.remove('overflow-hidden');
         if (returnFocus?.isConnected) returnFocus.focus({preventScroll: true});
