@@ -70,6 +70,7 @@ def workspace_save(request):
             return JsonResponse(
                 {"error": "You already have a workspace with that name."}, status=409
             )
+        request.session["active_workspace_id"] = existing.pk
         return JsonResponse({"id": existing.pk, "name": existing.name}, status=200)
 
     if not execution_id:
@@ -122,6 +123,7 @@ def workspace_save(request):
         return JsonResponse(
             {"error": "You already have a workspace with that name."}, status=409
         )
+    request.session["active_workspace_id"] = workspace.pk
     return JsonResponse({"id": workspace.pk, "name": workspace.name}, status=201)
 
 
@@ -132,6 +134,7 @@ def workspace_detail(request, workspace_id):
         workspace = Workspace.objects.get(pk=workspace_id, user=request.user)
     except (Workspace.DoesNotExist, ValueError):
         raise Http404("Workspace not found.")
+    request.session["active_workspace_id"] = workspace.pk
     figures = [
         {
             "position": figure.position,
@@ -178,6 +181,8 @@ def workspace_delete(request, workspace_id):
     except (Workspace.DoesNotExist, ValueError):
         raise Http404("Workspace not found.")
     workspace.delete()
+    if request.session.get("active_workspace_id") == workspace_id:
+        request.session.pop("active_workspace_id", None)
     return JsonResponse({"deleted": True})
 
 
@@ -246,6 +251,8 @@ def workspace_assistant_conversation(request, workspace_id):
             "messages": [_message_json(message) for message in conversation.messages.all()],
         })
     else:
+        if request.session.get("active_workspace_id") != workspace.pk:
+            return JsonResponse({"error": "Load this workspace before interacting with its assistant."}, status=409)
         payload = _payload(request)
         if payload is None or not _valid_assistant_message(payload):
             return JsonResponse({"error": "Invalid assistant message."}, status=400)
@@ -274,8 +281,8 @@ def assistant_conversation_history(request):
     from .models import WorkspaceAssistantConversation
 
     conversations = WorkspaceAssistantConversation.objects.filter(
-        workspace__user=request.user
-    ).select_related("workspace").prefetch_related("messages")
+        workspace__user=request.user, messages__isnull=False
+    ).distinct().select_related("workspace").prefetch_related("messages")
     items = []
     for conversation in conversations:
         latest = conversation.messages.order_by("-created_at", "-pk").first()
