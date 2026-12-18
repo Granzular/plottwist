@@ -45,7 +45,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#circle-question-mark"></use></svg>
                     <span>Help</span>
                 </button>
-                <button id="ai-assistant-toggle" type="button" class="workspace-toolbar-button ai-assistant-toolbar-button" data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}" data-user-id="{{ user.pk|default:'' }}" data-login-url="{% url 'core:login' %}" data-generate-url="{% url 'core:ai_assistant_generate' %}" data-state-url="{% url 'core:workspace_assistant_state' 0 %}" aria-haspopup="dialog" aria-controls="ai-assistant-modal">
+                <button id="ai-assistant-toggle" type="button" class="workspace-toolbar-button ai-assistant-toolbar-button" data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}" data-user-id="{{ user.pk|default:'' }}" data-login-url="{% url 'core:login' %}" data-generate-url="{% url 'core:ai_assistant_generate' %}" data-state-url="{% url 'core:workspace_assistant_conversation' 0 %}" data-history-url="{% url 'core:assistant_conversation_history' %}" data-conversation-detail-url="/assistant/conversations/0/" aria-haspopup="dialog" aria-controls="ai-assistant-modal">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#sparkles"></use></svg>
                     <span>AI Assistant</span>
                 </button>
@@ -113,11 +113,11 @@
             <header class="ai-assistant-header">
                 <div>
                     <p class="ai-assistant-kicker">MATLAB code generation</p>
-                    <h2 id="ai-assistant-title">DSP Problem Solver</h2>
+                    <h2 id="ai-assistant-title">DSP Problem Solver</h2><p id="ai-assistant-context" class="ai-assistant-kicker">Current workspace conversation</p>
                 </div>
-                <button type="button" class="ai-assistant-close" data-ai-assistant-close aria-label="Close AI Assistant">×</button>
+                <div class="flex items-center gap-2"><button id="ai-assistant-history-toggle" type="button" class="text-sm font-medium text-accent underline underline-offset-4">History</button><button type="button" class="ai-assistant-close" data-ai-assistant-close aria-label="Close AI Assistant">×</button></div>
             </header>
-            <div id="ai-assistant-content" class="ai-assistant-body" hidden>
+            <div id="ai-assistant-content" class="ai-assistant-body" hidden><section id="ai-assistant-history" hidden aria-label="Conversations from your workspaces"><div class="mb-3 flex items-center justify-between"><h3 class="font-semibold">Conversation history</h3><button id="ai-assistant-history-back" type="button" class="text-sm text-accent underline">Back to current conversation</button></div><p id="ai-assistant-history-status" role="status" aria-live="polite" class="mb-3 text-sm text-muted"></p><ul id="ai-assistant-history-list" class="space-y-2"></ul></section><section id="ai-assistant-transcript" aria-label="Current conversation" class="mb-4 space-y-4"></section><p id="ai-assistant-readonly" hidden class="mb-3 text-sm text-muted">Historical conversation · Read only. Load its workspace to continue with the assistant.</p>
                 <label class="ai-assistant-label" for="ai-assistant-question">Describe your DSP problem</label>
                 <textarea id="ai-assistant-question" maxlength="8000" placeholder="Paste a DSP question or describe the problem you want to solve…" spellcheck="true"></textarea>
                 <div class="ai-assistant-actions">
