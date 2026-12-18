@@ -206,7 +206,7 @@ def _valid_assistant_message(payload):
         return False
     if not content.strip() or len(content) > _ASSISTANT_MAX_MESSAGE_CHARS or not isinstance(metadata, dict):
         return False
-    if role == "user" and metadata:
+    if role == "user" and (metadata or len(content) > _ASSISTANT_MAX_QUESTION_CHARS):
         return False
     if role == "assistant" and metadata:
         if set(metadata) != {"solution"}:
@@ -282,7 +282,7 @@ def assistant_conversation_history(request):
 
     conversations = WorkspaceAssistantConversation.objects.filter(
         workspace__user=request.user, messages__isnull=False
-    ).distinct().select_related("workspace").prefetch_related("messages")
+    ).distinct().select_related("workspace").prefetch_related("messages").order_by("-updated_at", "-pk")
     items = []
     for conversation in conversations:
         latest = conversation.messages.order_by("-created_at", "-pk").first()
