@@ -379,7 +379,12 @@
         loadWorkspaceButton.disabled = true;
         loadWorkspaceButton.textContent = 'Loading workspace…';
         document.dispatchEvent(new CustomEvent('plottwist:load-workspace', {detail: {workspaceId: historicalWorkspaceId}}));
-        close();
+    });
+    document.addEventListener('plottwist:workspace-load-failed', event => {
+        if (String(event.detail?.workspaceId) !== historicalWorkspaceId) return;
+        loadWorkspaceButton.disabled = false;
+        loadWorkspaceButton.textContent = 'Retry loading workspace';
+        setStatus(event.detail?.message || 'The workspace could not be loaded.', 'error');
     });
     historyBack?.addEventListener('click', () => restoreWorkspace(activeWorkspaceId));
     question.addEventListener('input', () => setStatus(''));
