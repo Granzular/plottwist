@@ -156,7 +156,7 @@ class WorkspaceAssistantConversationTests(TestCase):
         self.assertEqual(WorkspaceAssistantMessage.objects.get(pk=second.json()["message"]["id"]).reply_to_id, first_id)
 
     def test_history_lists_only_the_current_users_workspaces(self):
-        from .models import Workspace, WorkspaceAssistantConversation
+        from .models import Workspace, WorkspaceAssistantConversation, WorkspaceAssistantMessage
         own_conversation = WorkspaceAssistantConversation.objects.create(workspace=self.workspace)
         WorkspaceAssistantMessage.objects.create(conversation=own_conversation, role="user", content="Own question")
         other = Workspace.objects.create(user=self.other_user, name="Private", matlab_code="x=2;")
