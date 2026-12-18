@@ -22,6 +22,9 @@
     const historyToggle = modal.querySelector('#ai-assistant-history-toggle');
     const historyBack = modal.querySelector('#ai-assistant-history-back');
     const readOnlyNotice = modal.querySelector('#ai-assistant-readonly');
+    const loadWorkspaceButton = modal.querySelector('#ai-assistant-load-workspace');
+    const threadCount = modal.querySelector('#ai-assistant-thread-count');
+    let historicalWorkspaceId = null;
     const contextLabel = modal.querySelector('#ai-assistant-context');
     const csrf = document.querySelector('#run-form [name="csrfmiddlewaretoken"]')?.value || '';
     const authenticated = trigger.dataset.authenticated === 'true';
@@ -111,6 +114,7 @@
     };
     const renderMessages = () => {
         transcript.replaceChildren();
+        threadCount.textContent = messages.length + (messages.length === 1 ? ' message' : ' messages');
         messages.forEach(message => {
             const article = document.createElement('article');
             article.className = 'ai-assistant-message';
@@ -273,6 +277,7 @@
             const url = detailUrl.replace('/0/', '/' + item.id + '/');
             const data = await request(url);
             messages = data.messages || [];
+            historicalWorkspaceId = String(data.workspace_id);
             readOnly = true;
             historyPanel.hidden = true;
             transcript.hidden = false;
@@ -282,6 +287,8 @@
             submit.hidden = true;
             result.hidden = true;
             readOnlyNotice.hidden = false;
+            loadWorkspaceButton.disabled = false;
+            loadWorkspaceButton.textContent = 'Load workspace';
             contextLabel.textContent = 'Historical conversation · ' + data.workspace_name;
             renderMessages();
         } catch (error) { historyStatus.textContent = error.message; }
@@ -346,6 +353,13 @@
         }
     });
     historyToggle?.addEventListener('click', showHistory);
+    loadWorkspaceButton?.addEventListener('click', () => {
+        if (!historicalWorkspaceId) return;
+        loadWorkspaceButton.disabled = true;
+        loadWorkspaceButton.textContent = 'Loading workspace…';
+        document.dispatchEvent(new CustomEvent('plottwist:load-workspace', {detail: {workspaceId: historicalWorkspaceId}}));
+        close();
+    });
     historyBack?.addEventListener('click', () => restoreWorkspace(activeWorkspaceId));
     question.addEventListener('input', () => setStatus(''));
     submit.addEventListener('click', async () => {
