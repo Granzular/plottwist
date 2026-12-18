@@ -137,7 +137,7 @@ def generate_dsp_solution(question: str, history=None) -> dict:
         history = []
     if (not isinstance(history, list) or len(history) > 12
             or any(not isinstance(item, dict) or set(item) != {"role", "content"}
-                   or item["role"] not in {"user", "assistant"}
+                   or not isinstance(item["role"], str) or item["role"] not in {"user", "assistant"}
                    or not isinstance(item["content"], str)
                    or len(item["content"]) > (MAX_QUESTION_CHARS if item["role"] == "user" else MAX_CODE_CHARS + MAX_EXPLANATION_CHARS + 32)
                    for item in history)
