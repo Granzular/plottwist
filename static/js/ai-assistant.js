@@ -200,6 +200,7 @@
                 setStatus('Could not load the latest conversation. Showing the browser copy.', 'error');
             }
         }
+        if (id === 'draft') cacheDraft();
         currentSolution = [...messages].reverse().find(item => item.role === 'assistant' && item.metadata?.solution)?.metadata.solution || null;
         renderMessages();
         showCurrentSolution();
