@@ -26,7 +26,17 @@ def generate(request):
     if len(question) > MAX_QUESTION_CHARS:
         return JsonResponse({"error": "The question is too long. Keep it under 8,000 characters."}, status=413)
 
-    result = generate_dsp_solution(question, payload.get('history', []))
+    history = payload.get("history", [])
+    if (not isinstance(history, list) or len(history) > 12
+            or any(not isinstance(item, dict) or set(item) != {"role", "content"}
+                   or item["role"] not in {"user", "assistant"}
+                   or not isinstance(item["content"], str)
+                   or len(item["content"]) > 29032
+                   for item in history)
+            or sum(len(item["content"]) for item in history) > 48000):
+        return JsonResponse({"error": "The conversation context is invalid or too large."}, status=400)
+
+    result = generate_dsp_solution(question, history)
     if not result["success"]:
         return JsonResponse({"error": result["error"]}, status=502)
     response = JsonResponse({key: value for key, value in result.items() if key != "success"})
