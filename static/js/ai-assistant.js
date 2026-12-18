@@ -334,14 +334,18 @@
         const userMessage = {role: 'user', content: value, metadata: {}};
         await persistMessage(userMessage);
         try {
-            const context = messages.slice(-6).map(item => ({
-                role: item.role,
-                content: item.role === 'assistant' && item.metadata?.solution
+            const context = [];
+            let contextSize = 0;
+            for (const item of messages.slice(-6, -1).reverse()) {
+                const contextContent = item.role === 'assistant' && item.metadata?.solution
                     ? item.content + '\nMATLAB code:\n' + item.metadata.solution.matlab_code
-                    : item.content,
-            }));
+                    : item.content;
+                if (contextSize + contextContent.length > 48000) continue;
+                context.unshift({role: item.role, content: contextContent});
+                contextSize += contextContent.length;
+            }
             const data = await request(trigger.dataset.generateUrl, {
-                method: 'POST', body: JSON.stringify({question: value, history: context.slice(0, -1)}),
+                method: 'POST', body: JSON.stringify({question: value, history: context}),
             });
             const solution = {matlab_code: data.matlab_code, explanation: data.explanation, notes: data.notes};
             const assistantMessage = {role: 'assistant', content: data.explanation, metadata: {solution}};
