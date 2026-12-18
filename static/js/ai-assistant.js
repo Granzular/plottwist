@@ -425,6 +425,7 @@
     const transferConfirmation = modal.querySelector('#ai-assistant-transfer-confirmation');
     const confirmTransfer = modal.querySelector('#ai-assistant-confirm-transfer');
     const cancelTransfer = modal.querySelector('#ai-assistant-cancel-transfer');
+    currentView.append(transferConfirmation);
     transfer.addEventListener('click', () => {
         if (!currentSolution?.matlab_code) return;
         transferConfirmation.hidden = false; transfer.hidden = true; confirmTransfer.focus();
