@@ -4,6 +4,8 @@
     if (!trigger || !modal) return;
     const dialog = modal.querySelector('[role="dialog"]');
     const question = modal.querySelector('#ai-assistant-question');
+    const questionLabel = modal.querySelector('label[for="ai-assistant-question"]');
+    const composerActions = modal.querySelector('.ai-assistant-actions');
     const submit = modal.querySelector('#ai-assistant-generate');
     const status = modal.querySelector('#ai-assistant-status');
     const result = modal.querySelector('#ai-assistant-result');
@@ -150,6 +152,8 @@
         historyPanel.hidden = true;
         transcript.hidden = false;
         question.hidden = false;
+        questionLabel.hidden = false;
+        composerActions.hidden = false;
         submit.hidden = false;
         readOnlyNotice.hidden = true;
         contextLabel.textContent = 'Current workspace conversation';
@@ -183,6 +187,8 @@
         historyPanel.hidden = false;
         transcript.hidden = true;
         question.hidden = true;
+        questionLabel.hidden = true;
+        composerActions.hidden = true;
         submit.hidden = true;
         result.hidden = true;
         readOnlyNotice.hidden = true;
@@ -195,15 +201,15 @@
                 const li = document.createElement('li');
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.className = 'block w-full rounded-md border border-rule bg-white p-3 text-left hover:border-accent focus-visible:outline-2 focus-visible:outline-accent';
+                button.className = 'ai-assistant-history-item';
                 const title = document.createElement('span');
-                title.className = 'block text-sm font-semibold text-ink';
+                title.className = 'ai-assistant-history-title';
                 title.textContent = item.workspace_name;
                 const preview = document.createElement('span');
-                preview.className = 'mt-1 block text-xs text-muted';
+                preview.className = 'ai-assistant-history-preview';
                 preview.textContent = item.preview;
                 const meta = document.createElement('span');
-                meta.className = 'mt-1 block text-xs text-muted';
+                meta.className = 'ai-assistant-history-meta';
                 meta.textContent = item.message_count + ' messages · ' + new Date(item.updated_at).toLocaleString();
                 button.append(title, preview, meta);
                 button.addEventListener('click', () => openHistorical(item));
@@ -224,6 +230,8 @@
             historyPanel.hidden = true;
             transcript.hidden = false;
             question.hidden = true;
+            questionLabel.hidden = true;
+            composerActions.hidden = true;
             submit.hidden = true;
             result.hidden = true;
             readOnlyNotice.hidden = false;
