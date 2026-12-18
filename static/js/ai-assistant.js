@@ -310,7 +310,12 @@
         const userMessage = {role: 'user', content: value, metadata: {}};
         await persistMessage(userMessage);
         try {
-            const context = messages.slice(-12).map(item => ({role: item.role, content: item.content}));
+            const context = messages.slice(-12).map(item => ({
+                role: item.role,
+                content: item.role === 'assistant' && item.metadata?.solution
+                    ? item.content + '\nMATLAB code:\n' + item.metadata.solution.matlab_code
+                    : item.content,
+            }));
             const data = await request(trigger.dataset.generateUrl, {
                 method: 'POST', body: JSON.stringify({question: value, history: context.slice(0, -1)}),
             });
@@ -319,6 +324,7 @@
             await persistMessage(assistantMessage);
             currentSolution = solution;
             showCurrentSolution();
+            question.value = '';
             setStatus(data.matlab_code ? 'Solution generated. Review it before using it in the workspace.' : 'No executable code was generated for this question.', 'success');
         } catch (error) {
             setStatus(error.message || 'The request failed. The question remains in the conversation.', 'error');
