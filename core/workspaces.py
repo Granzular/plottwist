@@ -7,7 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.http import FileResponse, Http404, JsonResponse
 from django.urls import reverse
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from . import artifacts
 from . import workflow
@@ -70,6 +70,7 @@ def workspace_save(request):
             return JsonResponse(
                 {"error": "You already have a workspace with that name."}, status=409
             )
+        request.session["active_workspace_id"] = existing.pk
         return JsonResponse({"id": existing.pk, "name": existing.name}, status=200)
 
     if not execution_id:
@@ -122,6 +123,7 @@ def workspace_save(request):
         return JsonResponse(
             {"error": "You already have a workspace with that name."}, status=409
         )
+    request.session["active_workspace_id"] = workspace.pk
     return JsonResponse({"id": workspace.pk, "name": workspace.name}, status=201)
 
 
@@ -132,6 +134,7 @@ def workspace_detail(request, workspace_id):
         workspace = Workspace.objects.get(pk=workspace_id, user=request.user)
     except (Workspace.DoesNotExist, ValueError):
         raise Http404("Workspace not found.")
+    request.session["active_workspace_id"] = workspace.pk
     figures = [
         {
             "position": figure.position,
@@ -178,4 +181,141 @@ def workspace_delete(request, workspace_id):
     except (Workspace.DoesNotExist, ValueError):
         raise Http404("Workspace not found.")
     workspace.delete()
+    if request.session.get("active_workspace_id") == workspace_id:
+        request.session.pop("active_workspace_id", None)
     return JsonResponse({"deleted": True})
+
+
+
+_ASSISTANT_MAX_QUESTION_CHARS = 8000
+_ASSISTANT_MAX_CODE_CHARS = 24000
+_ASSISTANT_MAX_EXPLANATION_CHARS = 5000
+_ASSISTANT_MAX_NOTES = 8
+_ASSISTANT_MAX_NOTE_CHARS = 500
+_ASSISTANT_MAX_MESSAGE_CHARS = 32000
+
+
+def _valid_assistant_message(payload):
+    if not isinstance(payload, dict) or set(payload) - {"role", "content", "metadata", "reply_to"}:
+        return False
+    if not {"role", "content"}.issubset(payload):
+        return False
+    role, content = payload["role"], payload["content"]
+    metadata = payload.get("metadata", {})
+    if role not in ("user", "assistant") or not isinstance(content, str):
+        return False
+    if not content.strip() or len(content) > _ASSISTANT_MAX_MESSAGE_CHARS or not isinstance(metadata, dict):
+        return False
+    if role == "user" and (metadata or len(content) > _ASSISTANT_MAX_QUESTION_CHARS):
+        return False
+    if role == "assistant" and metadata:
+        if set(metadata) != {"solution"}:
+            return False
+        solution = metadata["solution"]
+        if not isinstance(solution, dict) or set(solution) != {"matlab_code", "explanation", "notes"}:
+            return False
+        if not isinstance(solution["matlab_code"], str) or len(solution["matlab_code"]) > _ASSISTANT_MAX_CODE_CHARS:
+            return False
+        if not isinstance(solution["explanation"], str) or len(solution["explanation"]) > _ASSISTANT_MAX_EXPLANATION_CHARS:
+            return False
+        notes = solution["notes"]
+        if not isinstance(notes, list) or len(notes) > _ASSISTANT_MAX_NOTES:
+            return False
+        if not all(isinstance(note, str) and len(note) <= _ASSISTANT_MAX_NOTE_CHARS for note in notes):
+            return False
+    reply_to = payload.get("reply_to")
+    return reply_to is None or (isinstance(reply_to, int) and not isinstance(reply_to, bool))
+
+
+def _message_json(message):
+    return {
+        "id": message.pk, "role": message.role, "content": message.content,
+        "metadata": message.metadata, "reply_to": message.reply_to_id,
+        "created_at": message.created_at.isoformat(),
+    }
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def workspace_assistant_conversation(request, workspace_id):
+    from .models import WorkspaceAssistantConversation, WorkspaceAssistantMessage
+
+    try:
+        workspace = Workspace.objects.get(pk=workspace_id, user=request.user)
+    except (Workspace.DoesNotExist, ValueError):
+        raise Http404("Workspace not found.")
+    conversation, _ = WorkspaceAssistantConversation.objects.get_or_create(workspace=workspace)
+    if request.method == "GET":
+        response = JsonResponse({
+            "conversation_id": conversation.pk, "workspace_id": workspace.pk,
+            "messages": [_message_json(message) for message in conversation.messages.all()],
+        })
+    else:
+        if request.session.get("active_workspace_id") != workspace.pk:
+            return JsonResponse({"error": "Load this workspace before interacting with its assistant."}, status=409)
+        payload = _payload(request)
+        if payload is None or not _valid_assistant_message(payload):
+            return JsonResponse({"error": "Invalid assistant message."}, status=400)
+        reply_to = None
+        if payload.get("reply_to") is not None:
+            try:
+                reply_to = WorkspaceAssistantMessage.objects.get(
+                    pk=payload["reply_to"], conversation=conversation, role="assistant"
+                )
+            except (WorkspaceAssistantMessage.DoesNotExist, ValueError, TypeError):
+                return JsonResponse({"error": "Referenced assistant response was not found."}, status=400)
+        message = WorkspaceAssistantMessage.objects.create(
+            conversation=conversation, role=payload["role"], content=payload["content"],
+            metadata=payload.get("metadata", {}), reply_to=reply_to,
+        )
+        conversation.save(update_fields=("updated_at",))
+        response = JsonResponse({"saved": True, "message": _message_json(message)}, status=201)
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
+@login_required
+@require_GET
+def assistant_conversation_history(request):
+    from .models import WorkspaceAssistantConversation
+
+    conversations = WorkspaceAssistantConversation.objects.filter(
+        workspace__user=request.user, messages__isnull=False
+    ).distinct().select_related("workspace").prefetch_related("messages").order_by("-updated_at", "-pk")
+    items = []
+    for conversation in conversations:
+        latest = conversation.messages.order_by("-created_at", "-pk").first()
+        items.append({
+            "id": conversation.pk, "workspace_id": conversation.workspace_id,
+            "workspace_name": conversation.workspace.name,
+            "updated_at": conversation.updated_at.isoformat(),
+            "message_count": conversation.messages.count(),
+            "preview": latest.content[:180] if latest else "No messages yet",
+        })
+    response = JsonResponse({"conversations": items})
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
+@login_required
+@require_GET
+def assistant_conversation_detail(request, conversation_id):
+    from .models import WorkspaceAssistantConversation
+
+    try:
+        conversation = WorkspaceAssistantConversation.objects.select_related("workspace").prefetch_related(
+            "messages"
+        ).get(pk=conversation_id, workspace__user=request.user)
+    except (WorkspaceAssistantConversation.DoesNotExist, ValueError):
+        raise Http404("Conversation not found.")
+    response = JsonResponse({
+        "id": conversation.pk, "workspace_id": conversation.workspace_id,
+        "workspace_name": conversation.workspace.name,
+        "messages": [_message_json(message) for message in conversation.messages.all()],
+        "read_only": True,
+    })
+    response["Cache-Control"] = "private, no-store"
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response

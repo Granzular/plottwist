@@ -1,32 +1,49 @@
-# Workspace-specific AI assistant state
+# Workspace assistant conversations and history
 
 ## Behaviour
+- Each workspace has exactly one assistant conversation.
+- A conversation contains ordered user and assistant messages. Follow-up questions append to the same conversation.
+- Assistant responses retain their generated MATLAB code, explanation and notes as structured message metadata.
+- The assistant history lists conversations across the authenticated user's workspaces; it does not create multiple conversations inside a workspace.
+- A historical conversation can be opened and read without loading its workspace. Its generated MATLAB code can be copied.
+- Historical viewing is read-only. Submitting questions, regenerating responses or transferring code into the editor requires loading the associated workspace.
+- Loading or switching workspaces activates that workspace's single conversation.
+- Deleting a workspace cascades to its conversation and messages.
 
-- Each saved workspace has a separate AI assistant state.
-- Switching to a saved workspace restores the question and generated solution last stored for that workspace.
-- Saving a new workspace promotes the current unsaved assistant state to that workspace's ID.
-- An unsaved workspace uses a separate draft state.
-- Editing the question clears its previous solution, matching the existing assistant behaviour.
+## Data model
+- `WorkspaceAssistantConversation` has a one-to-one relationship with `Workspace`.
+- `WorkspaceAssistantMessage` belongs to a conversation and stores role, content, structured metadata, creation time and an optional link to the assistant response being regenerated.
+- Message ordering is chronological, with primary key as a deterministic tie-breaker.
+- Migration `0005` converts the previous latest-question/latest-solution record into a user message and assistant message before removing the legacy state model.
 
-## Persistence and scope
+## API and security
+- `GET/POST /workspaces/<id>/assistant/` reads a workspace conversation or appends one validated message.
+- `GET /assistant/history/` lists conversations belonging to the authenticated user, including workspace name, latest-message preview and message count.
+- `GET /assistant/conversations/<id>/` returns a historical conversation for read-only viewing.
+- Every query is scoped through the authenticated user's workspace ownership. Foreign workspace and conversation IDs return 404.
+- Message writes additionally require the workspace to be the active workspace recorded in the user's session; viewing a historical conversation does not change that active workspace.
+- Message roles, content lengths, metadata shape and regeneration references are validated server-side.
+- Responses are private, non-cacheable and marked noindex. Writes use Django CSRF protection.
 
-Assistant state remains in browser `localStorage`; it is not added to the Django workspace model or database. The storage key is scoped by authenticated user ID and workspace ID. This preserves the existing client-side persistence decision and avoids introducing server-side conversation storage.
+## Synchronization and assistant context
+- Unsaved draft messages remain in user-scoped browser storage until the workspace is saved.
+- Saving a new workspace promotes its draft messages to that workspace's conversation.
+- Saved workspace conversations load from Django; browser storage is a fallback cache.
+- Message writes are serialized to preserve append order.
+- Up to the six most recent messages are supplied as context for follow-up generation, within a bounded context size; provider output remains validated against the existing MATLAB/DSP contract.
+- Historical conversations are fetched separately and never replace the active workspace conversation.
 
-The current assistant UI stores one question and its generated solution, not a multi-turn message transcript. This change scopes that existing state per workspace; it does not introduce multi-turn chat, cross-device synchronization, or server-side history.
+## Interface behaviour and design
+- The assistant uses a transcript-first workspace panel. Questions and assistant responses are presented as a single chronological thread.
+- Generated MATLAB code, notes, copy actions and editor replacement are attached to assistant responses in the thread.
+- The cross-workspace archive is a separate view. Opening an item displays its read-only transcript and does not activate its workspace.
+- Historical transcripts provide an explicit **Load workspace** action. Only that action activates the associated workspace.
+- On narrow screens, the assistant becomes a full-height view, archive entries use one column, and composer controls remain touch accessible.
+- Focus-visible, loading, disabled, live status and reduced-motion states are retained.
 
-Existing user-scoped v1 state is migrated to the unsaved draft state on first restore. Invalid state continues to be discarded rather than rendered.
-
-## Integration
-
-The existing workspace save and restore workflow emits a workspace-change event whenever it assigns a workspace ID. The assistant persists the outgoing state and restores the incoming workspace state. Both the workspace source module and its checked-in browser bundle are updated.
-
-## Limitations
-
-- Assistant state is browser-local and is not available on another browser or device.
-- Clearing site storage removes assistant state.
-- Workspace deletion does not currently expose a dedicated UI flow; cleanup of orphaned browser keys is not part of this change.
-- Only the existing latest question and solution are retained.
-
-## Future direction
-
-If Plottwist later adopts server-backed assistant history, store assistant state or conversation records with an explicit workspace foreign key and enforce workspace ownership on every read and write. That is a separate persistence change and is not required for this client-side workspace isolation.
+## Scope, limitations and verification
+- This milestone does not add multiple conversations per workspace, conversation renaming, or a conversation deletion control independent of workspace deletion.
+- Historical conversation viewing is read-only; loading its workspace is required before interacting with its assistant.
+- Regeneration relationships are represented in the model/API. A dedicated regeneration control is not part of this UI change.
+- Regeneration is represented in the data model but has no dedicated interface control.
+- Browser visual and interaction verification remains a release check. Automated Django and asset-build workflows are also required.

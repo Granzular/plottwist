@@ -65,6 +65,25 @@ class AIAssistantTests(TestCase):
             {"matlab_code", "explanation", "notes"},
         )
 
+    def test_follow_up_generation_receives_recent_conversation_context(self):
+        self.respond({"matlab_code": "y = conv(x, h);", "explanation": "Convolution.", "notes": []})
+        response = self.client.post(
+            self.url,
+            data=json.dumps({
+                "question": "Now explain the output length.",
+                "history": [
+                    {"role": "user", "content": "Explain discrete convolution."},
+                    {"role": "assistant", "content": "It combines two sequences."},
+                ],
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        messages = self.create.call_args.kwargs["messages"]
+        self.assertEqual(messages[1]["content"], "Explain discrete convolution.")
+        self.assertEqual(messages[2]["content"], "It combines two sequences.")
+        self.assertEqual(messages[3]["content"], "Now explain the output length.")
+
     def test_generation_requires_authentication(self):
         self.client.logout()
         response = self.client.post(
@@ -80,6 +99,7 @@ class AIAssistantTests(TestCase):
             ({"question": " "}, 400),
             ({"question": "x" * 8001}, 413),
             ({"question": "question", "extra": "field"}, 400),
+            ({"question": "valid", "history": [{"role": "user", "content": "x" * 8001}]}, 400),
         ):
             with self.subTest(expected_status=expected_status):
                 response = self.client.post(self.url, data=json.dumps(payload), content_type="application/json")
@@ -116,3 +136,87 @@ class AIAssistantTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["matlab_code"], "")
         self.assertIn("outside Plottwist", response.json()["explanation"])
+
+
+
+class WorkspaceAssistantConversationTests(TestCase):
+    def setUp(self):
+        from .models import Workspace
+        self.user = User.objects.create_user(username="conversation-user", email="conversation@example.com", password="test-password-123")
+        self.other_user = User.objects.create_user(username="other-conversation-user", email="other-conversation@example.com", password="test-password-123")
+        self.workspace = Workspace.objects.create(user=self.user, name="DSP workspace", matlab_code="x = 1;", python_code="x = 1")
+        self.url = reverse("core:workspace_assistant_conversation", args=[self.workspace.pk])
+        self.client.force_login(self.user)
+        session = self.client.session
+        session["active_workspace_id"] = self.workspace.pk
+        session.save()
+
+    def post_message(self, role, content, metadata=None, reply_to=None):
+        payload = {"role": role, "content": content, "metadata": metadata or {}}
+        if reply_to is not None:
+            payload["reply_to"] = reply_to
+        return self.client.post(self.url, data=json.dumps(payload), content_type="application/json")
+
+    def test_messages_are_appended_and_returned_in_order(self):
+        from .models import WorkspaceAssistantConversation, WorkspaceAssistantMessage
+        self.assertEqual(self.post_message("user", "Explain convolution.").status_code, 201)
+        solution = {"matlab_code": "y = conv(x, h);", "explanation": "Convolution combines sequences.", "notes": []}
+        self.assertEqual(self.post_message("assistant", solution["explanation"], {"solution": solution}).status_code, 201)
+        restored = self.client.get(self.url)
+        self.assertEqual([item["role"] for item in restored.json()["messages"]], ["user", "assistant"])
+        self.assertEqual(WorkspaceAssistantConversation.objects.count(), 1)
+        self.assertEqual(WorkspaceAssistantMessage.objects.count(), 2)
+
+    def test_regeneration_links_to_previous_assistant_message(self):
+        from .models import WorkspaceAssistantMessage
+        first = self.post_message("assistant", "First answer.")
+        first_id = first.json()["message"]["id"]
+        second = self.post_message("assistant", "Regenerated answer.", reply_to=first_id)
+        self.assertEqual(second.status_code, 201)
+        self.assertEqual(WorkspaceAssistantMessage.objects.get(pk=second.json()["message"]["id"]).reply_to_id, first_id)
+
+    def test_history_lists_only_the_current_users_workspaces(self):
+        from .models import Workspace, WorkspaceAssistantConversation, WorkspaceAssistantMessage
+        own_conversation = WorkspaceAssistantConversation.objects.create(workspace=self.workspace)
+        WorkspaceAssistantMessage.objects.create(conversation=own_conversation, role="user", content="Own question")
+        other = Workspace.objects.create(user=self.other_user, name="Private", matlab_code="x=2;")
+        WorkspaceAssistantConversation.objects.create(workspace=other)
+        response = self.client.get(reverse("core:assistant_conversation_history"))
+        self.assertEqual([item["workspace_name"] for item in response.json()["conversations"]], ["DSP workspace"])
+
+    def test_historical_detail_is_read_only_and_owner_scoped(self):
+        from .models import WorkspaceAssistantConversation, WorkspaceAssistantMessage
+        conversation = WorkspaceAssistantConversation.objects.create(workspace=self.workspace)
+        WorkspaceAssistantMessage.objects.create(conversation=conversation, role="user", content="Question")
+        url = reverse("core:assistant_conversation_detail", args=[conversation.pk])
+        self.assertTrue(self.client.get(url).json()["read_only"])
+        self.client.force_login(self.other_user)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_message_writes_require_the_workspace_to_be_active(self):
+        session = self.client.session
+        session.pop("active_workspace_id", None)
+        session.save()
+        self.assertEqual(self.post_message("user", "Not loaded").status_code, 409)
+
+    def test_workspace_conversation_api_enforces_ownership(self):
+        self.client.force_login(self.other_user)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.post_message("user", "Private question").status_code, 404)
+
+    def test_invalid_messages_and_cross_conversation_reply_targets_are_rejected(self):
+        from .models import Workspace, WorkspaceAssistantConversation, WorkspaceAssistantMessage
+        self.assertEqual(self.post_message("system", "Invalid role").status_code, 400)
+        self.assertEqual(self.post_message("user", "x" * 32001).status_code, 400)
+        other = Workspace.objects.create(user=self.user, name="Other", matlab_code="y=2;")
+        conversation = WorkspaceAssistantConversation.objects.create(workspace=other)
+        target = WorkspaceAssistantMessage.objects.create(conversation=conversation, role="assistant", content="Other answer")
+        self.assertEqual(self.post_message("assistant", "Invalid reply", reply_to=target.pk).status_code, 400)
+
+    def test_workspace_deletion_cascades_conversation_and_messages(self):
+        from .models import WorkspaceAssistantConversation, WorkspaceAssistantMessage
+        conversation = WorkspaceAssistantConversation.objects.create(workspace=self.workspace)
+        WorkspaceAssistantMessage.objects.create(conversation=conversation, role="user", content="Question")
+        self.workspace.delete()
+        self.assertFalse(WorkspaceAssistantConversation.objects.exists())
+        self.assertFalse(WorkspaceAssistantMessage.objects.exists())

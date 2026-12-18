@@ -45,7 +45,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#circle-question-mark"></use></svg>
                     <span>Help</span>
                 </button>
-                <button id="ai-assistant-toggle" type="button" class="workspace-toolbar-button ai-assistant-toolbar-button" data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}" data-user-id="{{ user.pk|default:'' }}" data-login-url="{% url 'core:login' %}" data-generate-url="{% url 'core:ai_assistant_generate' %}" aria-haspopup="dialog" aria-controls="ai-assistant-modal">
+                <button id="ai-assistant-toggle" type="button" class="workspace-toolbar-button ai-assistant-toolbar-button" data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}" data-user-id="{{ user.pk|default:'' }}" data-login-url="{% url 'core:login' %}" data-generate-url="{% url 'core:ai_assistant_generate' %}" data-state-url="{% url 'core:workspace_assistant_conversation' 0 %}" data-history-url="{% url 'core:assistant_conversation_history' %}" data-conversation-detail-url="{% url 'core:assistant_conversation_detail' 0 %}" aria-haspopup="dialog" aria-controls="ai-assistant-modal">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#sparkles"></use></svg>
                     <span>AI Assistant</span>
                 </button>
@@ -113,16 +113,14 @@
             <header class="ai-assistant-header">
                 <div>
                     <p class="ai-assistant-kicker">MATLAB code generation</p>
-                    <h2 id="ai-assistant-title">DSP Problem Solver</h2>
+                    <h2 id="ai-assistant-title">DSP Problem Solver</h2><p id="ai-assistant-context" class="ai-assistant-context">Current workspace conversation</p>
                 </div>
-                <button type="button" class="ai-assistant-close" data-ai-assistant-close aria-label="Close AI Assistant">×</button>
+                <nav class="ai-assistant-header-actions" aria-label="Assistant navigation"><button id="ai-assistant-history-toggle" type="button" class="ai-assistant-history-toggle">Conversation history</button><button type="button" class="ai-assistant-close" data-ai-assistant-close aria-label="Close AI Assistant">×</button></nav>
             </header>
-            <div id="ai-assistant-content" class="ai-assistant-body" hidden>
-                <label class="ai-assistant-label" for="ai-assistant-question">Describe your DSP problem</label>
+            <div id="ai-assistant-content" class="ai-assistant-body" hidden><section id="ai-assistant-history" hidden aria-label="Conversations from your workspaces"><div class="ai-assistant-view-heading"><div><p class="ai-assistant-kicker">Your saved work</p><h3>Conversation history</h3><p>Open a previous workspace conversation to review its questions and solutions.</p></div><button id="ai-assistant-history-back" type="button" class="ai-assistant-text-action">Current workspace</button></div><p id="ai-assistant-history-status" role="status" aria-live="polite" class="ai-assistant-history-status"></p><ul id="ai-assistant-history-list"></ul></section><div id="ai-assistant-current-view"><div class="ai-assistant-view-heading ai-assistant-transcript-heading"><div><p class="ai-assistant-kicker">Workspace conversation</p><h3>Problem and solution thread</h3></div><span class="ai-assistant-thread-count" id="ai-assistant-thread-count">No messages yet</span></div><section id="ai-assistant-transcript" aria-label="Current conversation"></section><div id="ai-assistant-readonly" class="ai-assistant-readonly" hidden><div><strong>Viewing a saved conversation</strong><p>This is a read only view. Load its workspace to continue the discussion or use generated code.</p></div><button id="ai-assistant-load-workspace" type="button">Load workspace</button></div>
+                <div id="ai-assistant-composer" class="ai-assistant-composer"><label class="ai-assistant-label" for="ai-assistant-question">Your DSP question</label>
                 <textarea id="ai-assistant-question" maxlength="8000" placeholder="Paste a DSP question or describe the problem you want to solve…" spellcheck="true"></textarea>
-                <div class="ai-assistant-actions">
-                    <button id="ai-assistant-generate" type="button">Generate solution</button>
-                </div>
+                <div class="ai-assistant-composer-footer ai-assistant-actions"><p>Responses are saved to this workspace conversation.</p><button id="ai-assistant-generate" type="button">Generate solution</button></div></div>
                 <p id="ai-assistant-status" role="status" aria-live="polite" hidden></p>
                 <section id="ai-assistant-result" class="ai-assistant-result" aria-live="polite" hidden>
                     <div class="ai-assistant-section">
@@ -151,9 +149,10 @@
                     </div>
                 </section>
             </div>
+            </div>
             <div id="ai-assistant-auth" class="ai-assistant-auth" hidden>
                 <h3>Sign in to use the AI Assistant</h3>
-                <p>DSP solutions are available to signed-in Plottwist users. Sign in to generate and keep your latest assistant interaction in this browser.</p>
+                <p>DSP solutions are available to signed-in Plottwist users. Sign in to generate solutions and keep conversation history with your saved workspaces.</p>
                 <a href="{% url 'core:login' %}">Sign in</a>
             </div>
             <div class="ai-assistant-footer">

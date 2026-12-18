@@ -27,7 +27,7 @@ class AccountBrowserTests(StaticLiveServerTestCase):
             raise SkipTest("Account browser checks need an installed Chromium browser.")
         directory = self.enterContext(tempfile.TemporaryDirectory(ignore_cleanup_errors=True))
         self.browser = subprocess.Popen(
-            [browser, "--headless=new", "--disable-gpu", "--disable-breakpad",
+            [browser, "--headless=new", "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-breakpad",
              "--remote-debugging-port=0", f"--user-data-dir={directory}",
              "--no-first-run", "--no-default-browser-check", "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

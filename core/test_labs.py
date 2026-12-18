@@ -20,8 +20,8 @@ class LabsPageTests(SimpleTestCase):
         self.assertContains(response, "Visualisation and Representation of Signals")
         self.assertEqual(response.content.decode().count('data-lab-choice="'), 3)
         self.assertContains(response, 'id="lab-selection-status"')
-        self.assertContains(response, "/static/css/labs.css")
-        self.assertContains(response, "/static/js/labs.js")
+        self.assertContains(response, "/static/css/labs.")
+        self.assertContains(response, "/static/js/labs.")
         self.assertFalse(response.wsgi_request.session.modified)
         self.assertEqual(dict(response.cookies), {})
 

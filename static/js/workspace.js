@@ -358,7 +358,7 @@ hljs.registerLanguage("python", python);
 
             workspaceId.value = String(data.id);
             document.dispatchEvent(new CustomEvent('plottwist:workspace-changed', {
-                detail: {workspaceId: workspaceId.value},
+                detail: {workspaceId: workspaceId.value, action: 'restore'},
             }));
             currentWorkspaceName = data.name;
             workspaceName.value = data.name;
@@ -370,8 +370,16 @@ hljs.registerLanguage("python", python);
             updateCopyControls();
         } catch (error) {
             savedStatus.textContent = error.message;
+            document.dispatchEvent(new CustomEvent('plottwist:workspace-load-failed', {
+                detail: {workspaceId: String(id), message: error.message},
+            }));
         }
     };
+
+    document.addEventListener('plottwist:load-workspace', event => {
+        const id = Number(event.detail?.workspaceId);
+        if (Number.isInteger(id) && id > 0) restoreWorkspace(id);
+    });
 
     menuToggle.addEventListener('click', () => setMenuOpen(menuPanel.hidden));
     menuClose.addEventListener('click', () => {
@@ -430,7 +438,7 @@ hljs.registerLanguage("python", python);
             });
             workspaceId.value = String(data.id);
             document.dispatchEvent(new CustomEvent('plottwist:workspace-changed', {
-                detail: {workspaceId: workspaceId.value},
+                detail: {workspaceId: workspaceId.value, action: 'save'},
             }));
             currentWorkspaceName = data.name;
             workspaceName.value = data.name;

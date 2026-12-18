@@ -131,6 +131,45 @@ class Workspace(models.Model):
         return self.name
 
 
+class WorkspaceAssistantConversation(models.Model):
+    """The single assistant conversation belonging to a saved workspace."""
+
+    workspace = models.OneToOneField(
+        Workspace, on_delete=models.CASCADE, related_name="assistant_conversation"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"AI assistant conversation: {self.workspace}"
+
+
+class WorkspaceAssistantMessage(models.Model):
+    """An ordered user or assistant message in a workspace conversation."""
+
+    class Role(models.TextChoices):
+        USER = "user", "User"
+        ASSISTANT = "assistant", "Assistant"
+
+    conversation = models.ForeignKey(
+        WorkspaceAssistantConversation, on_delete=models.CASCADE, related_name="messages"
+    )
+    role = models.CharField(max_length=10, choices=Role.choices)
+    content = models.TextField()
+    metadata = models.JSONField(default=dict, blank=True)
+    reply_to = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="regenerations",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+
+    def __str__(self):
+        return f"{self.role}: {self.content[:60]}"
+
+
 class WorkspaceFigure(models.Model):
     """PNG output stored in the database with its saved workspace."""
 
