@@ -31,7 +31,7 @@ def generate(request):
             or any(not isinstance(item, dict) or set(item) != {"role", "content"}
                    or item["role"] not in {"user", "assistant"}
                    or not isinstance(item["content"], str)
-                   or len(item["content"]) > 29032
+                   or len(item["content"]) > (MAX_QUESTION_CHARS if item["role"] == "user" else 29032)
                    for item in history)
             or sum(len(item["content"]) for item in history) > 48000):
         return JsonResponse({"error": "The conversation context is invalid or too large."}, status=400)
