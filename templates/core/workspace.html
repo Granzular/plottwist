@@ -45,7 +45,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#circle-question-mark"></use></svg>
                     <span>Help</span>
                 </button>
-                <button id="ai-assistant-toggle" type="button" class="workspace-toolbar-button ai-assistant-toolbar-button" data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}" data-user-id="{{ user.pk|default:'' }}" data-login-url="{% url 'core:login' %}" data-generate-url="{% url 'core:ai_assistant_generate' %}" data-state-url="{% url 'core:workspace_assistant_conversation' 0 %}" data-history-url="{% url 'core:assistant_conversation_history' %}" data-conversation-detail-url="/assistant/conversations/0/" aria-haspopup="dialog" aria-controls="ai-assistant-modal">
+                <button id="ai-assistant-toggle" type="button" class="workspace-toolbar-button ai-assistant-toolbar-button" data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}" data-user-id="{{ user.pk|default:'' }}" data-login-url="{% url 'core:login' %}" data-generate-url="{% url 'core:ai_assistant_generate' %}" data-state-url="{% url 'core:workspace_assistant_conversation' 0 %}" data-history-url="{% url 'core:assistant_conversation_history' %}" data-conversation-detail-url="{% url 'core:assistant_conversation_detail' 0 %}" aria-haspopup="dialog" aria-controls="ai-assistant-modal">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#sparkles"></use></svg>
                     <span>AI Assistant</span>
                 </button>
