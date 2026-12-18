@@ -6,6 +6,7 @@
     const question = modal.querySelector('#ai-assistant-question');
     const questionLabel = modal.querySelector('label[for="ai-assistant-question"]');
     const composerActions = modal.querySelector('.ai-assistant-actions');
+    const composer = modal.querySelector('#ai-assistant-composer');
     const submit = modal.querySelector('#ai-assistant-generate');
     const status = modal.querySelector('#ai-assistant-status');
     const result = modal.querySelector('#ai-assistant-result');
@@ -137,6 +138,18 @@
                 pre.append(codeEl);
                 article.append(codeLabel, pre);
                 addCopyButton(article, solution.matlab_code);
+                if (!readOnly && solution.matlab_code) {
+                    const useButton = document.createElement('button');
+                    useButton.type = 'button';
+                    useButton.className = 'ai-assistant-use-code';
+                    useButton.textContent = 'Replace editor source';
+                    useButton.addEventListener('click', () => {
+                        currentSolution = solution;
+                        transferConfirmation.hidden = false;
+                        confirmTransfer.focus();
+                    });
+                    article.append(useButton);
+                }
                 if (solution.notes?.length) {
                     const noteList = document.createElement('ul');
                     noteList.className = 'list-disc space-y-1 pl-5 text-sm text-muted';
@@ -163,6 +176,7 @@
         transcript.hidden = false;
         question.hidden = false;
         questionLabel.hidden = false;
+        composer.hidden = false;
         composerActions.hidden = false;
         submit.hidden = false;
         readOnlyNotice.hidden = true;
@@ -239,6 +253,7 @@
         transcript.hidden = true;
         question.hidden = true;
         questionLabel.hidden = true;
+        composer.hidden = true;
         composerActions.hidden = true;
         submit.hidden = true;
         result.hidden = true;
@@ -295,6 +310,7 @@
     };
     const showCurrentSolution = () => {
         if (!currentSolution) { result.hidden = true; transfer.disabled = true; return; }
+        result.hidden = true;
         code.textContent = currentSolution.matlab_code || 'No executable code was generated.';
         explanation.textContent = currentSolution.explanation || '';
         notes.replaceChildren();
