@@ -277,3 +277,7 @@ html[data-theme="dark"] #ai-assistant-status[data-kind="error"] {
  .ai-assistant-footer{padding:.5rem .85rem}
 }
 @media(prefers-reduced-motion:reduce){.ai-assistant-history-item{transition:none}}
+
+.ai-assistant-use-code{display:inline-flex;min-height:2.15rem;align-items:center;margin:.15rem .75rem .15rem 0;border:1px solid var(--color-rule);padding:.3rem .65rem;color:var(--color-accent);font-size:.76rem;font-weight:650}
+.ai-assistant-use-code:hover{border-color:var(--color-accent);background:var(--color-surface)}
+.ai-assistant-dialog button:focus-visible,.ai-assistant-dialog a:focus-visible{outline:2px solid var(--color-accent);outline-offset:3px}
