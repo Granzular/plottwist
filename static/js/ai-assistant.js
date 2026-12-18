@@ -310,7 +310,7 @@
         const userMessage = {role: 'user', content: value, metadata: {}};
         await persistMessage(userMessage);
         try {
-            const context = messages.slice(-12).map(item => ({
+            const context = messages.slice(-6).map(item => ({
                 role: item.role,
                 content: item.role === 'assistant' && item.metadata?.solution
                     ? item.content + '\nMATLAB code:\n' + item.metadata.solution.matlab_code
