@@ -2,7 +2,6 @@
     const trigger = document.querySelector('#ai-assistant-toggle');
     const modal = document.querySelector('#ai-assistant-modal');
     if (!trigger || !modal) return;
-
     const dialog = modal.querySelector('[role="dialog"]');
     const question = modal.querySelector('#ai-assistant-question');
     const submit = modal.querySelector('#ai-assistant-generate');
@@ -14,234 +13,230 @@
     const transfer = modal.querySelector('#ai-assistant-transfer');
     const auth = modal.querySelector('#ai-assistant-auth');
     const content = modal.querySelector('#ai-assistant-content');
+    const transcript = modal.querySelector('#ai-assistant-transcript');
+    const historyPanel = modal.querySelector('#ai-assistant-history');
+    const historyList = modal.querySelector('#ai-assistant-history-list');
+    const historyStatus = modal.querySelector('#ai-assistant-history-status');
+    const historyToggle = modal.querySelector('#ai-assistant-history-toggle');
+    const historyBack = modal.querySelector('#ai-assistant-history-back');
+    const readOnlyNotice = modal.querySelector('#ai-assistant-readonly');
+    const contextLabel = modal.querySelector('#ai-assistant-context');
     const csrf = document.querySelector('#run-form [name="csrfmiddlewaretoken"]')?.value || '';
     const authenticated = trigger.dataset.authenticated === 'true';
     const userId = trigger.dataset.userId || '';
     const loginUrl = trigger.dataset.loginUrl || '/account/login/';
     const stateUrl = trigger.dataset.stateUrl || '';
-    const legacyStorageKey = userId ? `plottwist.ai-assistant.v1.${userId}` : '';
+    const historyUrl = trigger.dataset.historyUrl || '';
+    const detailUrl = trigger.dataset.conversationDetailUrl || '';
     const workspaceIdInput = document.querySelector('#workspace-id');
     let activeWorkspaceId = workspaceIdInput?.value || 'draft';
-    const storageKeyFor = id => userId
-        ? `plottwist.ai-assistant.v2.${userId}.${id || 'draft'}` : '';
+    const storageKeyFor = id => userId ? `plottwist.ai-assistant.messages.v1.${userId}.${id || 'draft'}` : '';
     let storageKey = storageKeyFor(activeWorkspaceId);
-    const maxQuestion = 8000;
-    const maxCode = 24000;
+    let messages = [];
+    let currentSolution = null;
+    let readOnly = false;
     let returnFocus = null;
-    const validState = value => value && typeof value === 'object'
-        && Object.keys(value).sort().join(',') === 'question,solution,version'
-        && value.version === 1
-        && typeof value.question === 'string' && value.question.length <= maxQuestion
-        && (value.solution === null || (
-            value.solution && typeof value.solution === 'object'
-            && Object.keys(value.solution).sort().join(',') === 'explanation,matlab_code,notes'
-            && typeof value.solution.matlab_code === 'string' && value.solution.matlab_code.length <= maxCode
-            && typeof value.solution.explanation === 'string' && value.solution.explanation.length <= 5000
-            && Array.isArray(value.solution.notes) && value.solution.notes.length <= 8
-            && value.solution.notes.every(note => typeof note === 'string' && note.length <= 500)
-        ));
-
-    let syncTimer = null;
-    let syncSequence = 0;
     let syncQueue = Promise.resolve();
     const serverUrlFor = id => stateUrl && id && id !== 'draft'
-        ? stateUrl.replace(/\/0\/assistant\/$/, '/' + String(id) + '/assistant/') : '';
-
-    const sendServerState = (id, state) => {
-        const save = async () => {
-            const url = serverUrlFor(id);
-            if (!url) return false;
-            const response = await fetch(url, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: {
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': csrf,
-                },
-                body: JSON.stringify({question: state.question, solution: state.solution}),
-            });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error || 'Assistant state could not be saved.');
-            return true;
-        };
-        const pending = syncQueue.then(save, save);
-        syncQueue = pending.catch(() => {});
-        return pending;
-    };
-
-    const scheduleServerSync = state => {
-        const workspaceId = activeWorkspaceId;
-        if (!serverUrlFor(workspaceId)) return;
-        const sequence = ++syncSequence;
-        window.clearTimeout(syncTimer);
-        syncTimer = window.setTimeout(async () => {
-            if (sequence !== syncSequence) return;
-            try {
-                await sendServerState(workspaceId, state);
-            } catch {
-                // Keep the local copy; the next interaction or workspace visit retries.
-            }
-        }, 400);
-    };
-
-    const persist = () => {
-        if (!authenticated || !storageKey) return;
-        const state = {
-            version: 1,
-            question: question.value,
-            solution: currentSolution,
-        };
-        try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch { /* Session remains usable. */ }
-        scheduleServerSync(state);
-    };
-
-    let currentSolution = null;
-    const clearSolution = () => {
-        currentSolution = null;
-        result.hidden = true;
-        code.textContent = '';
-        code.classList.remove('hljs');
-        delete code.dataset.highlighted;
-        explanation.textContent = '';
-        notes.replaceChildren();
-        transfer.disabled = true;
-    };
-
-    const renderSolution = solution => {
-        currentSolution = solution;
-        code.textContent = solution.matlab_code || 'No code was generated for this question.';
-        code.classList.remove('hljs');
-        delete code.dataset.highlighted;
-        if (solution.matlab_code && window.hljs?.getLanguage('matlab')) {
-            window.hljs.highlightElement(code);
-        }
-        explanation.textContent = solution.explanation;
-        notes.replaceChildren();
-        solution.notes.forEach(note => {
-            const item = document.createElement('li');
-            item.textContent = note;
-            notes.append(item);
-        });
-        result.hidden = false;
-        transfer.disabled = !solution.matlab_code;
-    };
-
-    const restore = () => {
-        question.value = '';
-        clearSolution();
-        setStatus('');
-        if (!authenticated || !storageKey) return;
-        try {
-            let raw = localStorage.getItem(storageKey);
-            // Preserve the existing user-level assistant state as the unsaved workspace.
-            if (!raw && activeWorkspaceId === 'draft' && legacyStorageKey) {
-                raw = localStorage.getItem(legacyStorageKey);
-                if (raw) {
-                    localStorage.setItem(storageKey, raw);
-                    localStorage.removeItem(legacyStorageKey);
-                }
-            }
-            if (!raw) return;
-            const parsed = JSON.parse(raw);
-            if (!validState(parsed)) throw new Error('Invalid assistant state');
-            question.value = parsed.question;
-            if (parsed.solution) renderSolution(parsed.solution);
-        } catch {
-            try {
-                localStorage.removeItem(storageKey);
-                if (activeWorkspaceId === 'draft') localStorage.removeItem(legacyStorageKey);
-            } catch { /* Ignore unavailable storage. */ }
-            question.value = '';
-            clearSolution();
-        }
-    };
-
-    const applyServerState = state => {
-        question.value = state.question || '';
-        clearSolution();
-        if (state.solution) renderSolution(state.solution);
-        setStatus('');
-    };
-
-    const restoreServerState = async id => {
-        const sequence = ++syncSequence;
-        const url = serverUrlFor(id);
-        if (!url) return;
-        setStatus('Loading assistant state…');
-        try {
-            const response = await fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}});
-            if (!response.ok) throw new Error('Assistant state could not be loaded.');
-            const data = await response.json();
-            if (sequence !== syncSequence || activeWorkspaceId !== id) return;
-            let state = {question: data.question || '', solution: data.solution || null};
-            if (!data.exists) {
-                // One-time migration of an existing browser-local workspace state.
-                try {
-                    const cached = JSON.parse(localStorage.getItem(storageKey) || 'null');
-                    if (validState(cached)) {
-                        state = {question: cached.question, solution: cached.solution};
-                        await sendServerState(id, state);
-                    }
-                } catch { /* A missing or invalid local copy is not fatal. */ }
-            }
-            if (sequence !== syncSequence || activeWorkspaceId !== id) return;
-            applyServerState(state);
-            try {
-                localStorage.setItem(storageKey, JSON.stringify({...state, version: 1}));
-            } catch { /* Server remains authoritative for saved workspaces. */ }
-        } catch (error) {
-            if (sequence !== syncSequence || activeWorkspaceId !== id) return;
-            // Preserve a usable cached state when the network is unavailable.
-            restore();
-            setStatus('Could not synchronize assistant state. Showing the saved browser copy.', 'error');
-        }
-    };
-
-    document.addEventListener('plottwist:workspace-changed', async event => {
-        if (!authenticated || !userId) return;
-        const previousWorkspaceId = activeWorkspaceId;
-        const previousState = {
-            question: question.value,
-            solution: currentSolution,
-        };
-        persist();
-        if (previousWorkspaceId !== 'draft') {
-            window.clearTimeout(syncTimer);
-            try { await sendServerState(previousWorkspaceId, previousState); } catch {
-                // The browser cache remains available if the outgoing sync fails.
-            }
-        }
-        activeWorkspaceId = String(event.detail?.workspaceId || 'draft');
-        storageKey = storageKeyFor(activeWorkspaceId);
-        const action = event.detail?.action;
-        if (action === 'save' && previousWorkspaceId === 'draft' && activeWorkspaceId !== 'draft') {
-            try {
-                await sendServerState(activeWorkspaceId, previousState);
-                try {
-                    localStorage.setItem(storageKey, JSON.stringify({...previousState, version: 1}));
-                    localStorage.removeItem(storageKeyFor('draft'));
-                } catch { /* Keep the server copy if browser storage is unavailable. */ }
-                applyServerState(previousState);
-            } catch {
-                try { localStorage.setItem(storageKey, JSON.stringify({...previousState, version: 1})); } catch { /* Ignore storage errors. */ }
-                setStatus('Assistant state is saved in this browser but could not reach the server.', 'error');
-            }
-            return;
-        }
-        if (action === 'restore' && activeWorkspaceId !== 'draft') {
-            await restoreServerState(activeWorkspaceId);
-            return;
-        }
-        restore();
-    });
-
+        ? stateUrl.replace(/\\/0\\/assistant\\/$/, '/' + String(id) + '/assistant/') : '';
     const setStatus = (message, kind = 'info') => {
         status.textContent = message;
         status.dataset.kind = kind;
         status.hidden = !message;
     };
-
+    const request = async (url, options = {}) => {
+        const response = await fetch(url, {
+            credentials: 'same-origin',
+            ...options,
+            headers: {
+                Accept: 'application/json',
+                ...(options.body ? {'Content-Type': 'application/json', 'X-CSRFToken': csrf} : {}),
+                ...(options.headers || {}),
+            },
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'The request could not be completed.');
+        return data;
+    };
+    const queueSave = (id, message) => {
+        const url = serverUrlFor(id);
+        if (!url) return Promise.resolve();
+        const save = () => request(url, {method: 'POST', body: JSON.stringify(message)});
+        const pending = syncQueue.then(save, save);
+        syncQueue = pending.catch(() => {});
+        return pending;
+    };
+    const cacheDraft = () => {
+        if (!storageKey || activeWorkspaceId !== 'draft') return;
+        try { localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* Browser storage is optional. */ }
+    };
+    const persistMessage = async message => {
+        messages.push(message);
+        renderMessages();
+        if (activeWorkspaceId === 'draft') {
+            cacheDraft();
+            return;
+        }
+        try {
+            const saved = await queueSave(activeWorkspaceId, message);
+            const index = messages.indexOf(message);
+            if (index >= 0 && saved.message) messages[index] = saved.message;
+            renderMessages();
+        } catch {
+            setStatus('This message is kept in the browser but has not synchronized.', 'error');
+        }
+    };
+    const addCopyButton = (parent, value) => {
+        if (!value) return;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'text-sm font-medium text-accent underline underline-offset-4';
+        button.textContent = 'Copy MATLAB code';
+        button.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(value);
+                button.textContent = 'Copied';
+                window.setTimeout(() => { button.textContent = 'Copy MATLAB code'; }, 1400);
+            } catch { button.textContent = 'Copy unavailable'; }
+        });
+        parent.append(button);
+    };
+    const renderMessages = () => {
+        transcript.replaceChildren();
+        messages.forEach(message => {
+            const article = document.createElement('article');
+            article.className = 'rounded-md border border-rule bg-white p-3 sm:p-4 space-y-2';
+            const heading = document.createElement('p');
+            heading.className = 'text-xs font-semibold uppercase tracking-wide text-muted';
+            heading.textContent = message.role === 'user' ? 'You' : 'Plottwist assistant';
+            const body = document.createElement('p');
+            body.className = 'whitespace-pre-wrap text-sm leading-6 text-ink';
+            body.textContent = message.content;
+            article.append(heading, body);
+            const solution = message.metadata?.solution;
+            if (solution) {
+                const codeLabel = document.createElement('h4');
+                codeLabel.className = 'pt-2 text-xs font-semibold uppercase tracking-wide text-muted';
+                codeLabel.textContent = 'MATLAB code';
+                const pre = document.createElement('pre');
+                pre.className = 'max-h-64 overflow-auto rounded border border-rule bg-surface p-3 text-xs leading-5';
+                const codeEl = document.createElement('code');
+                codeEl.textContent = solution.matlab_code || 'No executable code was generated.';
+                pre.append(codeEl);
+                article.append(codeLabel, pre);
+                addCopyButton(article, solution.matlab_code);
+                if (solution.notes?.length) {
+                    const noteList = document.createElement('ul');
+                    noteList.className = 'list-disc space-y-1 pl-5 text-sm text-muted';
+                    solution.notes.forEach(note => {
+                        const li = document.createElement('li');
+                        li.textContent = note;
+                        noteList.append(li);
+                    });
+                    article.append(noteList);
+                }
+            }
+            transcript.append(article);
+        });
+        if (!readOnly && !messages.length) {
+            const empty = document.createElement('p');
+            empty.className = 'text-sm text-muted';
+            empty.textContent = 'Your questions and generated solutions will appear here.';
+            transcript.append(empty);
+        }
+    };
+    const restoreWorkspace = async id => {
+        readOnly = false;
+        historyPanel.hidden = true;
+        transcript.hidden = false;
+        question.hidden = false;
+        submit.hidden = false;
+        readOnlyNotice.hidden = true;
+        contextLabel.textContent = 'Current workspace conversation';
+        if (id === 'draft') {
+            try {
+                const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+                messages = Array.isArray(saved) ? saved : [];
+            } catch { messages = []; }
+        } else {
+            setStatus('Loading conversation…');
+            try {
+                const data = await request(serverUrlFor(id));
+                if (activeWorkspaceId !== id) return;
+                messages = data.messages || [];
+                try { localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* Server remains authoritative. */ }
+                setStatus('');
+            } catch {
+                try { messages = JSON.parse(localStorage.getItem(storageKey) || '[]'); } catch { messages = []; }
+                setStatus('Could not load the latest conversation. Showing the browser copy.', 'error');
+            }
+        }
+        currentSolution = [...messages].reverse().find(item => item.role === 'assistant' && item.metadata?.solution)?.metadata.solution || null;
+        renderMessages();
+    };
+    const showHistory = async () => {
+        historyPanel.hidden = false;
+        transcript.hidden = true;
+        question.hidden = true;
+        submit.hidden = true;
+        result.hidden = true;
+        readOnlyNotice.hidden = true;
+        historyList.replaceChildren();
+        historyStatus.textContent = 'Loading conversations…';
+        try {
+            const data = await request(historyUrl);
+            historyStatus.textContent = data.conversations.length ? '' : 'No saved assistant conversations yet.';
+            data.conversations.forEach(item => {
+                const li = document.createElement('li');
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'block w-full rounded-md border border-rule bg-white p-3 text-left hover:border-accent focus-visible:outline-2 focus-visible:outline-accent';
+                const title = document.createElement('span');
+                title.className = 'block text-sm font-semibold text-ink';
+                title.textContent = item.workspace_name;
+                const preview = document.createElement('span');
+                preview.className = 'mt-1 block text-xs text-muted';
+                preview.textContent = item.preview;
+                const meta = document.createElement('span');
+                meta.className = 'mt-1 block text-xs text-muted';
+                meta.textContent = item.message_count + ' messages · ' + new Date(item.updated_at).toLocaleString();
+                button.append(title, preview, meta);
+                button.addEventListener('click', () => openHistorical(item));
+                li.append(button);
+                historyList.append(li);
+            });
+        } catch (error) {
+            historyStatus.textContent = error.message;
+        }
+    };
+    const openHistorical = async item => {
+        historyStatus.textContent = 'Loading conversation…';
+        try {
+            const url = detailUrl.replace(/\\/0\\/$/, '/' + item.id + '/');
+            const data = await request(url);
+            messages = data.messages || [];
+            readOnly = true;
+            historyPanel.hidden = true;
+            transcript.hidden = false;
+            question.hidden = true;
+            submit.hidden = true;
+            result.hidden = true;
+            readOnlyNotice.hidden = false;
+            contextLabel.textContent = 'Historical conversation · ' + data.workspace_name;
+            renderMessages();
+        } catch (error) { historyStatus.textContent = error.message; }
+    };
+    const restore = () => {
+        question.value = '';
+        currentSolution = null;
+        result.hidden = true;
+        code.textContent = '';
+        explanation.textContent = '';
+        notes.replaceChildren();
+        transfer.disabled = true;
+        setStatus('');
+        if (authenticated) restoreWorkspace(activeWorkspaceId);
+    };
     const open = () => {
         returnFocus = document.activeElement;
         modal.hidden = false;
@@ -249,131 +244,97 @@
         if (authenticated) {
             auth.hidden = true;
             content.hidden = false;
+            restore();
             question.focus({preventScroll: true});
         } else {
             content.hidden = true;
             auth.hidden = false;
             const link = auth.querySelector('a');
-            link.href = loginUrl + '?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+            link.href = loginUrl + '?next=' + encodeURIComponent(location.pathname + location.search);
             link.focus({preventScroll: true});
         }
     };
-
     const close = () => {
         modal.hidden = true;
         document.documentElement.classList.remove('overflow-hidden');
-        if (transferConfirmation) {
-            transferConfirmation.hidden = true;
-            transfer.hidden = false;
-        }
         if (returnFocus?.isConnected) returnFocus.focus({preventScroll: true});
     };
-
-    const focusable = () => [...dialog.querySelectorAll('button:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), a[href]:not([hidden])')]
-        .filter(element => element.getClientRects().length);
-
+    const focusable = () => [...dialog.querySelectorAll('button:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), a[href]:not([hidden])')].filter(el => el.getClientRects().length);
     trigger.addEventListener('click', open);
     document.addEventListener('plottwist:open-ai-assistant', open);
     modal.querySelectorAll('[data-ai-assistant-close]').forEach(button => button.addEventListener('click', close));
     modal.addEventListener('click', event => { if (event.target === modal) close(); });
     document.addEventListener('keydown', event => {
         if (modal.hidden) return;
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            close();
-        } else if (event.key === 'Tab') {
+        if (event.key === 'Escape') { event.preventDefault(); close(); }
+        else if (event.key === 'Tab') {
             const items = focusable();
             if (!items.length) return;
-            if (event.shiftKey && document.activeElement === items[0]) {
-                event.preventDefault(); items[items.length - 1].focus();
-            } else if (!event.shiftKey && document.activeElement === items[items.length - 1]) {
-                event.preventDefault(); items[0].focus();
-            }
+            if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items.at(-1).focus(); }
+            else if (!event.shiftKey && document.activeElement === items.at(-1)) { event.preventDefault(); items[0].focus(); }
         }
     });
-
-    question.addEventListener('input', () => {
-        clearSolution();
-        setStatus('');
-        persist();
-    });
-
+    historyToggle?.addEventListener('click', showHistory);
+    historyBack?.addEventListener('click', () => restoreWorkspace(activeWorkspaceId));
+    question.addEventListener('input', () => setStatus(''));
     submit.addEventListener('click', async () => {
         const value = question.value.trim();
-        if (!value) {
-            setStatus('Enter a DSP question first.', 'error');
-            question.focus();
-            return;
-        }
-        if (value.length > maxQuestion) {
-            setStatus('Keep the question under 8,000 characters.', 'error');
-            return;
-        }
+        if (!value) { setStatus('Enter a DSP question first.', 'error'); question.focus(); return; }
+        if (readOnly || activeWorkspaceId === 'draft' && !authenticated) return;
         submit.disabled = true;
-        submit.textContent = 'Generating…';
         question.disabled = true;
+        submit.textContent = 'Generating…';
         setStatus('Generating a MATLAB solution…');
-        persist();
+        const userMessage = {role: 'user', content: value, metadata: {}};
+        await persistMessage(userMessage);
         try {
-            const response = await fetch(trigger.dataset.generateUrl, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: {
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': csrf,
-                },
-                body: JSON.stringify({question: value}),
+            const context = messages.slice(-12).map(item => ({role: item.role, content: item.content}));
+            const data = await request(trigger.dataset.generateUrl, {
+                method: 'POST', body: JSON.stringify({question: value, history: context.slice(0, -1)}),
             });
-            if (!response.headers.get('Content-Type')?.includes('application/json')) {
-                throw new Error(response.redirected
-                    ? 'Your sign-in session may have expired. Refresh the page and sign in again.'
-                    : 'The assistant returned an unreadable response. Try again.');
-            }
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error || 'The assistant could not complete the request.');
-            if (typeof data.matlab_code !== 'string' || typeof data.explanation !== 'string'
-                    || !Array.isArray(data.notes)) throw new Error('The assistant returned an invalid response.');
-            renderSolution(data);
-            persist();
+            const solution = {matlab_code: data.matlab_code, explanation: data.explanation, notes: data.notes};
+            const assistantMessage = {role: 'assistant', content: data.explanation, metadata: {solution}};
+            await persistMessage(assistantMessage);
+            currentSolution = solution;
             setStatus(data.matlab_code ? 'Solution generated. Review it before using it in the workspace.' : 'No executable code was generated for this question.', 'success');
-            if (!modal.hidden) result.scrollIntoView({block: 'nearest', behavior: 'smooth'});
         } catch (error) {
-            setStatus(error.message || 'The request failed. Try again.', 'error');
+            setStatus(error.message || 'The request failed. The question remains in the conversation.', 'error');
         } finally {
             submit.disabled = false;
-            submit.textContent = 'Generate solution';
             question.disabled = false;
+            submit.textContent = 'Generate solution';
         }
     });
-
     const transferConfirmation = modal.querySelector('#ai-assistant-transfer-confirmation');
     const confirmTransfer = modal.querySelector('#ai-assistant-confirm-transfer');
     const cancelTransfer = modal.querySelector('#ai-assistant-cancel-transfer');
-
     transfer.addEventListener('click', () => {
         if (!currentSolution?.matlab_code) return;
-        transferConfirmation.hidden = false;
-        transfer.hidden = true;
-        confirmTransfer.focus();
+        transferConfirmation.hidden = false; transfer.hidden = true; confirmTransfer.focus();
     });
-
     cancelTransfer.addEventListener('click', () => {
-        transferConfirmation.hidden = true;
-        transfer.hidden = false;
-        transfer.focus();
+        transferConfirmation.hidden = true; transfer.hidden = false; transfer.focus();
     });
-
     confirmTransfer.addEventListener('click', () => {
         if (!currentSolution?.matlab_code) return;
         const source = currentSolution.matlab_code;
         close();
-        window.dispatchEvent(new CustomEvent('plottwist:replace-matlab-source', {
-            detail: {source},
-        }));
-        transferConfirmation.hidden = true;
-        transfer.hidden = false;
+        window.dispatchEvent(new CustomEvent('plottwist:replace-matlab-source', {detail: {source}}));
+        transferConfirmation.hidden = true; transfer.hidden = false;
     });
-
+    document.addEventListener('plottwist:workspace-changed', async event => {
+        if (!authenticated) return;
+        const previousId = activeWorkspaceId;
+        const previousMessages = [...messages];
+        activeWorkspaceId = String(event.detail?.workspaceId || 'draft');
+        storageKey = storageKeyFor(activeWorkspaceId);
+        if (event.detail?.action === 'save' && previousId === 'draft' && activeWorkspaceId !== 'draft') {
+            try {
+                for (const message of previousMessages) await queueSave(activeWorkspaceId, message);
+                try { localStorage.removeItem(storageKeyFor('draft')); } catch { /* Ignore storage failure. */ }
+            } catch { setStatus('The draft conversation could not be fully synchronized.', 'error'); }
+        }
+        restoreWorkspace(activeWorkspaceId);
+    });
     restore();
 })();
