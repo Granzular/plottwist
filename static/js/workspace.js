@@ -373,6 +373,11 @@ hljs.registerLanguage("python", python);
         }
     };
 
+    document.addEventListener('plottwist:load-workspace', event => {
+        const id = Number(event.detail?.workspaceId);
+        if (Number.isInteger(id) && id > 0) restoreWorkspace(id);
+    });
+
     menuToggle.addEventListener('click', () => setMenuOpen(menuPanel.hidden));
     menuClose.addEventListener('click', () => {
         setMenuOpen(false);
