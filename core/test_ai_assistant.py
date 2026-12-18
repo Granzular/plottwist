@@ -99,6 +99,7 @@ class AIAssistantTests(TestCase):
             ({"question": " "}, 400),
             ({"question": "x" * 8001}, 413),
             ({"question": "question", "extra": "field"}, 400),
+            ({"question": "valid", "history": [{"role": "user", "content": "x" * 8001}]}, 400),
         ):
             with self.subTest(expected_status=expected_status):
                 response = self.client.post(self.url, data=json.dumps(payload), content_type="application/json")
