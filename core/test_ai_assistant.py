@@ -119,75 +119,74 @@ class AIAssistantTests(TestCase):
 
 
 
-class WorkspaceAssistantStateTests(TestCase):
+class WorkspaceAssistantConversationTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
-            username="assistant-state-user", email="assistant-state@example.com", password="test-password-123",
-        )
-        self.other_user = User.objects.create_user(
-            username="other-assistant-user", email="other-assistant@example.com", password="test-password-123",
-        )
-        self.workspace = __import__("core.models", fromlist=["Workspace"]).Workspace.objects.create(
-            user=self.user, name="DSP workspace", matlab_code="x = 1;", python_code="x = 1",
-        )
-        self.url = reverse("core:workspace_assistant_state", args=[self.workspace.pk])
+        from .models import Workspace
+        self.user = User.objects.create_user(username="conversation-user", email="conversation@example.com", password="test-password-123")
+        self.other_user = User.objects.create_user(username="other-conversation-user", email="other-conversation@example.com", password="test-password-123")
+        self.workspace = Workspace.objects.create(user=self.user, name="DSP workspace", matlab_code="x = 1;", python_code="x = 1")
+        self.url = reverse("core:workspace_assistant_conversation", args=[self.workspace.pk])
         self.client.force_login(self.user)
 
-    def test_state_is_created_and_restored_for_its_workspace(self):
-        payload = {
-            "question": "Generate a sampled sine wave.",
-            "solution": {
-                "matlab_code": "x = sin(t);",
-                "explanation": "A sine wave.",
-                "notes": ["Sample the signal."],
-            },
-        }
-        saved = self.client.post(self.url, data=json.dumps(payload), content_type="application/json")
-        self.assertEqual(saved.status_code, 200)
-        self.assertTrue(saved.json()["saved"])
+    def post_message(self, role, content, metadata=None, reply_to=None):
+        payload = {"role": role, "content": content, "metadata": metadata or {}}
+        if reply_to is not None:
+            payload["reply_to"] = reply_to
+        return self.client.post(self.url, data=json.dumps(payload), content_type="application/json")
 
+    def test_messages_are_appended_and_returned_in_order(self):
+        from .models import WorkspaceAssistantConversation, WorkspaceAssistantMessage
+        self.assertEqual(self.post_message("user", "Explain convolution.").status_code, 201)
+        solution = {"matlab_code": "y = conv(x, h);", "explanation": "Convolution combines sequences.", "notes": []}
+        self.assertEqual(self.post_message("assistant", solution["explanation"], {"solution": solution}).status_code, 201)
         restored = self.client.get(self.url)
-        self.assertEqual(restored.status_code, 200)
-        self.assertTrue(restored.json()["exists"])
-        self.assertEqual(restored.json()["question"], payload["question"])
-        self.assertEqual(restored.json()["solution"], payload["solution"])
-        self.assertIn("no-store", restored["Cache-Control"])
+        self.assertEqual([item["role"] for item in restored.json()["messages"]], ["user", "assistant"])
+        self.assertEqual(WorkspaceAssistantConversation.objects.count(), 1)
+        self.assertEqual(WorkspaceAssistantMessage.objects.count(), 2)
 
-    def test_state_is_isolated_by_workspace(self):
-        first = {"question": "First", "solution": None}
-        self.client.post(self.url, data=json.dumps(first), content_type="application/json")
-        second_workspace = __import__("core.models", fromlist=["Workspace"]).Workspace.objects.create(
-            user=self.user, name="Second workspace", matlab_code="y = 2;",
-        )
-        second_url = reverse("core:workspace_assistant_state", args=[second_workspace.pk])
-        response = self.client.get(second_url)
-        self.assertFalse(response.json()["exists"])
-        self.assertEqual(response.json()["question"], "")
+    def test_regeneration_links_to_previous_assistant_message(self):
+        from .models import WorkspaceAssistantMessage
+        first = self.post_message("assistant", "First answer.")
+        first_id = first.json()["message"]["id"]
+        second = self.post_message("assistant", "Regenerated answer.", reply_to=first_id)
+        self.assertEqual(second.status_code, 201)
+        self.assertEqual(WorkspaceAssistantMessage.objects.get(pk=second.json()["message"]["id"]).reply_to_id, first_id)
 
-    def test_another_user_cannot_read_or_write_workspace_state(self):
+    def test_history_lists_only_the_current_users_workspaces(self):
+        from .models import Workspace, WorkspaceAssistantConversation
+        WorkspaceAssistantConversation.objects.create(workspace=self.workspace)
+        other = Workspace.objects.create(user=self.other_user, name="Private", matlab_code="x=2;")
+        WorkspaceAssistantConversation.objects.create(workspace=other)
+        response = self.client.get(reverse("core:assistant_conversation_history"))
+        self.assertEqual([item["workspace_name"] for item in response.json()["conversations"]], ["DSP workspace"])
+
+    def test_historical_detail_is_read_only_and_owner_scoped(self):
+        from .models import WorkspaceAssistantConversation, WorkspaceAssistantMessage
+        conversation = WorkspaceAssistantConversation.objects.create(workspace=self.workspace)
+        WorkspaceAssistantMessage.objects.create(conversation=conversation, role="user", content="Question")
+        url = reverse("core:assistant_conversation_detail", args=[conversation.pk])
+        self.assertTrue(self.client.get(url).json()["read_only"])
+        self.client.force_login(self.other_user)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_workspace_conversation_api_enforces_ownership(self):
         self.client.force_login(self.other_user)
         self.assertEqual(self.client.get(self.url).status_code, 404)
-        response = self.client.post(
-            self.url, data=json.dumps({"question": "Private", "solution": None}),
-            content_type="application/json",
-        )
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.post_message("user", "Private question").status_code, 404)
 
-    def test_invalid_or_oversized_state_is_rejected(self):
-        for payload in (
-            {"question": "x" * 8001, "solution": None},
-            {"question": "Valid", "solution": {"matlab_code": "x", "explanation": "y", "notes": [], "extra": True}},
-            {"question": "Valid", "solution": {"matlab_code": "x", "explanation": "y", "notes": ["n"] * 9}},
-            {"question": "Valid", "solution": None, "extra": True},
-        ):
-            response = self.client.post(self.url, data=json.dumps(payload), content_type="application/json")
-            self.assertEqual(response.status_code, 400)
+    def test_invalid_messages_and_cross_conversation_reply_targets_are_rejected(self):
+        from .models import Workspace, WorkspaceAssistantConversation, WorkspaceAssistantMessage
+        self.assertEqual(self.post_message("system", "Invalid role").status_code, 400)
+        self.assertEqual(self.post_message("user", "x" * 32001).status_code, 400)
+        other = Workspace.objects.create(user=self.user, name="Other", matlab_code="y=2;")
+        conversation = WorkspaceAssistantConversation.objects.create(workspace=other)
+        target = WorkspaceAssistantMessage.objects.create(conversation=conversation, role="assistant", content="Other answer")
+        self.assertEqual(self.post_message("assistant", "Invalid reply", reply_to=target.pk).status_code, 400)
 
-    def test_workspace_deletion_cascades_assistant_state(self):
-        from .models import Workspace, WorkspaceAssistantState
-        self.client.post(
-            self.url, data=json.dumps({"question": "Keep me?", "solution": None}),
-            content_type="application/json",
-        )
+    def test_workspace_deletion_cascades_conversation_and_messages(self):
+        from .models import WorkspaceAssistantConversation, WorkspaceAssistantMessage
+        conversation = WorkspaceAssistantConversation.objects.create(workspace=self.workspace)
+        WorkspaceAssistantMessage.objects.create(conversation=conversation, role="user", content="Question")
         self.workspace.delete()
-        self.assertFalse(WorkspaceAssistantState.objects.exists())
+        self.assertFalse(WorkspaceAssistantConversation.objects.exists())
+        self.assertFalse(WorkspaceAssistantMessage.objects.exists())
