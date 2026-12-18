@@ -138,9 +138,11 @@ def generate_dsp_solution(question: str, history=None) -> dict:
     if (not isinstance(history, list) or len(history) > 12
             or any(not isinstance(item, dict) or set(item) != {"role", "content"}
                    or item["role"] not in {"user", "assistant"}
-                   or not isinstance(item["content"], str) or len(item["content"]) > MAX_QUESTION_CHARS
-                   for item in history)):
-        return {"success": False, "error": "The conversation context is invalid."}
+                   or not isinstance(item["content"], str)
+                   or len(item["content"]) > (MAX_QUESTION_CHARS if item["role"] == "user" else MAX_CODE_CHARS + MAX_EXPLANATION_CHARS + 32)
+                   for item in history)
+            or sum(len(item["content"]) for item in history) > 48000):
+        return {"success": False, "error": "The conversation context is invalid or too large."}
 
     response_format = {"type": response_mode}
     if response_mode == "json_schema":
