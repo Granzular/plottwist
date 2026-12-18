@@ -40,7 +40,7 @@
     let returnFocus = null;
     let syncQueue = Promise.resolve();
     const serverUrlFor = id => stateUrl && id && id !== 'draft'
-        ? stateUrl.replace(/\\/0\\/assistant\\/$/, '/' + String(id) + '/assistant/') : '';
+        ? stateUrl.replace('/0/assistant/', '/' + String(id) + '/assistant/') : '';
     const setStatus = (message, kind = 'info') => {
         status.textContent = message;
         status.dataset.kind = kind;
@@ -223,7 +223,7 @@
     const openHistorical = async item => {
         historyStatus.textContent = 'Loading conversation…';
         try {
-            const url = detailUrl.replace(/\\/0\\/$/, '/' + item.id + '/');
+            const url = detailUrl.replace('/0/', '/' + item.id + '/');
             const data = await request(url);
             messages = data.messages || [];
             readOnly = true;
