@@ -69,24 +69,29 @@
         syncQueue = pending.catch(() => {});
         return pending;
     };
-    const cacheDraft = () => {
-        if (!storageKey || activeWorkspaceId !== 'draft') return;
+    const cacheMessages = () => {
+        if (!storageKey) return;
         try { localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* Browser storage is optional. */ }
     };
+    const sameMessage = (left, right) => left.role === right.role
+        && left.content === right.content
+        && JSON.stringify(left.metadata || {}) === JSON.stringify(right.metadata || {});
     const persistMessage = async message => {
         messages.push(message);
         renderMessages();
-        if (activeWorkspaceId === 'draft') {
-            cacheDraft();
-            return;
-        }
+        cacheMessages();
+        if (activeWorkspaceId === 'draft') return true;
         try {
             const saved = await queueSave(activeWorkspaceId, message);
             const index = messages.indexOf(message);
             if (index >= 0 && saved.message) messages[index] = saved.message;
+            cacheMessages();
             renderMessages();
+            return true;
         } catch {
+            cacheMessages();
             setStatus('This message is kept in the browser but has not synchronized.', 'error');
+            return false;
         }
     };
     const addCopyButton = (parent, value) => {
@@ -192,6 +197,23 @@
                         }
                     } catch { /* Invalid legacy cache is ignored. */ }
                 }
+                let cached = [];
+                try {
+                    const cachedValue = JSON.parse(localStorage.getItem(storageKey) || '[]');
+                    if (Array.isArray(cachedValue)) cached = cachedValue;
+                } catch { /* Ignore malformed cache. */ }
+                if (cached.length > messages.length && messages.every((item, index) => sameMessage(item, cached[index]))) {
+                    for (const pending of cached.slice(messages.length)) {
+                        try {
+                            const savedMessage = await queueSave(id, pending);
+                            messages.push(savedMessage.message || pending);
+                        } catch {
+                            messages.push(pending);
+                            setStatus('Some conversation messages remain in the browser and have not synchronized.', 'error');
+                            break;
+                        }
+                    }
+                }
                 try { localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* Server remains authoritative. */ }
                 setStatus('');
             } catch {
@@ -200,7 +222,7 @@
             }
         }
         if (id === 'draft') {
-            cacheDraft();
+            cacheMessages();
             try { localStorage.removeItem(legacyStorageKeyFor('draft')); } catch { /* Preserve the new cache if cleanup is unavailable. */ }
         }
         currentSolution = [...messages].reverse().find(item => item.role === 'assistant' && item.metadata?.solution)?.metadata.solution || null;
@@ -334,8 +356,9 @@
         submit.textContent = 'Generating…';
         setStatus('Generating a MATLAB solution…');
         const userMessage = {role: 'user', content: value, metadata: {}};
-        await persistMessage(userMessage);
         try {
+            const stored = await persistMessage(userMessage);
+            if (!stored && activeWorkspaceId !== 'draft') return;
             const context = [];
             let contextSize = 0;
             for (const item of messages.slice(-6, -1).reverse()) {
@@ -388,6 +411,7 @@
         activeWorkspaceId = String(event.detail?.workspaceId || 'draft');
         storageKey = storageKeyFor(activeWorkspaceId);
         if (event.detail?.action === 'save' && previousId === 'draft' && activeWorkspaceId !== 'draft') {
+            try { localStorage.setItem(storageKey, JSON.stringify(previousMessages)); } catch { /* Server remains the durable copy. */ }
             try {
                 for (const message of previousMessages) await queueSave(activeWorkspaceId, message);
                 try {
