@@ -1,30 +1,39 @@
-# Workspace-specific AI assistant persistence
+# Workspace assistant conversations and history
 
 ## Behaviour
-- Every saved workspace has one associated AI assistant state.
-- The stored state retains the latest question and generated solution, matching the current assistant UI. It is not a multi-turn transcript.
-- Switching workspaces loads that workspace's state from Django.
-- New workspace creation promotes the unsaved draft state to the newly created workspace.
-- Editing the question clears its previous solution, and the cleared state is synchronized.
-- The database is authoritative for saved workspaces. Browser storage remains a draft/offline fallback and supports migration of previously saved browser-local states.
+- Each workspace has exactly one assistant conversation.
+- A conversation contains ordered user and assistant messages. Follow-up questions append to the same conversation.
+- Assistant responses retain their generated MATLAB code, explanation and notes as structured message metadata.
+- The assistant history lists conversations across the authenticated user's workspaces; it does not create multiple conversations inside a workspace.
+- A historical conversation can be opened and read without loading its workspace. Its generated MATLAB code can be copied.
+- Historical viewing is read-only. Submitting questions, regenerating responses or transferring code into the editor requires loading the associated workspace.
+- Loading or switching workspaces activates that workspace's single conversation.
+- Deleting a workspace cascades to its conversation and messages.
 
 ## Data model
-`WorkspaceAssistantState` has a one-to-one relationship with `Workspace`. It stores the question, nullable structured solution JSON, and update timestamp. Deleting a workspace cascades to its assistant state.
+- `WorkspaceAssistantConversation` has a one-to-one relationship with `Workspace`.
+- `WorkspaceAssistantMessage` belongs to a conversation and stores role, content, structured metadata, creation time and an optional link to the assistant response being regenerated.
+- Message ordering is chronological, with primary key as a deterministic tie-breaker.
+- Migration `0005` converts the previous latest-question/latest-solution record into a user message and assistant message before removing the legacy state model.
 
 ## API and security
-- `GET /workspaces/<id>/assistant/` returns the saved state or an empty state.
-- `POST /workspaces/<id>/assistant/` creates or replaces the state.
-- Both endpoints require authentication and filter the workspace by the current user. Foreign workspace IDs return 404.
-- State fields and sizes are validated server-side. Responses are private and non-cacheable; writes remain protected by Django CSRF middleware.
+- `GET/POST /workspaces/<id>/assistant/` reads a workspace conversation or appends one validated message.
+- `GET /assistant/history/` lists conversations belonging to the authenticated user, including workspace name, latest-message preview and message count.
+- `GET /assistant/conversations/<id>/` returns a historical conversation for read-only viewing.
+- Every query is scoped through the authenticated user's workspace ownership. Foreign workspace and conversation IDs return 404.
+- Message roles, content lengths, metadata shape and regeneration references are validated server-side.
+- Responses are private, non-cacheable and marked noindex. Writes use Django CSRF protection.
 
-## Synchronization
-- Draft interactions remain in user-scoped browser storage until a workspace is saved.
-- Saving a new workspace uploads the draft state to its new database record.
-- Restoring a saved workspace fetches server state. A valid pre-existing local v2 state is uploaded once when the server has no record for that workspace.
-- Changes are synchronized after a short debounce. If the network is unavailable, the local copy remains usable and the next interaction/restore retries synchronization.
+## Synchronization and assistant context
+- Unsaved draft messages remain in user-scoped browser storage until the workspace is saved.
+- Saving a new workspace promotes its draft messages to that workspace's conversation.
+- Saved workspace conversations load from Django; browser storage is a fallback cache.
+- Message writes are serialized to preserve append order.
+- The latest twelve messages are supplied as context for follow-up generation; provider output remains validated against the existing MATLAB/DSP contract.
+- Historical conversations are fetched separately and never replace the active workspace conversation.
 
-## Scope and limitations
-- The existing latest-question/latest-solution interaction is preserved; no multi-turn transcript, message list, or assistant provider changes are introduced.
-- Server synchronization requires an authenticated session and a reachable application server.
-- The UI currently retains local cached copies; server state remains the source of truth for saved workspaces.
-- Automated and browser verification must be completed before release.
+## Scope, limitations and verification
+- This milestone does not add multiple conversations per workspace, conversation renaming, or a conversation deletion control independent of workspace deletion.
+- Historical conversation viewing is read-only; loading its workspace is required before interacting with its assistant.
+- Regeneration relationships are represented in the model/API. A dedicated regeneration control is not part of this UI change.
+- Browser visual and interaction verification must be completed before release. Automated Django and asset-build workflows are the release gates.
