@@ -90,7 +90,7 @@
         if (!value) return;
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'text-sm font-medium text-accent underline underline-offset-4';
+        button.className = 'ai-assistant-copy-code';
         button.textContent = 'Copy MATLAB code';
         button.addEventListener('click', async () => {
             try {
@@ -105,21 +105,21 @@
         transcript.replaceChildren();
         messages.forEach(message => {
             const article = document.createElement('article');
-            article.className = 'rounded-md border border-rule bg-white p-3 sm:p-4 space-y-2';
+            article.className = 'ai-assistant-message';
             const heading = document.createElement('p');
-            heading.className = 'text-xs font-semibold uppercase tracking-wide text-muted';
+            heading.className = 'ai-assistant-message-role';
             heading.textContent = message.role === 'user' ? 'You' : 'Plottwist assistant';
             const body = document.createElement('p');
-            body.className = 'whitespace-pre-wrap text-sm leading-6 text-ink';
+            body.className = 'ai-assistant-message-content';
             body.textContent = message.content;
             article.append(heading, body);
             const solution = message.metadata?.solution;
             if (solution) {
                 const codeLabel = document.createElement('h4');
-                codeLabel.className = 'pt-2 text-xs font-semibold uppercase tracking-wide text-muted';
+                codeLabel.className = 'pt-2 ai-assistant-message-role';
                 codeLabel.textContent = 'MATLAB code';
                 const pre = document.createElement('pre');
-                pre.className = 'max-h-64 overflow-auto rounded border border-rule bg-surface p-3 text-xs leading-5';
+                pre.className = 'ai-assistant-message-code';
                 const codeEl = document.createElement('code');
                 codeEl.textContent = solution.matlab_code || 'No executable code was generated.';
                 pre.append(codeEl);
@@ -156,7 +156,11 @@
         if (id === 'draft') {
             try {
                 const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
-                messages = Array.isArray(saved) ? saved : [];
+                if (Array.isArray(saved)) messages = saved;
+                else if (saved && typeof saved.question === 'string') {
+                    messages = saved.question ? [{role: 'user', content: saved.question, metadata: {}}] : [];
+                    if (saved.solution) messages.push({role: 'assistant', content: saved.solution.explanation || 'Generated MATLAB solution', metadata: {solution: saved.solution}});
+                } else messages = [];
             } catch { messages = []; }
         } else {
             setStatus('Loading conversation…');
@@ -173,6 +177,7 @@
         }
         currentSolution = [...messages].reverse().find(item => item.role === 'assistant' && item.metadata?.solution)?.metadata.solution || null;
         renderMessages();
+        showCurrentSolution();
     };
     const showHistory = async () => {
         historyPanel.hidden = false;
@@ -225,6 +230,15 @@
             contextLabel.textContent = 'Historical conversation · ' + data.workspace_name;
             renderMessages();
         } catch (error) { historyStatus.textContent = error.message; }
+    };
+    const showCurrentSolution = () => {
+        if (!currentSolution) { result.hidden = true; transfer.disabled = true; return; }
+        code.textContent = currentSolution.matlab_code || 'No executable code was generated.';
+        explanation.textContent = currentSolution.explanation || '';
+        notes.replaceChildren();
+        (currentSolution.notes || []).forEach(note => { const li = document.createElement('li'); li.textContent = note; notes.append(li); });
+        result.hidden = false;
+        transfer.disabled = !currentSolution.matlab_code;
     };
     const restore = () => {
         question.value = '';
@@ -296,6 +310,7 @@
             const assistantMessage = {role: 'assistant', content: data.explanation, metadata: {solution}};
             await persistMessage(assistantMessage);
             currentSolution = solution;
+            showCurrentSolution();
             setStatus(data.matlab_code ? 'Solution generated. Review it before using it in the workspace.' : 'No executable code was generated for this question.', 'success');
         } catch (error) {
             setStatus(error.message || 'The request failed. The question remains in the conversation.', 'error');
