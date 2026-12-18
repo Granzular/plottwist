@@ -21,6 +21,7 @@
 - `GET /assistant/history/` lists conversations belonging to the authenticated user, including workspace name, latest-message preview and message count.
 - `GET /assistant/conversations/<id>/` returns a historical conversation for read-only viewing.
 - Every query is scoped through the authenticated user's workspace ownership. Foreign workspace and conversation IDs return 404.
+- Message writes additionally require the workspace to be the active workspace recorded in the user's session; viewing a historical conversation does not change that active workspace.
 - Message roles, content lengths, metadata shape and regeneration references are validated server-side.
 - Responses are private, non-cacheable and marked noindex. Writes use Django CSRF protection.
 
