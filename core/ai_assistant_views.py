@@ -18,7 +18,7 @@ def generate(request):
         payload = json.loads(request.body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         return JsonResponse({"error": "The request could not be read."}, status=400)
-    if not isinstance(payload, dict) or set(payload) != {"question"}:
+    if not isinstance(payload, dict) or set(payload) - {"question", "history"} or "question" not in payload:
         return JsonResponse({"error": "Submit a valid DSP question."}, status=400)
     question = payload.get("question")
     if not isinstance(question, str) or not question.strip():
@@ -26,7 +26,7 @@ def generate(request):
     if len(question) > MAX_QUESTION_CHARS:
         return JsonResponse({"error": "The question is too long. Keep it under 8,000 characters."}, status=413)
 
-    result = generate_dsp_solution(question)
+    result = generate_dsp_solution(question, payload.get('history', []))
     if not result["success"]:
         return JsonResponse({"error": result["error"]}, status=502)
     response = JsonResponse({key: value for key, value in result.items() if key != "success"})
