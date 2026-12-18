@@ -111,7 +111,7 @@ def _reject_unsupported_matlab(code: str) -> bool:
     return any(token.type in unsupported for token in result.tokens)
 
 
-def generate_dsp_solution(question: str) -> dict:
+def generate_dsp_solution(question: str, history=None) -> dict:
     """Return validated MATLAB code, explanation and notes without executing it."""
     if not isinstance(question, str) or not question.strip():
         return {"success": False, "error": "Enter a DSP question."}
@@ -133,6 +133,15 @@ def generate_dsp_solution(question: str) -> dict:
             or max_tokens <= 0 or response_mode not in {"json_schema", "json_object"}):
         return {"success": False, "error": "The AI assistant is currently unavailable."}
 
+    if history is None:
+        history = []
+    if (not isinstance(history, list) or len(history) > 12
+            or any(not isinstance(item, dict) or set(item) != {"role", "content"}
+                   or item["role"] not in {"user", "assistant"}
+                   or not isinstance(item["content"], str) or len(item["content"]) > MAX_QUESTION_CHARS
+                   for item in history)):
+        return {"success": False, "error": "The conversation context is invalid."}
+
     response_format = {"type": response_mode}
     if response_mode == "json_schema":
         response_format["json_schema"] = {
@@ -147,6 +156,7 @@ def generate_dsp_solution(question: str) -> dict:
                 model=model,
                 messages=[
                     {"role": "system", "content": ASSISTANT_INSTRUCTIONS},
+                    *history,
                     {"role": "user", "content": question},
                 ],
                 response_format=response_format,
