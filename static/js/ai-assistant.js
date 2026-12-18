@@ -33,6 +33,7 @@
     const workspaceIdInput = document.querySelector('#workspace-id');
     let activeWorkspaceId = workspaceIdInput?.value || 'draft';
     const storageKeyFor = id => userId ? `plottwist.ai-assistant.messages.v1.${userId}.${id || 'draft'}` : '';
+    const legacyStorageKeyFor = id => userId ? `plottwist.ai-assistant.v2.${userId}.${id || 'draft'}` : '';
     let storageKey = storageKeyFor(activeWorkspaceId);
     let messages = [];
     let currentSolution = null;
@@ -159,7 +160,12 @@
         contextLabel.textContent = 'Current workspace conversation';
         if (id === 'draft') {
             try {
-                const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+                let raw = localStorage.getItem(storageKey);
+                if (!raw) {
+                    raw = localStorage.getItem(legacyStorageKeyFor('draft'));
+                    if (raw) localStorage.removeItem(legacyStorageKeyFor('draft'));
+                }
+                const saved = JSON.parse(raw || '[]');
                 if (Array.isArray(saved)) messages = saved;
                 else if (saved && typeof saved.question === 'string') {
                     messages = saved.question ? [{role: 'user', content: saved.question, metadata: {}}] : [];
@@ -172,6 +178,21 @@
                 const data = await request(serverUrlFor(id));
                 if (activeWorkspaceId !== id) return;
                 messages = data.messages || [];
+                if (!messages.length) {
+                    try {
+                        const legacy = JSON.parse(localStorage.getItem(legacyStorageKeyFor(id)) || 'null');
+                        if (legacy && typeof legacy.question === 'string') {
+                            const imported = legacy.question ? [{role: 'user', content: legacy.question, metadata: {}}] : [];
+                            if (legacy.solution) imported.push({role: 'assistant', content: legacy.solution.explanation || 'Generated MATLAB solution', metadata: {solution: legacy.solution}});
+                            for (const item of imported) {
+                                const savedMessage = await queueSave(id, item);
+                                if (savedMessage.message) item.id = savedMessage.message.id;
+                            }
+                            messages = imported;
+                            localStorage.removeItem(legacyStorageKeyFor(id));
+                        }
+                    } catch { /* Invalid legacy cache is ignored. */ }
+                }
                 try { localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* Server remains authoritative. */ }
                 setStatus('');
             } catch {
@@ -264,11 +285,13 @@
         modal.hidden = false;
         document.documentElement.classList.add('overflow-hidden');
         if (authenticated) {
+            historyToggle.hidden = false;
             auth.hidden = true;
             content.hidden = false;
             restore();
             question.focus({preventScroll: true});
         } else {
+            historyToggle.hidden = true;
             content.hidden = true;
             auth.hidden = false;
             const link = auth.querySelector('a');
@@ -360,7 +383,10 @@
         if (event.detail?.action === 'save' && previousId === 'draft' && activeWorkspaceId !== 'draft') {
             try {
                 for (const message of previousMessages) await queueSave(activeWorkspaceId, message);
-                try { localStorage.removeItem(storageKeyFor('draft')); } catch { /* Ignore storage failure. */ }
+                try {
+                    localStorage.removeItem(storageKeyFor('draft'));
+                    localStorage.removeItem(legacyStorageKeyFor('draft'));
+                } catch { /* Ignore storage failure. */ }
             } catch { setStatus('The draft conversation could not be fully synchronized.', 'error'); }
         }
         restoreWorkspace(activeWorkspaceId);
