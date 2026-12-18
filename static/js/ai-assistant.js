@@ -302,6 +302,7 @@
             transcript.hidden = false;
             question.hidden = true;
             questionLabel.hidden = true;
+            composer.hidden = true;
             composerActions.hidden = true;
             submit.hidden = true;
             result.hidden = true;
@@ -319,7 +320,7 @@
         explanation.textContent = currentSolution.explanation || '';
         notes.replaceChildren();
         (currentSolution.notes || []).forEach(note => { const li = document.createElement('li'); li.textContent = note; notes.append(li); });
-        result.hidden = false;
+        result.hidden = true;
         transfer.disabled = !currentSolution.matlab_code;
     };
     const restore = () => {
