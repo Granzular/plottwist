@@ -63,3 +63,10 @@
 - Implemented on branch `redesign/assistant-drawer`.
 - Automated checks and live browser interaction/visual verification have not yet been run for this redesign.
 - Scope excludes changes to assistant generation, persistence schema, API behaviour, or workspace activation rules.
+
+
+### History navigation refinement
+- Replaced the visible **History** text control with a compact history icon in the assistant header.
+- The icon opens the history list inside the assistant drawer; selecting an item opens its read-only conversation in the main view.
+- Replaced the text back action with a back-arrow icon. Both icon controls have accessible labels and hover/focus states.
+- No visible "Conversation history" button or redundant history label is introduced.
