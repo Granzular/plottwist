@@ -122,7 +122,7 @@
             article.className = 'ai-assistant-message';
             const heading = document.createElement('p');
             heading.className = 'ai-assistant-message-role';
-            heading.textContent = message.role === 'user' ? 'You' : 'Plottwist assistant';
+            heading.textContent = message.role === 'user' ? 'You' : 'Assistant';
             const body = document.createElement('p');
             body.className = 'ai-assistant-message-content';
             body.textContent = message.content;
@@ -167,7 +167,7 @@
         if (!readOnly && !messages.length) {
             const empty = document.createElement('p');
             empty.className = 'text-sm text-muted';
-            empty.textContent = 'Your questions and generated solutions will appear here.';
+            empty.textContent = 'Ask a question to start.';
             transcript.append(empty);
         }
     };
@@ -182,7 +182,7 @@
         composerActions.hidden = false;
         submit.hidden = false;
         readOnlyNotice.hidden = true;
-        contextLabel.textContent = 'Current workspace conversation';
+        contextLabel.textContent = 'Current workspace';
         if (id === 'draft') {
             try {
                 let raw = localStorage.getItem(storageKey);
@@ -313,7 +313,7 @@
             readOnlyNotice.hidden = false;
             loadWorkspaceButton.disabled = false;
             loadWorkspaceButton.textContent = 'Load workspace';
-            contextLabel.textContent = 'Historical conversation · ' + data.workspace_name;
+            contextLabel.textContent = data.workspace_name;
             renderMessages();
         } catch (error) { historyStatus.textContent = error.message; }
     };
@@ -396,7 +396,7 @@
     question.addEventListener('input', () => setStatus(''));
     submit.addEventListener('click', async () => {
         const value = question.value.trim();
-        if (!value) { setStatus('Enter a DSP question first.', 'error'); question.focus(); return; }
+        if (!value) { setStatus('Enter a message.', 'error'); question.focus(); return; }
         if (readOnly || activeWorkspaceId === 'draft' && !authenticated) return;
         submit.disabled = true;
         question.disabled = true;
@@ -431,7 +431,7 @@
         } finally {
             submit.disabled = false;
             question.disabled = false;
-            submit.textContent = 'Generate solution';
+            submit.textContent = 'Generate';
         }
     });
     const transferConfirmation = modal.querySelector('#ai-assistant-transfer-confirmation');
