@@ -76,28 +76,39 @@
         syncQueue = pending.catch(() => {});
         return pending;
     };
-    const cacheMessages = () => {
-        if (!storageKey) return;
-        try { localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* Browser storage is optional. */ }
+    const cacheMessagesFor = (key, items) => {
+        if (!key) return;
+        try { localStorage.setItem(key, JSON.stringify(items)); } catch { /* Browser storage is optional. */ }
     };
+    const cacheMessages = () => cacheMessagesFor(storageKey, messages);
     const sameMessage = (left, right) => left.role === right.role
         && left.content === right.content
         && JSON.stringify(left.metadata || {}) === JSON.stringify(right.metadata || {});
     const persistMessage = async message => {
+        const targetWorkspaceId = activeWorkspaceId;
+        const targetStorageKey = storageKey;
         messages.push(message);
+        const targetMessages = [...messages];
         renderMessages();
-        cacheMessages();
-        if (activeWorkspaceId === 'draft') return true;
+        cacheMessagesFor(targetStorageKey, targetMessages);
+        if (targetWorkspaceId === 'draft') return true;
         try {
-            const saved = await queueSave(activeWorkspaceId, message);
+            const saved = await queueSave(targetWorkspaceId, message);
+            const targetIndex = targetMessages.indexOf(message);
+            if (targetIndex >= 0 && saved.message) targetMessages[targetIndex] = saved.message;
+            cacheMessagesFor(targetStorageKey, targetMessages);
+            if (activeWorkspaceId !== targetWorkspaceId) return true;
             const index = messages.indexOf(message);
             if (index >= 0 && saved.message) messages[index] = saved.message;
-            cacheMessages();
             renderMessages();
             return true;
         } catch {
-            cacheMessages();
-            setStatus('This message is kept in the browser but has not synchronized.', 'error');
+            if (activeWorkspaceId === targetWorkspaceId) {
+                cacheMessages();
+                setStatus('This message is kept in the browser but has not synchronized.', 'error');
+            } else {
+                cacheMessagesFor(targetStorageKey, targetMessages);
+            }
             return false;
         }
     };
@@ -242,6 +253,7 @@
                             if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                             messages.push(savedMessage.message || pending);
                         } catch {
+                            if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                             messages.push(pending);
                             pendingSyncFailed = true;
                             break;
