@@ -116,7 +116,7 @@
                     <p id="ai-assistant-context" class="ai-assistant-context">Current workspace</p>
                 </div>
                 <nav class="ai-assistant-header-actions" aria-label="Assistant controls">
-                    <button id="ai-assistant-history-toggle" type="button" class="ai-assistant-history-toggle">History</button>
+                    <button id="ai-assistant-history-toggle" type="button" class="ai-assistant-icon-button" aria-label="Open history" title="History"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="{% static 'vendor/lucide/sprite.svg' %}#rotate-ccw"></use></svg></button>
                     <button type="button" class="ai-assistant-close" data-ai-assistant-close aria-label="Close assistant"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="{% static 'vendor/lucide/sprite.svg' %}#x"></use></svg></button>
                 </nav>
             </header>
@@ -125,7 +125,7 @@
                     <section id="ai-assistant-history" hidden aria-label="Workspace conversation history">
                         <div class="ai-assistant-view-heading">
                             <h3>History</h3>
-                            <button id="ai-assistant-history-back" type="button" class="ai-assistant-text-action">Back to chat</button>
+                            <button id="ai-assistant-history-back" type="button" class="ai-assistant-icon-button" aria-label="Back to conversation" title="Back to conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="{% static 'vendor/lucide/sprite.svg' %}#arrow-left"></use></svg></button>
                         </div>
                         <p id="ai-assistant-history-status" role="status" aria-live="polite" class="ai-assistant-history-status"></p>
                         <ul id="ai-assistant-history-list"></ul>
