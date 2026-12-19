@@ -200,7 +200,7 @@ def generate_dsp_solution(question: str, history=None) -> dict:
             ),
             "notes": [note.strip() for note in notes],
         }
-        return {
+    return {
         "success": True,
         "matlab_code": code.strip(),
         "explanation": explanation.strip(),
