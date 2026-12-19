@@ -83,13 +83,13 @@ class AIAssistantTests(TestCase):
 
     def test_mixed_request_can_return_code_and_explanation_together(self):
         payload = {
-            "matlab_code": "data = readmatrix('signals.csv');\nx = data(:,1);\nplot(x);",
-            "explanation": "The script imports numeric CSV data, selects the first column and plots it. Missing values may need explicit handling.",
+            "matlab_code": "x = data(:,1);\nplot(x);",
+            "explanation": "The script selects and plots the first column from an existing numeric matrix. CSV import is outside the supported execution subset; handle missing values explicitly before plotting.",
             "notes": ["File-reading support depends on the Plottwist execution contract."],
         }
         self.respond(payload)
         response = self.client.post(
-            self.url, data=json.dumps({"question": "Read a CSV, plot its first column, and explain missing values."}),
+            self.url, data=json.dumps({"question": "Assuming CSV data is already loaded, plot its first column and explain how missing values should be handled."}),
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 200)
