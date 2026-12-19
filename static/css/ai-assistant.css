@@ -91,3 +91,7 @@ html[data-theme=dark] .ai-assistant-code-wrap .hljs-string{color:#e4a18d}html[da
 @media(prefers-reduced-motion:reduce){.ai-assistant-overlay,.ai-assistant-dialog,.ai-assistant-history-item,#ai-assistant-question,#ai-assistant-generate{transition:none}}
 
 html[data-theme=dark] .ai-assistant-message[data-role="user"]{border-color:var(--color-rule);background:color-mix(in srgb,var(--color-surface) 88%,var(--color-paper))}
+
+#ai-assistant-generate.is-loading svg{animation:ai-assistant-send-loading .9s ease-in-out infinite alternate}
+@keyframes ai-assistant-send-loading{from{transform:translateY(0)}to{transform:translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){#ai-assistant-generate.is-loading svg{animation:none}}
