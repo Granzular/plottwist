@@ -55,10 +55,10 @@ turn request.
 
 An interrupted request is not guaranteed to resume generation if the backend
 process stops before saving the assistant response. In that case the saved
-question remains visible and the user can submit a follow-up or retry. The
-current turn endpoint does not implement request-key deduplication, so users
-should avoid manually resubmitting a question while its original request may
-still be processing.
+question remains visible. The user can send a follow-up, or retry after
+confirming the original request has stopped. The current turn endpoint does
+not implement request-key deduplication, so retrying a request that is still
+processing can create a duplicate question.
 
 Unsaved draft workspaces are the exception: because they do not yet have a
 workspace record, their temporary conversation remains in browser storage.
