@@ -44,6 +44,7 @@
     let currentSolution = null;
     let readOnly = false;
     let returnFocus = null;
+    let closeTimer = null;
     let syncQueue = Promise.resolve();
     const serverUrlFor = id => stateUrl && id && id !== 'draft'
         ? stateUrl.replace('/0/assistant/', '/' + String(id) + '/assistant/') : '';
@@ -340,7 +341,9 @@
     };
     const open = () => {
         returnFocus = document.activeElement;
+        if (closeTimer) window.clearTimeout(closeTimer);
         modal.hidden = false;
+        requestAnimationFrame(() => modal.classList.add('is-open'));
         document.documentElement.classList.add('overflow-hidden');
         if (authenticated) {
             historyToggle.hidden = false;
@@ -360,7 +363,9 @@
     const close = () => {
         transferConfirmation.hidden = true;
         transfer.hidden = false;
-        modal.hidden = true;
+        modal.classList.remove('is-open');
+        if (closeTimer) window.clearTimeout(closeTimer);
+        closeTimer = window.setTimeout(() => { modal.hidden = true; closeTimer = null; }, 260);
         document.documentElement.classList.remove('overflow-hidden');
         if (returnFocus?.isConnected) returnFocus.focus({preventScroll: true});
     };
