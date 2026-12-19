@@ -131,6 +131,15 @@ class WorkspaceAssistantIsolationTests(TestCase):
         ])
         self.assertEqual(self.conversation.messages.count(), 4)
 
+        # A fresh page load reads the completed turn from the server, without
+        # replaying either message from browser storage.
+        restored = self.client.get(self.conversation_url)
+        self.assertEqual(restored.status_code, 200)
+        self.assertEqual(
+            [message["content"] for message in restored.json()["messages"][-2:]],
+            ["Now explain aliasing.", "This is the generated response."],
+        )
+
     def test_failed_generation_keeps_the_user_question_in_history(self):
         from unittest.mock import patch
 

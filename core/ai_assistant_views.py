@@ -1,6 +1,6 @@
 import json
 
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
@@ -88,7 +88,6 @@ def workspace_turn(request, workspace_id):
     try:
         workspace = Workspace.objects.get(pk=workspace_id, user=request.user)
     except (Workspace.DoesNotExist, ValueError):
-        from django.http import Http404
         raise Http404("Workspace not found.")
 
     if request.session.get("active_workspace_id") != workspace.pk:
