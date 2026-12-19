@@ -244,7 +244,7 @@
                 }
                 if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                 try { localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* Server remains authoritative. */ }
-                if (!pendingSyncFailed) setStatus('');
+                setStatus('');
             } catch {
                 if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                 try { messages = JSON.parse(localStorage.getItem(storageKey) || '[]'); } catch { messages = []; }
