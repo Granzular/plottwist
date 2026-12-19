@@ -47,3 +47,19 @@
 - Regeneration relationships are represented in the model/API. A dedicated regeneration control is not part of this UI change.
 - Regeneration is represented in the data model but has no dedicated interface control.
 - Browser visual and interaction verification remains a release check. Automated Django and asset-build workflows are also required.
+
+
+## Assistant drawer redesign
+- Replaced the centered modal with a right-side desktop drawer; on narrow screens it occupies the full viewport.
+- Kept the MATLAB workspace visible behind a restrained desktop scrim. The drawer uses its own scroll region, with the message composer held at the lower edge of the conversation.
+- Simplified identity and controls to **Assistant**, **History**, and close. Removed redundant introductory copy, explanatory subtitles and the duplicate footer close action.
+- Refined the transcript into compact message rows, with code, copy, notes and editor replacement actions kept with the relevant assistant response.
+- History remains a separate read-only archive. Opening a historical item does not activate its workspace; **Load workspace** remains the explicit activation action.
+- Added drawer entrance/exit styling, mobile full-screen treatment, hover/focus/disabled states, and reduced-motion handling.
+- Consolidated the assistant stylesheet into a single coherent set of rules instead of retaining the previous sequence of overrides.
+- Preserved API contracts, message persistence, draft promotion, synchronization, ownership semantics and code replacement confirmation.
+
+### Implementation status
+- Implemented on branch `redesign/assistant-drawer`.
+- Automated checks and live browser interaction/visual verification have not yet been run for this redesign.
+- Scope excludes changes to assistant generation, persistence schema, API behaviour, or workspace activation rules.
