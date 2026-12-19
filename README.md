@@ -39,6 +39,10 @@ Planned functionality:
 - CSV export for supported numerical data.
 - Saved plot collections.
 
+## Workspace assistant
+
+The workspace assistant supports conceptual DSP and MATLAB questions, optional MATLAB code generation, and mixed requests. Its response contract, conversation behaviour, UI controls, security boundaries, limitations, and verification scope are documented in [docs/workspace-assistant.md](docs/workspace-assistant.md).
+
 ## Technology Stack
 
 | Component | Technology |
