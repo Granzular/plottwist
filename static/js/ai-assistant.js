@@ -220,6 +220,7 @@
                             if (legacy.solution) imported.push({role: 'assistant', content: legacy.solution.explanation || 'Generated MATLAB solution', metadata: {solution: legacy.solution}});
                             for (const item of imported) {
                                 const savedMessage = await queueSave(id, item);
+                                if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                                 if (savedMessage.message) item.id = savedMessage.message.id;
                             }
                             messages = imported;
@@ -235,8 +236,10 @@
                 } catch { /* Ignore malformed cache. */ }
                 if (cached.length > messages.length && messages.every((item, index) => sameMessage(item, cached[index]))) {
                     for (const pending of cached.slice(messages.length)) {
+                        if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                         try {
                             const savedMessage = await queueSave(id, pending);
+                            if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                             messages.push(savedMessage.message || pending);
                         } catch {
                             messages.push(pending);
@@ -423,9 +426,11 @@
         submit.title = 'Sending message';
         submit.classList.add('is-loading');
         setStatus('Preparing a response…');
+        const requestWorkspaceId = activeWorkspaceId;
         const userMessage = {role: 'user', content: value, metadata: {}};
         try {
             const stored = await persistMessage(userMessage);
+            if (activeWorkspaceId !== requestWorkspaceId) return;
             if (!stored && activeWorkspaceId !== 'draft') return;
             const context = [];
             let contextSize = 0;
@@ -442,6 +447,7 @@
             const data = await request(trigger.dataset.generateUrl, {
                 method: 'POST', body: JSON.stringify({question: value, history: context}),
             });
+            if (activeWorkspaceId !== requestWorkspaceId) return;
             const solution = {matlab_code: data.matlab_code || '', explanation: data.explanation, notes: data.notes || []};
             const assistantMessage = {
                 role: 'assistant', content: data.explanation,
