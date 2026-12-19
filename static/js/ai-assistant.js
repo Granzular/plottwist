@@ -433,7 +433,7 @@
                     const assistantResponse = item.role === 'assistant'
                         ? (item.metadata?.response || item.metadata?.solution) : null;
                     const contextContent = assistantResponse?.matlab_code
-                        ? item.content + '\\nMATLAB code:\\n' + assistantResponse.matlab_code
+                        ? item.content + '\nMATLAB code:\n' + assistantResponse.matlab_code
                         : item.content;
                     if (contextSize + contextContent.length > 48000) continue;
                     context.push({role: item.role, content: contextContent});

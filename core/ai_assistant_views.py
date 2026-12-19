@@ -119,7 +119,7 @@ def workspace_turn(request, workspace_id):
         if message.role == WorkspaceAssistantMessage.Role.ASSISTANT:
             response_data = message.metadata.get("response") or message.metadata.get("solution")
             if isinstance(response_data, dict) and response_data.get("matlab_code"):
-                content += "\\nMATLAB code:\\n" + response_data["matlab_code"]
+                content += "\nMATLAB code:\n" + response_data["matlab_code"]
         if context_size + len(content) > 48000:
             continue
         history.append({"role": message.role, "content": content})
