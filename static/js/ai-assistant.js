@@ -121,6 +121,7 @@
         messages.forEach(message => {
             const article = document.createElement('article');
             article.className = 'ai-assistant-message';
+            article.dataset.role = message.role === 'user' ? 'user' : 'assistant';
             const heading = document.createElement('p');
             heading.className = 'ai-assistant-message-role';
             heading.textContent = message.role === 'user' ? 'You' : 'Assistant';
@@ -136,7 +137,9 @@
                 const pre = document.createElement('pre');
                 pre.className = 'ai-assistant-message-code';
                 const codeEl = document.createElement('code');
-                codeEl.textContent = solution.matlab_code || 'No executable code was generated.';
+                codeEl.textContent = solution.matlab_code || '';
+                if (!solution.matlab_code) codeLabel.hidden = true;
+                if (!solution.matlab_code) pre.hidden = true;
                 pre.append(codeEl);
                 article.append(codeLabel, pre);
                 addCopyButton(article, solution.matlab_code);
@@ -405,8 +408,10 @@
         if (readOnly || activeWorkspaceId === 'draft' && !authenticated) return;
         submit.disabled = true;
         question.disabled = true;
-        submit.textContent = 'Generating…';
-        setStatus('Generating a MATLAB solution…');
+        submit.setAttribute('aria-label', 'Sending message');
+        submit.title = 'Sending message';
+        submit.classList.add('is-loading');
+        setStatus('Preparing a response…');
         const userMessage = {role: 'user', content: value, metadata: {}};
         try {
             const stored = await persistMessage(userMessage);
@@ -424,19 +429,24 @@
             const data = await request(trigger.dataset.generateUrl, {
                 method: 'POST', body: JSON.stringify({question: value, history: context}),
             });
-            const solution = {matlab_code: data.matlab_code, explanation: data.explanation, notes: data.notes};
-            const assistantMessage = {role: 'assistant', content: data.explanation, metadata: {solution}};
+            const solution = {matlab_code: data.matlab_code || '', explanation: data.explanation, notes: data.notes || []};
+            const assistantMessage = {
+                role: 'assistant', content: data.explanation,
+                metadata: solution.matlab_code ? {solution} : {},
+            };
             await persistMessage(assistantMessage);
             currentSolution = solution;
             showCurrentSolution();
             question.value = '';
-            setStatus(data.matlab_code ? 'Solution generated. Review it before using it in the workspace.' : 'No executable code was generated for this question.', 'success');
+            setStatus(data.matlab_code ? 'Response received. Review the MATLAB code before using it.' : 'Response received.', 'success');
         } catch (error) {
             setStatus(error.message || 'The request failed. The question remains in the conversation.', 'error');
         } finally {
             submit.disabled = false;
             question.disabled = false;
-            submit.textContent = 'Generate';
+            submit.setAttribute('aria-label', 'Send message');
+            submit.title = 'Send message';
+            submit.classList.remove('is-loading');
         }
     });
     const transferConfirmation = modal.querySelector('#ai-assistant-transfer-confirmation');
