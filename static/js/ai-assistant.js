@@ -129,7 +129,7 @@
             body.className = 'ai-assistant-message-content';
             body.textContent = message.content;
             article.append(heading, body);
-            const solution = message.metadata?.solution;
+            const solution = message.metadata?.solution || message.metadata?.response;
             if (solution) {
                 const codeLabel = document.createElement('h4');
                 codeLabel.className = 'pt-2 ai-assistant-message-role';
@@ -432,7 +432,7 @@
             const solution = {matlab_code: data.matlab_code || '', explanation: data.explanation, notes: data.notes || []};
             const assistantMessage = {
                 role: 'assistant', content: data.explanation,
-                metadata: solution.matlab_code ? {solution} : {},
+                metadata: {response: solution, ...(solution.matlab_code ? {solution} : {})},
             };
             await persistMessage(assistantMessage);
             currentSolution = solution;
