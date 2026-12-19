@@ -49,6 +49,8 @@
     let restoreGeneration = 0;
     const serverUrlFor = id => stateUrl && id && id !== 'draft'
         ? stateUrl.replace('/0/assistant/', '/' + String(id) + '/assistant/') : '';
+    const turnUrlFor = id => trigger.dataset.turnUrl && id && id !== 'draft'
+        ? trigger.dataset.turnUrl.replace('/0/assistant/turn/', '/' + String(id) + '/assistant/turn/') : '';
     const setStatus = (message, kind = 'info') => {
         status.textContent = message;
         status.dataset.kind = kind;
@@ -65,7 +67,11 @@
             },
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'The request could not be completed.');
+        if (!response.ok) {
+            const error = new Error(data.error || 'The request could not be completed.');
+            error.data = data;
+            throw error;
+        }
         return data;
     };
     const queueSave = (id, message) => {
@@ -81,9 +87,6 @@
         try { localStorage.setItem(key, JSON.stringify(items)); } catch { /* Browser storage is optional. */ }
     };
     const cacheMessages = () => cacheMessagesFor(storageKey, messages);
-    const sameMessage = (left, right) => left.role === right.role
-        && left.content === right.content
-        && JSON.stringify(left.metadata || {}) === JSON.stringify(right.metadata || {});
     const persistMessage = async message => {
         const targetWorkspaceId = activeWorkspaceId;
         const targetStorageKey = storageKey;
@@ -238,27 +241,6 @@
                             localStorage.removeItem(legacyStorageKeyFor(id));
                         }
                     } catch { /* Invalid legacy cache is ignored. */ }
-                }
-                let pendingSyncFailed = false;
-                let cached = [];
-                try {
-                    const cachedValue = JSON.parse(localStorage.getItem(storageKey) || '[]');
-                    if (Array.isArray(cachedValue)) cached = cachedValue;
-                } catch { /* Ignore malformed cache. */ }
-                if (cached.length > messages.length && messages.every((item, index) => sameMessage(item, cached[index]))) {
-                    for (const pending of cached.slice(messages.length)) {
-                        if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
-                        try {
-                            const savedMessage = await queueSave(id, pending);
-                            if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
-                            messages.push(savedMessage.message || pending);
-                        } catch {
-                            if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
-                            messages.push(pending);
-                            pendingSyncFailed = true;
-                            break;
-                        }
-                    }
                 }
                 if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                 try { localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* Server remains authoritative. */ }
@@ -441,37 +423,69 @@
         const requestWorkspaceId = activeWorkspaceId;
         const userMessage = {role: 'user', content: value, metadata: {}};
         try {
-            const stored = await persistMessage(userMessage);
-            if (activeWorkspaceId !== requestWorkspaceId) return;
-            if (!stored && activeWorkspaceId !== 'draft') return;
-            const context = [];
-            let contextSize = 0;
-            for (const item of messages.slice(-6, -1).reverse()) {
-                const assistantResponse = item.role === 'assistant'
-                    ? (item.metadata?.response || item.metadata?.solution) : null;
-                const contextContent = assistantResponse?.matlab_code
-                    ? item.content + '\nMATLAB code:\n' + assistantResponse.matlab_code
-                    : item.content;
-                if (contextSize + contextContent.length > 48000) continue;
-                context.unshift({role: item.role, content: contextContent});
-                contextSize += contextContent.length;
+            if (requestWorkspaceId === 'draft') {
+                // Unsaved workspaces have no server-side conversation yet. Keep
+                // their temporary transcript local and promote it on workspace save.
+                await persistMessage(userMessage);
+                const context = [];
+                let contextSize = 0;
+                for (const item of messages.slice(-6, -1)) {
+                    const assistantResponse = item.role === 'assistant'
+                        ? (item.metadata?.response || item.metadata?.solution) : null;
+                    const contextContent = assistantResponse?.matlab_code
+                        ? item.content + '\\nMATLAB code:\\n' + assistantResponse.matlab_code
+                        : item.content;
+                    if (contextSize + contextContent.length > 48000) continue;
+                    context.push({role: item.role, content: contextContent});
+                    contextSize += contextContent.length;
+                }
+                const data = await request(trigger.dataset.generateUrl, {
+                    method: 'POST', body: JSON.stringify({question: value, history: context}),
+                });
+                if (activeWorkspaceId !== requestWorkspaceId) return;
+                const solution = {matlab_code: data.matlab_code || '', explanation: data.explanation, notes: data.notes || []};
+                const assistantMessage = {
+                    role: 'assistant', content: data.explanation,
+                    metadata: {response: solution, ...(solution.matlab_code ? {solution} : {})},
+                };
+                await persistMessage(assistantMessage);
+                currentSolution = solution;
+                showCurrentSolution();
+                renderMessages();
+                question.value = '';
+                setStatus(data.matlab_code ? 'Response received. Review the MATLAB code before using it.' : 'Response received.', 'success');
+            } else {
+                // A saved workspace turn is one backend operation: the server
+                // persists both messages and derives context from its own history.
+                const data = await request(turnUrlFor(requestWorkspaceId), {
+                    method: 'POST', body: JSON.stringify({question: value}),
+                });
+                if (activeWorkspaceId !== requestWorkspaceId) return;
+                messages.push(data.user_message, data.assistant_message);
+                cacheMessages();
+                const solution = data.assistant_message.metadata?.response
+                    || data.assistant_message.metadata?.solution || null;
+                currentSolution = solution;
+                renderMessages();
+                showCurrentSolution();
+                question.value = '';
+                setStatus(solution?.matlab_code
+                    ? 'Response received. Review the MATLAB code before using it.'
+                    : 'Response received.', 'success');
             }
-            const data = await request(trigger.dataset.generateUrl, {
-                method: 'POST', body: JSON.stringify({question: value, history: context}),
-            });
-            if (activeWorkspaceId !== requestWorkspaceId) return;
-            const solution = {matlab_code: data.matlab_code || '', explanation: data.explanation, notes: data.notes || []};
-            const assistantMessage = {
-                role: 'assistant', content: data.explanation,
-                metadata: {response: solution, ...(solution.matlab_code ? {solution} : {})},
-            };
-            await persistMessage(assistantMessage);
-            currentSolution = solution;
-            showCurrentSolution();
-            question.value = '';
-            setStatus(data.matlab_code ? 'Response received. Review the MATLAB code before using it.' : 'Response received.', 'success');
         } catch (error) {
-            setStatus(error.message || 'The request failed. The question remains in the conversation.', 'error');
+            if (requestWorkspaceId !== 'draft' && activeWorkspaceId === requestWorkspaceId) {
+                // A response may have been committed even when the connection
+                // failed before the browser received it. Re-read the server copy.
+                await restoreWorkspace(requestWorkspaceId);
+                if (error.data?.user_message
+                    && !messages.some(item => item.id === error.data.user_message.id)) {
+                    messages.push(error.data.user_message);
+                    renderMessages();
+                    cacheMessages();
+                }
+            }
+            setStatus(error.message || 'The request failed. The question remains available for retry.', 'error');
         } finally {
             submit.disabled = false;
             question.disabled = false;

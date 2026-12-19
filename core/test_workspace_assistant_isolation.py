@@ -82,3 +82,87 @@ class WorkspaceAssistantIsolationTests(TestCase):
         self.assertEqual(history.json()["conversations"], [])
         self.assertEqual(detail.status_code, 404)
         self.assertEqual(workspace_conversation.status_code, 404)
+
+
+    def test_saved_workspace_turn_persists_both_messages_and_uses_database_context(self):
+        from unittest.mock import patch
+
+        self.client.force_login(self.owner)
+        session = self.client.session
+        session["active_workspace_id"] = self.workspace.pk
+        session.save()
+        self.conversation.messages.create(
+            role="user", content="Explain sampling.", metadata={}
+        )
+        self.conversation.messages.create(
+            role="assistant",
+            content="Sampling converts a continuous signal to discrete values.",
+            metadata={"response": {
+                "matlab_code": "",
+                "explanation": "Sampling converts a continuous signal to discrete values.",
+                "notes": [],
+            }},
+        )
+        url = reverse("core:workspace_assistant_turn", args=[self.workspace.pk])
+        generated = {
+            "success": True,
+            "matlab_code": "x = 1;",
+            "explanation": "This is the generated response.",
+            "notes": ["Check the sampling frequency."],
+        }
+
+        with patch("core.ai_assistant_views.generate_dsp_solution", return_value=generated) as generate:
+            response = self.client.post(
+                url,
+                data=json.dumps({"question": "Now explain aliasing."}),
+                content_type="application/json",
+            )
+
+        self.assertEqual(response.status_code, 201)
+        payload = response.json()
+        self.assertEqual(payload["user_message"]["content"], "Now explain aliasing.")
+        self.assertEqual(payload["assistant_message"]["content"], generated["explanation"])
+        self.assertEqual(payload["assistant_message"]["metadata"]["response"]["matlab_code"], "x = 1;")
+        self.assertEqual(payload["assistant_message"]["metadata"]["solution"]["matlab_code"], "x = 1;")
+        self.assertEqual(generate.call_args.args[0], "Now explain aliasing.")
+        self.assertEqual(generate.call_args.args[1], [
+            {"role": "user", "content": "Explain sampling."},
+            {"role": "assistant", "content": "Sampling converts a continuous signal to discrete values."},
+        ])
+        self.assertEqual(self.conversation.messages.count(), 4)
+
+    def test_failed_generation_keeps_the_user_question_in_history(self):
+        from unittest.mock import patch
+
+        self.client.force_login(self.owner)
+        session = self.client.session
+        session["active_workspace_id"] = self.workspace.pk
+        session.save()
+        url = reverse("core:workspace_assistant_turn", args=[self.workspace.pk])
+
+        with patch("core.ai_assistant_views.generate_dsp_solution", return_value={
+            "success": False, "error": "The provider is unavailable."
+        }):
+            response = self.client.post(
+                url,
+                data=json.dumps({"question": "Explain convolution."}),
+                content_type="application/json",
+            )
+
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.json()["user_message"]["content"], "Explain convolution.")
+        self.assertEqual(self.conversation.messages.count(), 1)
+        self.assertEqual(self.conversation.messages.first().role, "user")
+
+    def test_saved_workspace_turn_requires_active_workspace(self):
+        self.client.force_login(self.owner)
+        url = reverse("core:workspace_assistant_turn", args=[self.workspace.pk])
+
+        response = self.client.post(
+            url,
+            data=json.dumps({"question": "Explain convolution."}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(self.conversation.messages.count(), 0)
