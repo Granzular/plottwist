@@ -25,6 +25,7 @@ urlpatterns = [
     path('workspaces/<int:workspace_id>/', workspaces.workspace_detail, name='workspace_detail'),
     path('workspaces/<int:workspace_id>/delete/', workspaces.workspace_delete, name='workspace_delete'),
     path('workspaces/<int:workspace_id>/assistant/', workspaces.workspace_assistant_conversation, name='workspace_assistant_conversation'),
+    path('workspaces/<int:workspace_id>/assistant/turn/', ai_assistant_views.workspace_turn, name='workspace_assistant_turn'),
     path('assistant/history/', workspaces.assistant_conversation_history, name='assistant_conversation_history'),
     path('assistant/conversations/<int:conversation_id>/', workspaces.assistant_conversation_detail, name='assistant_conversation_detail'),
     path('workspaces/<int:workspace_id>/figures/<int:position>/', workspaces.workspace_figure, name='workspace_figure'),

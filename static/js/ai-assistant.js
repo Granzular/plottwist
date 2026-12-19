@@ -46,8 +46,11 @@
     let returnFocus = null;
     let closeTimer = null;
     let syncQueue = Promise.resolve();
+    let restoreGeneration = 0;
     const serverUrlFor = id => stateUrl && id && id !== 'draft'
         ? stateUrl.replace('/0/assistant/', '/' + String(id) + '/assistant/') : '';
+    const turnUrlFor = id => trigger.dataset.turnUrl && id && id !== 'draft'
+        ? trigger.dataset.turnUrl.replace('/0/assistant/turn/', '/' + String(id) + '/assistant/turn/') : '';
     const setStatus = (message, kind = 'info') => {
         status.textContent = message;
         status.dataset.kind = kind;
@@ -64,7 +67,11 @@
             },
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'The request could not be completed.');
+        if (!response.ok) {
+            const error = new Error(data.error || 'The request could not be completed.');
+            error.data = data;
+            throw error;
+        }
         return data;
     };
     const queueSave = (id, message) => {
@@ -75,28 +82,36 @@
         syncQueue = pending.catch(() => {});
         return pending;
     };
-    const cacheMessages = () => {
-        if (!storageKey) return;
-        try { localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* Browser storage is optional. */ }
+    const cacheMessagesFor = (key, items) => {
+        if (!key) return;
+        try { localStorage.setItem(key, JSON.stringify(items)); } catch { /* Browser storage is optional. */ }
     };
-    const sameMessage = (left, right) => left.role === right.role
-        && left.content === right.content
-        && JSON.stringify(left.metadata || {}) === JSON.stringify(right.metadata || {});
+    const cacheMessages = () => cacheMessagesFor(storageKey, messages);
     const persistMessage = async message => {
+        const targetWorkspaceId = activeWorkspaceId;
+        const targetStorageKey = storageKey;
         messages.push(message);
+        const targetMessages = [...messages];
         renderMessages();
-        cacheMessages();
-        if (activeWorkspaceId === 'draft') return true;
+        cacheMessagesFor(targetStorageKey, targetMessages);
+        if (targetWorkspaceId === 'draft') return true;
         try {
-            const saved = await queueSave(activeWorkspaceId, message);
+            const saved = await queueSave(targetWorkspaceId, message);
+            const targetIndex = targetMessages.indexOf(message);
+            if (targetIndex >= 0 && saved.message) targetMessages[targetIndex] = saved.message;
+            cacheMessagesFor(targetStorageKey, targetMessages);
+            if (activeWorkspaceId !== targetWorkspaceId) return true;
             const index = messages.indexOf(message);
             if (index >= 0 && saved.message) messages[index] = saved.message;
-            cacheMessages();
             renderMessages();
             return true;
         } catch {
-            cacheMessages();
-            setStatus('This message is kept in the browser but has not synchronized.', 'error');
+            if (activeWorkspaceId === targetWorkspaceId) {
+                cacheMessages();
+                setStatus('This message is kept in the browser but has not synchronized.', 'error');
+            } else {
+                cacheMessagesFor(targetStorageKey, targetMessages);
+            }
             return false;
         }
     };
@@ -121,6 +136,7 @@
         messages.forEach(message => {
             const article = document.createElement('article');
             article.className = 'ai-assistant-message';
+            article.dataset.role = message.role === 'user' ? 'user' : 'assistant';
             const heading = document.createElement('p');
             heading.className = 'ai-assistant-message-role';
             heading.textContent = message.role === 'user' ? 'You' : 'Assistant';
@@ -128,7 +144,7 @@
             body.className = 'ai-assistant-message-content';
             body.textContent = message.content;
             article.append(heading, body);
-            const solution = message.metadata?.solution;
+            const solution = message.metadata?.response || message.metadata?.solution;
             if (solution) {
                 const codeLabel = document.createElement('h4');
                 codeLabel.className = 'pt-2 ai-assistant-message-role';
@@ -136,7 +152,9 @@
                 const pre = document.createElement('pre');
                 pre.className = 'ai-assistant-message-code';
                 const codeEl = document.createElement('code');
-                codeEl.textContent = solution.matlab_code || 'No executable code was generated.';
+                codeEl.textContent = solution.matlab_code || '';
+                if (!solution.matlab_code) codeLabel.hidden = true;
+                if (!solution.matlab_code) pre.hidden = true;
                 pre.append(codeEl);
                 article.append(codeLabel, pre);
                 addCopyButton(article, solution.matlab_code);
@@ -173,6 +191,9 @@
         }
     };
     const restoreWorkspace = async id => {
+        const generation = ++restoreGeneration;
+        messages = [];
+        currentSolution = null;
         readOnly = false;
         historyPanel.hidden = true;
         currentView.hidden = false;
@@ -184,6 +205,8 @@
         submit.hidden = false;
         readOnlyNotice.hidden = true;
         contextLabel.textContent = 'Current workspace';
+        renderMessages();
+        showCurrentSolution();
         if (id === 'draft') {
             try {
                 let raw = localStorage.getItem(storageKey);
@@ -201,7 +224,7 @@
             setStatus('Loading conversation…');
             try {
                 const data = await request(serverUrlFor(id));
-                if (activeWorkspaceId !== id) return;
+                if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                 messages = data.messages || [];
                 if (!messages.length) {
                     try {
@@ -211,6 +234,7 @@
                             if (legacy.solution) imported.push({role: 'assistant', content: legacy.solution.explanation || 'Generated MATLAB solution', metadata: {solution: legacy.solution}});
                             for (const item of imported) {
                                 const savedMessage = await queueSave(id, item);
+                                if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                                 if (savedMessage.message) item.id = savedMessage.message.id;
                             }
                             messages = imported;
@@ -218,27 +242,11 @@
                         }
                     } catch { /* Invalid legacy cache is ignored. */ }
                 }
-                let pendingSyncFailed = false;
-                let cached = [];
-                try {
-                    const cachedValue = JSON.parse(localStorage.getItem(storageKey) || '[]');
-                    if (Array.isArray(cachedValue)) cached = cachedValue;
-                } catch { /* Ignore malformed cache. */ }
-                if (cached.length > messages.length && messages.every((item, index) => sameMessage(item, cached[index]))) {
-                    for (const pending of cached.slice(messages.length)) {
-                        try {
-                            const savedMessage = await queueSave(id, pending);
-                            messages.push(savedMessage.message || pending);
-                        } catch {
-                            messages.push(pending);
-                            pendingSyncFailed = true;
-                            break;
-                        }
-                    }
-                }
+                if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                 try { localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* Server remains authoritative. */ }
-                if (!pendingSyncFailed) setStatus('');
+                setStatus('');
             } catch {
+                if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                 try { messages = JSON.parse(localStorage.getItem(storageKey) || '[]'); } catch { messages = []; }
                 setStatus('Could not load the latest conversation. Showing the browser copy.', 'error');
             }
@@ -247,7 +255,10 @@
             cacheMessages();
             try { localStorage.removeItem(legacyStorageKeyFor('draft')); } catch { /* Preserve the new cache if cleanup is unavailable. */ }
         }
-        currentSolution = [...messages].reverse().find(item => item.role === 'assistant' && item.metadata?.solution)?.metadata.solution || null;
+        const latestResponse = [...messages].reverse().find(item =>
+            item.role === 'assistant' && (item.metadata?.response || item.metadata?.solution)
+        );
+        currentSolution = latestResponse?.metadata?.response || latestResponse?.metadata?.solution || null;
         renderMessages();
         showCurrentSolution();
     };
@@ -405,38 +416,82 @@
         if (readOnly || activeWorkspaceId === 'draft' && !authenticated) return;
         submit.disabled = true;
         question.disabled = true;
-        submit.textContent = 'Generating…';
-        setStatus('Generating a MATLAB solution…');
+        submit.setAttribute('aria-label', 'Sending message');
+        submit.title = 'Sending message';
+        submit.classList.add('is-loading');
+        setStatus('Preparing a response…');
+        const requestWorkspaceId = activeWorkspaceId;
         const userMessage = {role: 'user', content: value, metadata: {}};
         try {
-            const stored = await persistMessage(userMessage);
-            if (!stored && activeWorkspaceId !== 'draft') return;
-            const context = [];
-            let contextSize = 0;
-            for (const item of messages.slice(-6, -1).reverse()) {
-                const contextContent = item.role === 'assistant' && item.metadata?.solution
-                    ? item.content + '\nMATLAB code:\n' + item.metadata.solution.matlab_code
-                    : item.content;
-                if (contextSize + contextContent.length > 48000) continue;
-                context.unshift({role: item.role, content: contextContent});
-                contextSize += contextContent.length;
+            if (requestWorkspaceId === 'draft') {
+                // Unsaved workspaces have no server-side conversation yet. Keep
+                // their temporary transcript local and promote it on workspace save.
+                await persistMessage(userMessage);
+                const context = [];
+                let contextSize = 0;
+                for (const item of messages.slice(-6, -1)) {
+                    const assistantResponse = item.role === 'assistant'
+                        ? (item.metadata?.response || item.metadata?.solution) : null;
+                    const contextContent = assistantResponse?.matlab_code
+                        ? item.content + '\nMATLAB code:\n' + assistantResponse.matlab_code
+                        : item.content;
+                    if (contextSize + contextContent.length > 48000) continue;
+                    context.push({role: item.role, content: contextContent});
+                    contextSize += contextContent.length;
+                }
+                const data = await request(trigger.dataset.generateUrl, {
+                    method: 'POST', body: JSON.stringify({question: value, history: context}),
+                });
+                if (activeWorkspaceId !== requestWorkspaceId) return;
+                const solution = {matlab_code: data.matlab_code || '', explanation: data.explanation, notes: data.notes || []};
+                const assistantMessage = {
+                    role: 'assistant', content: data.explanation,
+                    metadata: {response: solution, ...(solution.matlab_code ? {solution} : {})},
+                };
+                await persistMessage(assistantMessage);
+                currentSolution = solution;
+                showCurrentSolution();
+                renderMessages();
+                question.value = '';
+                setStatus(data.matlab_code ? 'Response received. Review the MATLAB code before using it.' : 'Response received.', 'success');
+            } else {
+                // A saved workspace turn is one backend operation: the server
+                // persists both messages and derives context from its own history.
+                const data = await request(turnUrlFor(requestWorkspaceId), {
+                    method: 'POST', body: JSON.stringify({question: value}),
+                });
+                if (activeWorkspaceId !== requestWorkspaceId) return;
+                messages.push(data.user_message, data.assistant_message);
+                cacheMessages();
+                const solution = data.assistant_message.metadata?.response
+                    || data.assistant_message.metadata?.solution || null;
+                currentSolution = solution;
+                renderMessages();
+                showCurrentSolution();
+                question.value = '';
+                setStatus(solution?.matlab_code
+                    ? 'Response received. Review the MATLAB code before using it.'
+                    : 'Response received.', 'success');
             }
-            const data = await request(trigger.dataset.generateUrl, {
-                method: 'POST', body: JSON.stringify({question: value, history: context}),
-            });
-            const solution = {matlab_code: data.matlab_code, explanation: data.explanation, notes: data.notes};
-            const assistantMessage = {role: 'assistant', content: data.explanation, metadata: {solution}};
-            await persistMessage(assistantMessage);
-            currentSolution = solution;
-            showCurrentSolution();
-            question.value = '';
-            setStatus(data.matlab_code ? 'Solution generated. Review it before using it in the workspace.' : 'No executable code was generated for this question.', 'success');
         } catch (error) {
-            setStatus(error.message || 'The request failed. The question remains in the conversation.', 'error');
+            if (requestWorkspaceId !== 'draft' && activeWorkspaceId === requestWorkspaceId) {
+                // A response may have been committed even when the connection
+                // failed before the browser received it. Re-read the server copy.
+                await restoreWorkspace(requestWorkspaceId);
+                if (error.data?.user_message
+                    && !messages.some(item => item.id === error.data.user_message.id)) {
+                    messages.push(error.data.user_message);
+                    renderMessages();
+                    cacheMessages();
+                }
+            }
+            setStatus(error.message || 'The request failed. The question remains available for retry.', 'error');
         } finally {
             submit.disabled = false;
             question.disabled = false;
-            submit.textContent = 'Generate';
+            submit.setAttribute('aria-label', 'Send message');
+            submit.title = 'Send message';
+            submit.classList.remove('is-loading');
         }
     });
     const transferConfirmation = modal.querySelector('#ai-assistant-transfer-confirmation');

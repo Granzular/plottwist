@@ -65,6 +65,36 @@ class AIAssistantTests(TestCase):
             {"matlab_code", "explanation", "notes"},
         )
 
+    def test_conceptual_question_returns_explanation_without_forcing_code(self):
+        payload = {
+            "matlab_code": "",
+            "explanation": "readmatrix returns numeric data as an array. readtable imports tabular data and preserves column names and mixed types.",
+            "notes": ["Use readmatrix for homogeneous numeric data.", "Use readtable when column names or mixed data types matter."],
+        }
+        self.respond(payload)
+        response = self.client.post(
+            self.url, data=json.dumps({"question": "Compare readmatrix and readtable."}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), payload)
+        self.assertEqual(self.create.call_args.kwargs["response_format"]["json_schema"]["schema"]["required"],
+                         ["matlab_code", "explanation", "notes"])
+
+    def test_mixed_request_can_return_code_and_explanation_together(self):
+        payload = {
+            "matlab_code": "x = data(:,1);\nplot(x);",
+            "explanation": "The script selects and plots the first column from an existing numeric matrix. CSV import is outside the supported execution subset; handle missing values explicitly before plotting.",
+            "notes": ["File-reading support depends on the Plottwist execution contract."],
+        }
+        self.respond(payload)
+        response = self.client.post(
+            self.url, data=json.dumps({"question": "Assuming CSV data is already loaded, plot its first column and explain how missing values should be handled."}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), payload)
+
     def test_follow_up_generation_receives_recent_conversation_context(self):
         self.respond({"matlab_code": "y = conv(x, h);", "explanation": "Convolution.", "notes": []})
         response = self.client.post(

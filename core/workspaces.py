@@ -208,21 +208,27 @@ def _valid_assistant_message(payload):
         return False
     if role == "user" and (metadata or len(content) > _ASSISTANT_MAX_QUESTION_CHARS):
         return False
-    if role == "assistant" and metadata:
-        if set(metadata) != {"solution"}:
+    if role == "assistant":
+        if set(metadata) - {"response", "solution"}:
             return False
-        solution = metadata["solution"]
-        if not isinstance(solution, dict) or set(solution) != {"matlab_code", "explanation", "notes"}:
-            return False
-        if not isinstance(solution["matlab_code"], str) or len(solution["matlab_code"]) > _ASSISTANT_MAX_CODE_CHARS:
-            return False
-        if not isinstance(solution["explanation"], str) or len(solution["explanation"]) > _ASSISTANT_MAX_EXPLANATION_CHARS:
-            return False
-        notes = solution["notes"]
-        if not isinstance(notes, list) or len(notes) > _ASSISTANT_MAX_NOTES:
-            return False
-        if not all(isinstance(note, str) and len(note) <= _ASSISTANT_MAX_NOTE_CHARS for note in notes):
-            return False
+        # "response" stores every assistant answer, including conceptual-only
+        # replies. "solution" remains the executable-code convenience field
+        # used by older messages and editor-transfer actions.
+        for key in ("response", "solution"):
+            if key not in metadata:
+                continue
+            response = metadata[key]
+            if not isinstance(response, dict) or set(response) != {"matlab_code", "explanation", "notes"}:
+                return False
+            if not isinstance(response["matlab_code"], str) or len(response["matlab_code"]) > _ASSISTANT_MAX_CODE_CHARS:
+                return False
+            if not isinstance(response["explanation"], str) or len(response["explanation"]) > _ASSISTANT_MAX_EXPLANATION_CHARS:
+                return False
+            notes = response["notes"]
+            if not isinstance(notes, list) or len(notes) > _ASSISTANT_MAX_NOTES:
+                return False
+            if not all(isinstance(note, str) and len(note) <= _ASSISTANT_MAX_NOTE_CHARS for note in notes):
+                return False
     reply_to = payload.get("reply_to")
     return reply_to is None or (isinstance(reply_to, int) and not isinstance(reply_to, bool))
 
