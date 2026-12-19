@@ -44,6 +44,7 @@
     let currentSolution = null;
     let readOnly = false;
     let returnFocus = null;
+    let closeTimer = null;
     let syncQueue = Promise.resolve();
     const serverUrlFor = id => stateUrl && id && id !== 'draft'
         ? stateUrl.replace('/0/assistant/', '/' + String(id) + '/assistant/') : '';
@@ -122,7 +123,7 @@
             article.className = 'ai-assistant-message';
             const heading = document.createElement('p');
             heading.className = 'ai-assistant-message-role';
-            heading.textContent = message.role === 'user' ? 'You' : 'Plottwist assistant';
+            heading.textContent = message.role === 'user' ? 'You' : 'Assistant';
             const body = document.createElement('p');
             body.className = 'ai-assistant-message-content';
             body.textContent = message.content;
@@ -167,7 +168,7 @@
         if (!readOnly && !messages.length) {
             const empty = document.createElement('p');
             empty.className = 'text-sm text-muted';
-            empty.textContent = 'Your questions and generated solutions will appear here.';
+            empty.textContent = 'Ask a question to start.';
             transcript.append(empty);
         }
     };
@@ -182,7 +183,7 @@
         composerActions.hidden = false;
         submit.hidden = false;
         readOnlyNotice.hidden = true;
-        contextLabel.textContent = 'Current workspace conversation';
+        contextLabel.textContent = 'Current workspace';
         if (id === 'draft') {
             try {
                 let raw = localStorage.getItem(storageKey);
@@ -313,7 +314,7 @@
             readOnlyNotice.hidden = false;
             loadWorkspaceButton.disabled = false;
             loadWorkspaceButton.textContent = 'Load workspace';
-            contextLabel.textContent = 'Historical conversation · ' + data.workspace_name;
+            contextLabel.textContent = data.workspace_name;
             renderMessages();
         } catch (error) { historyStatus.textContent = error.message; }
     };
@@ -340,7 +341,9 @@
     };
     const open = () => {
         returnFocus = document.activeElement;
+        if (closeTimer) window.clearTimeout(closeTimer);
         modal.hidden = false;
+        requestAnimationFrame(() => modal.classList.add('is-open'));
         document.documentElement.classList.add('overflow-hidden');
         if (authenticated) {
             historyToggle.hidden = false;
@@ -360,7 +363,9 @@
     const close = () => {
         transferConfirmation.hidden = true;
         transfer.hidden = false;
-        modal.hidden = true;
+        modal.classList.remove('is-open');
+        if (closeTimer) window.clearTimeout(closeTimer);
+        closeTimer = window.setTimeout(() => { modal.hidden = true; closeTimer = null; }, 260);
         document.documentElement.classList.remove('overflow-hidden');
         if (returnFocus?.isConnected) returnFocus.focus({preventScroll: true});
     };
@@ -396,7 +401,7 @@
     question.addEventListener('input', () => setStatus(''));
     submit.addEventListener('click', async () => {
         const value = question.value.trim();
-        if (!value) { setStatus('Enter a DSP question first.', 'error'); question.focus(); return; }
+        if (!value) { setStatus('Enter a message.', 'error'); question.focus(); return; }
         if (readOnly || activeWorkspaceId === 'draft' && !authenticated) return;
         submit.disabled = true;
         question.disabled = true;
@@ -431,7 +436,7 @@
         } finally {
             submit.disabled = false;
             question.disabled = false;
-            submit.textContent = 'Generate solution';
+            submit.textContent = 'Generate';
         }
     });
     const transferConfirmation = modal.querySelector('#ai-assistant-transfer-confirmation');
