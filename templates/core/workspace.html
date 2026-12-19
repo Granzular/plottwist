@@ -144,7 +144,7 @@
                             <label class="ai-assistant-label" for="ai-assistant-question">Message</label>
                             <textarea id="ai-assistant-question" maxlength="8000" placeholder="Ask a DSP question…" spellcheck="true"></textarea>
                             <div class="ai-assistant-composer-footer ai-assistant-actions">
-                                <button id="ai-assistant-generate" type="button">Generate</button>
+                                <button id="ai-assistant-generate" type="button" aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="{% static 'vendor/lucide/sprite.svg' %}#arrow-up"></use></svg></button>
                             </div>
                         </div>
                         <p id="ai-assistant-status" role="status" aria-live="polite" hidden></p>
