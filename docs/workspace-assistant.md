@@ -50,3 +50,19 @@ ellipsis. The Assistant action remains available inside the mobile More menu.
 - Provider quality and live responses require a configured Groq service and
   cannot be established by mocked automated tests.
 - Conversation persistence and historical read-only semantics are unchanged.
+
+
+## Account and workspace isolation
+
+Saved assistant conversations are scoped through the authenticated account's
+workspaces. The history endpoint lists only conversations whose workspace
+belongs to the signed-in user, and the conversation detail endpoint applies the
+same ownership check. A conversation belonging to another account is not
+returned even when both accounts use the same browser.
+
+The browser cache is namespaced by authenticated user ID and workspace ID.
+Opening a different workspace clears the displayed transcript while its
+conversation loads; late responses from an earlier workspace load are ignored.
+Each workspace therefore restores only its own assistant conversation. Browser
+cache cleanup on sign-out is a separate lifecycle concern and is not changed by
+this update.

@@ -46,6 +46,7 @@
     let returnFocus = null;
     let closeTimer = null;
     let syncQueue = Promise.resolve();
+    let restoreGeneration = 0;
     const serverUrlFor = id => stateUrl && id && id !== 'draft'
         ? stateUrl.replace('/0/assistant/', '/' + String(id) + '/assistant/') : '';
     const setStatus = (message, kind = 'info') => {
@@ -129,7 +130,7 @@
             body.className = 'ai-assistant-message-content';
             body.textContent = message.content;
             article.append(heading, body);
-            const solution = message.metadata?.solution || message.metadata?.response;
+            const solution = message.metadata?.response || message.metadata?.solution;
             if (solution) {
                 const codeLabel = document.createElement('h4');
                 codeLabel.className = 'pt-2 ai-assistant-message-role';
@@ -176,6 +177,9 @@
         }
     };
     const restoreWorkspace = async id => {
+        const generation = ++restoreGeneration;
+        messages = [];
+        currentSolution = null;
         readOnly = false;
         historyPanel.hidden = true;
         currentView.hidden = false;
@@ -187,6 +191,8 @@
         submit.hidden = false;
         readOnlyNotice.hidden = true;
         contextLabel.textContent = 'Current workspace';
+        renderMessages();
+        showCurrentSolution();
         if (id === 'draft') {
             try {
                 let raw = localStorage.getItem(storageKey);
@@ -204,7 +210,7 @@
             setStatus('Loading conversation…');
             try {
                 const data = await request(serverUrlFor(id));
-                if (activeWorkspaceId !== id) return;
+                if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                 messages = data.messages || [];
                 if (!messages.length) {
                     try {
@@ -239,9 +245,11 @@
                         }
                     }
                 }
+                if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                 try { localStorage.setItem(storageKey, JSON.stringify(messages)); } catch { /* Server remains authoritative. */ }
                 if (!pendingSyncFailed) setStatus('');
             } catch {
+                if (generation !== restoreGeneration || activeWorkspaceId !== id) return;
                 try { messages = JSON.parse(localStorage.getItem(storageKey) || '[]'); } catch { messages = []; }
                 setStatus('Could not load the latest conversation. Showing the browser copy.', 'error');
             }
@@ -250,7 +258,10 @@
             cacheMessages();
             try { localStorage.removeItem(legacyStorageKeyFor('draft')); } catch { /* Preserve the new cache if cleanup is unavailable. */ }
         }
-        currentSolution = [...messages].reverse().find(item => item.role === 'assistant' && item.metadata?.solution)?.metadata.solution || null;
+        const latestResponse = [...messages].reverse().find(item =>
+            item.role === 'assistant' && (item.metadata?.response || item.metadata?.solution)
+        );
+        currentSolution = latestResponse?.metadata?.response || latestResponse?.metadata?.solution || null;
         renderMessages();
         showCurrentSolution();
     };
@@ -419,8 +430,10 @@
             const context = [];
             let contextSize = 0;
             for (const item of messages.slice(-6, -1).reverse()) {
-                const contextContent = item.role === 'assistant' && item.metadata?.solution
-                    ? item.content + '\nMATLAB code:\n' + item.metadata.solution.matlab_code
+                const assistantResponse = item.role === 'assistant'
+                    ? (item.metadata?.response || item.metadata?.solution) : null;
+                const contextContent = assistantResponse?.matlab_code
+                    ? item.content + '\nMATLAB code:\n' + assistantResponse.matlab_code
                     : item.content;
                 if (contextSize + contextContent.length > 48000) continue;
                 context.unshift({role: item.role, content: contextContent});
