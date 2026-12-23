@@ -66,7 +66,7 @@ test("C/WASM shifts and reverses the time axis without changing sample values", 
   const reversed = engine.operate(input, "reverse");
   assert.deepEqual([...shifted.coordinates], [1, 2, 3, 4, 5]);
   assert.deepEqual([...shifted.samples], [...input.samples]);
-  assert.deepEqual([...reversed.coordinates], [-2, -1, 0, 1, 2]);
+  assert.deepEqual([...reversed.coordinates].map((value) => Object.is(value, -0) ? 0 : value), [-2, -1, 0, 1, 2]);
   assert.deepEqual([...reversed.samples], [2, 2, 2, 0, 0]);
 });
 
