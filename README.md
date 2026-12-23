@@ -31,6 +31,7 @@ Implemented foundation:
 - Exports of individual charts as PNG/PDF/DOCX, combined charts as PDF/DOCX, and Python source as `.py`.
 - Integrated Run form with loading feedback, temporary private results, and downloads.
 - Original MATLAB source downloads, checked figure selection, and combined exports of the selected figures.
+- Browser-native DSP Labs for signal generation, processing, and visualisation using a C/WebAssembly engine and Chart.js.
 - Public website, user guide, About, Contact, Privacy Policy, and Terms of Use.
 - Optional workspace tour with backward/forward navigation, dismissal, and replay.
 
@@ -38,6 +39,10 @@ Planned functionality:
 
 - CSV export for supported numerical data.
 - Saved plot collections.
+
+## DSP Labs
+
+The independent Labs practicals use a C/WebAssembly numerical engine in the browser. JavaScript coordinates signal generation, processing, and visualisation; Django only serves the page and static assets. See [the Labs architecture and scope](docs/labs.md).
 
 ## Workspace assistant
 

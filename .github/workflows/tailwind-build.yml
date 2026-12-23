@@ -9,6 +9,7 @@ on:
       - "static/css/input.css"
       - "templates/**"
       - "static/js/**"
+      - "static/wasm/**"
       - "package.json"
       - ".github/workflows/tailwind-build.yml"
   workflow_dispatch:
@@ -28,6 +29,8 @@ jobs:
     steps:
       - name: Check out triggering branch
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -40,18 +43,36 @@ jobs:
       - name: Build minified CSS
         run: npm run build:css
 
+      - name: Compile the C/WebAssembly engine
+        run: npm run build:wasm
+
       - name: Build minified JavaScript
-        run: npm run build:js
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
+        run: |
+          if [ -n "$BEFORE_SHA" ] && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+            changed_files="$(git diff --name-only "$BEFORE_SHA" "$CURRENT_SHA")"
+          else
+            changed_files="$(git diff --name-only HEAD^ HEAD)"
+          fi
+
+          if printf '%s\n' "$changed_files" | grep -Eq '^static/js/(navigation|theme|account-forms|hero-animation|workspace-tour|workspace)\.js$'; then
+            npm run build:js
+          else
+            npm run build:dsp
+          fi
 
       - name: Commit generated assets
         run: |
-          if [ -z "$(git status --porcelain -- static/css/app.css static/js/dist)" ]; then
+          if [ -z "$(git status --porcelain -- static/css/app.css static/js/dist static/wasm)" ]; then
             echo "Generated static assets are already up to date."
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add static/css/app.css static/js/dist
+          git add static/css/app.css static/js/dist static/wasm
           git commit -m "chore(assets): rebuild minified CSS and JavaScript"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
           git push

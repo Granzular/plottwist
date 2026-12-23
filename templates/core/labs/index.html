@@ -50,7 +50,7 @@
                     </svg>
                 </div>
                 <div class="lab-choice-action">
-                    <a class="lab-select-button" href="{% url 'core:signal_visualisation' %}#generation">Open laboratory <span aria-hidden="true">→</span></a>
+                    <a class="lab-select-button" href="{% url 'core:laboratory' %}#generation">Open laboratory <span aria-hidden="true">→</span></a>
                 </div>
             </article>
 
@@ -71,7 +71,7 @@
                     </svg>
                 </div>
                 <div class="lab-choice-action">
-                    <a class="lab-select-button" href="{% url 'core:signal_visualisation' %}#operations">Open laboratory <span aria-hidden="true">→</span></a>
+                    <a class="lab-select-button" href="{% url 'core:laboratory' %}#operations">Open laboratory <span aria-hidden="true">→</span></a>
                 </div>
             </article>
 
@@ -91,16 +91,12 @@
                     </svg>
                 </div>
                 <div class="lab-choice-action">
-                    <a class="lab-select-button" href="{% url 'core:signal_visualisation' %}#visualisation">Open laboratory <span aria-hidden="true">→</span></a>
-                    <a class="lab-open-link" href="{% url 'core:signal_visualisation' %}">Open experiment →</a>
+                    <a class="lab-select-button" href="{% url 'core:laboratory' %}#visualisation">Open laboratory <span aria-hidden="true">→</span></a>
+                    <a class="lab-open-link" href="{% url 'core:laboratory' %}">Open experiment →</a>
                 </div>
             </article>
         </div>
 
-        <div class="lab-selection-status" id="lab-selection-status" role="status" aria-live="polite">
-            <span class="lab-status-indicator" aria-hidden="true"></span>
-            <span>Select an experiment to see its selection details.</span>
-        </div>
     </section>
 
     <footer class="labs-footnote">
@@ -108,8 +104,4 @@
         <a href="{% url 'core:home' %}">Return to workspace <span aria-hidden="true">→</span></a>
     </footer>
 </div>
-{% endblock %}
-
-{% block scripts %}
-<script src="{% static 'js/labs.js' %}" defer></script>
 {% endblock %}

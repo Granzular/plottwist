@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { createDspEngine } from "../../../static/js/labs/engine.js";
+
+const wasmBytes = await readFile(new URL("../../../static/wasm/dsp-engine.wasm", import.meta.url));
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async () => new Response(wasmBytes);
+const engine = await createDspEngine("local-test-wasm");
+globalThis.fetch = originalFetch;
+
+test("C/WASM generates a sampled sine wave", () => {
+  const signal = engine.generate({
+    type: "sine", domain: "continuous", start: 0, end: 1,
+    step: 0.25, amplitude: 1, frequency: 1, phase: 0,
+  });
+  assert.deepEqual([...signal.coordinates], [0, 0.25, 0.5, 0.75, 1]);
+  assert.ok(Math.abs(signal.samples[1] - 1) < 1e-12);
+  assert.ok(Math.abs(signal.samples[3] + 1) < 1e-12);
+});
+
+test("C/WASM applies amplitude scaling without mutating the input", () => {
+  const input = engine.generate({
+    type: "step", domain: "discrete", start: -2, end: 2,
+    amplitude: 2, origin: 0,
+  });
+  const before = [...input.samples];
+  const output = engine.operate(input, "scale", { value: -3 });
+  assert.deepEqual([...input.samples], before);
+  assert.deepEqual([...output.samples].map((value) => Object.is(value, -0) ? 0 : value), [0, 0, -6, -6, -6]);
+});
+
+test("C/WASM applies a windowed-sinc FIR low-pass filter", () => {
+  const count = 1000;
+  const coordinates = Float64Array.from({ length: count }, (_, i) => i / 100);
+  const samples = Float64Array.from(coordinates, (t) =>
+    Math.sin(2 * Math.PI * 5 * t) + Math.sin(2 * Math.PI * 25 * t));
+  const input = { type: "composite", domain: "continuous", coordinates, samples, sampleRate: 100 };
+  const output = engine.operate(input, "lowpass", { cutoff: 10, taps: 51 });
+  const rms = (values) => Math.sqrt(values.reduce((sum, value) => sum + value * value, 0) / values.length);
+  assert.equal(output.samples.length, count);
+  assert.ok(rms(output.samples.slice(100, -100)) < rms(samples.slice(100, -100)) * 0.9);
+});

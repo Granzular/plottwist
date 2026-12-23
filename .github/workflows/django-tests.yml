@@ -47,13 +47,22 @@ jobs:
       - name: Install project dependencies
         run: uv sync --frozen --all-groups
 
-      - name: Prepare static asset manifest
-        run: uv run python manage.py collectstatic --noinput
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Install static asset build tools
+        run: npm install --no-save --no-package-lock
+
+      - name: Install the WebAssembly compiler
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+
+      - name: Build browser assets
+        run: npm run build:wasm && npm run build:dsp
+
+      - name: Prepare static asset manifest
+        run: uv run python manage.py collectstatic --noinput
 
       - name: Set up Chromium
         id: chrome
