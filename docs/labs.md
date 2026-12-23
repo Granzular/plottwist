@@ -111,8 +111,8 @@ The static-asset workflow compiles the C source to WebAssembly, bundles the Java
 - [x] Add the integrated three-stage laboratory template and responsive stylesheet.
 - [x] Add Node tests for signal generation, amplitude scaling, and FIR filtering.
 - [x] Compile the C engine and build the Chart.js bundle in GitHub Actions.
-- [x] Run the Node 22 engine tests: signal generation, amplitude scaling, and FIR filtering pass.
-- [x] Run the Django suite: the Labs-specific route/template tests pass. The full 249-test suite reports seven failures in non-Labs tests (AI assistant, account/workspace browser checks, and public-page browser setup); those failures need separate investigation.
+- [x] Run the Node 22 engine tests: signal generation, amplitude scaling, binary operations, time shifting/reversal, symbolic impulses, and FIR filtering pass.
+- [x] Run the Django suite: the Labs-specific route/template tests pass. The full 249-test suite reports seven failures and one error in non-Labs tests (AI assistant, account/workspace browser checks, and public-page browser setup); those failures need separate investigation.
 - [ ] Verify the complete Labs page in a real browser at desktop and mobile widths, including keyboard interaction and theme behaviour.
 - [ ] Verify offline loading with all assets served locally.
 
