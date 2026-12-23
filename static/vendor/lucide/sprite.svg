@@ -194,4 +194,9 @@
     <path d="m5 12 7-7 7 7" />
     <path d="M12 19V5" />
   </symbol>
+  <symbol id="flask-conical" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 2v6a2 2 0 0 0 .245.96l5.51 9.08A2 2 0 0 1 18.05 21H5.95a2 2 0 0 1-1.705-2.96l5.51-9.08A2 2 0 0 0 10 8V2" />
+    <path d="M8.5 2h7" />
+    <path d="M7 16h10" />
+  </symbol>
 </svg>
