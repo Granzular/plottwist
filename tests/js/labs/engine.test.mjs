@@ -41,3 +41,44 @@ test("C/WASM applies a windowed-sinc FIR low-pass filter", () => {
   assert.equal(output.samples.length, count);
   assert.ok(rms(output.samples.slice(100, -100)) < rms(samples.slice(100, -100)) * 0.9);
 });
+
+test("C/WASM performs binary operations on matching sample grids", () => {
+  const first = engine.generate({
+    type: "step", domain: "discrete", start: -2, end: 2, amplitude: 2, origin: 0,
+  });
+  const second = engine.generate({
+    type: "step", domain: "discrete", start: -2, end: 2, amplitude: 1, origin: 0,
+  });
+  const sum = engine.operate(first, "add", {}, second);
+  const product = engine.operate(first, "multiply", {}, second);
+  assert.deepEqual([...sum.samples], [0, 0, 3, 3, 3]);
+  assert.deepEqual([...product.samples], [0, 0, 2, 2, 2]);
+  assert.throws(() => engine.operate(first, "add", {}, engine.generate({
+    type: "step", domain: "discrete", start: 0, end: 2,
+  })), /matching signal domains and sample coordinates/);
+});
+
+test("C/WASM shifts and reverses the time axis without changing sample values", () => {
+  const input = engine.generate({
+    type: "step", domain: "discrete", start: -2, end: 2, amplitude: 2, origin: 0,
+  });
+  const shifted = engine.operate(input, "time-shift", { value: 3 });
+  const reversed = engine.operate(input, "reverse");
+  assert.deepEqual([...shifted.coordinates], [1, 2, 3, 4, 5]);
+  assert.deepEqual([...shifted.samples], [...input.samples]);
+  assert.deepEqual([...reversed.coordinates], [-2, -1, 0, 1, 2]);
+  assert.deepEqual([...reversed.samples], [2, 2, 2, 0, 0]);
+});
+
+test("continuous impulses remain symbolic and discrete impulses use integer indices", () => {
+  const symbolic = engine.generate({
+    type: "impulse", domain: "continuous", start: -1, end: 1, step: 0.1,
+    amplitude: 2, origin: 0.5,
+  });
+  assert.equal(symbolic.symbolic, true);
+  assert.deepEqual([...symbolic.coordinates], [0.5]);
+  assert.deepEqual([...symbolic.samples], [2]);
+  assert.throws(() => engine.generate({
+    type: "impulse", domain: "discrete", start: -2, end: 2, origin: 0.5,
+  }), /integer sample index/);
+});
