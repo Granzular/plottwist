@@ -120,8 +120,7 @@
 
 @media (max-width: 850px) {
     .labs-workspace-grid { grid-template-columns: minmax(0, 1fr); }
-    .labs-visualisation { position: static; grid-row: 1; }
-    .labs-controls { grid-row: 2; }
+    .labs-visualisation { position: static; }
 }
 @media (max-width: 520px) {
     .labs-workspace { width: min(100% - 32px, 1320px); padding-top: 1.6rem; }
