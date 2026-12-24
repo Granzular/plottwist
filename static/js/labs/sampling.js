@@ -1,5 +1,5 @@
 import {createDspEngine} from "./engine.js";
-import {quantizeSamples,quantizationError} from "./sampling-math.js";
+import {quantizeSamples,quantizationError,sampleUniformSource} from "./sampling-math.js";
 
 const SAMPLE_RATE=2000,BATCH_SIZE=64,BATCH_INTERVAL=BATCH_SIZE/SAMPLE_RATE*1000,WINDOW_SAMPLES=SAMPLE_RATE,WINDOW_SECONDS=1,FULL_SCALE=1.5;
 const root=document.querySelector("[data-sampling-workspace]");
@@ -39,13 +39,7 @@ async function initialise(root){
  function derive(source){
   if(!source.length)return null;
   const rate=Number(fields.rate.value),bits=Number(fields.bits.value),frequency=parameters.frequency;
-  const firstTime=Math.max(0,source[source.length-1].x-WINDOW_SECONDS),lastTime=source[source.length-1].x;
-  const firstSample=Math.ceil((firstTime-1e-10)*rate),lastSample=Math.floor((lastTime+1e-10)*rate),sampled=[];
-  const sourceStartIndex=Math.round(source[0].x*SAMPLE_RATE);
-  for(let index=firstSample;index<=lastSample;index++){
-   const sourceIndex=Math.round(index*SAMPLE_RATE/rate)-sourceStartIndex;
-   if(sourceIndex>=0&&sourceIndex<source.length){const point=source[sourceIndex];sampled.push({x:index/rate,y:point.y});}
-  }
+  const sampled=sampleUniformSource(source,rate,SAMPLE_RATE,WINDOW_SECONDS);
   const quantizedValues=quantizeSamples(sampled.map(point=>point.y),bits,FULL_SCALE);
   const quantized=sampled.map((point,index)=>({...point,y:quantizedValues[index]}));
   const errors=quantizationError(sampled.map(point=>point.y),quantizedValues);
@@ -70,7 +64,7 @@ async function initialise(root){
   draw(charts.sampled,view.sampled,{kind:"stem",min,max,color:accent});
   draw(charts.quantized,view.quantized,{kind:"stem",min,max,color:secondary,levels:Array.from({length:view.levelsCount},(_,index)=>-FULL_SCALE+view.step*(index+.5))});
   draw(charts.error,view.errorSeries,{kind:"stem",min:-Math.max(.2,view.step),max:Math.max(.2,view.step),color:secondary});
-  setStatus(view.alias?"Stream running · undersampling detected":state.frozen?"Snapshot frozen · experiment controls remain active":"Stream running · signal pipeline updated",view.alias?"warning":"success");
+  setStatus(view.alias?"Undersampling detected":state.frozen?"Snapshot frozen · experiment controls remain active":state.running?"Stream running · signal pipeline updated":"Stream stopped · last signal window shown",view.alias?"warning":"success");
  }
  function tick(){
   if(!state.running||!state.stream||!state.engine)return;
