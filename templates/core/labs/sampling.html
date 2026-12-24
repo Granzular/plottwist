@@ -1,7 +1,7 @@
 {% extends 'core/public/base.html' %}
 {% load static %}
 {% block title %}Sampling and Quantization — DSP Laboratory{% endblock %}
-{% block description %}Explore analog signal sampling, uniform quantization, bit depth and quantization error in an interactive ADC practical.{% endblock %}
+{% block description %}Explore analog signal sampling, uniform quantization, bit depth and quantization error using a live signal source.{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/labs-workspace.css' %}"><link rel="stylesheet" href="{% static 'css/labs-learning.css' %}">{% endblock %}
 {% block public_content %}
 <main class="labs-workspace labs-sampling" data-sampling-workspace data-wasm-url="{% static 'wasm/dsp-engine.wasm' %}">
@@ -9,19 +9,24 @@
 <a class="labs-back-link" href="{% url 'core:labs' %}">← All experiments</a>
 <p class="eyebrow">Digital Signal Processing / Experiment 02</p>
 <h1>Sampling and quantization</h1>
-<p>Convert a continuous signal into a digital representation. Change the sampling rate and bit depth to inspect each stage and its error.</p>
-<div class="labs-pipeline" aria-label="Signal conversion stages"><span>Analog input</span><span aria-hidden="true">→</span><span>Sampling</span><span aria-hidden="true">→</span><span>Quantization</span><span aria-hidden="true">→</span><span>Digital values</span></div>
+<p>Generate a live signal, sample it at a selected rate, and quantize its amplitudes. Compare the stages and their error.</p>
+<div class="labs-pipeline" aria-label="Signal conversion stages"><span>Generate</span><span aria-hidden="true">→</span><span>Sample</span><span aria-hidden="true">→</span><span>Quantize</span><span aria-hidden="true">→</span><span>Compare</span></div>
 </header>
-<section class="labs-stream-controls" aria-label="Experiment status">
-<div class="labs-stream-actions"><span class="labs-status" id="sampling-status" role="status" aria-live="polite">Loading signal engine…</span></div>
-<div class="labs-stream-metrics"><div><span>Samples</span><strong id="sampling-count">—</strong></div><div><span>Quantization levels</span><strong id="sampling-levels">—</strong></div><div><span>Maximum error</span><strong id="sampling-error">—</strong></div></div>
+<section class="labs-stream-controls" aria-label="Signal stream controls">
+<div class="labs-stream-actions">
+<button class="labs-toggle-button labs-toggle-primary" type="button" id="sampling-run-toggle" aria-pressed="false" disabled>Start stream</button>
+<button class="labs-toggle-button" type="button" id="sampling-freeze-toggle" aria-pressed="false" disabled>Freeze signal</button>
+<p class="labs-status" id="sampling-status" role="status" aria-live="polite">Loading WebAssembly engine…</p>
+</div>
+<div class="labs-stream-metrics" aria-live="polite"><div><span>Samples</span><strong id="sampling-count">0</strong></div><div><span>Quantization levels</span><strong id="sampling-levels">—</strong></div><div><span>Maximum error</span><strong id="sampling-error">—</strong></div></div>
 </section>
 <div class="labs-stream-layout">
-<aside class="labs-stream-sidebar" aria-label="Signal controls">
+<aside class="labs-stream-sidebar" aria-label="Signal and experiment controls">
 <section class="labs-stage" aria-labelledby="sampling-source-heading">
-<div class="labs-stage-heading"><span>01</span><div><p class="eyebrow">Generation</p><h2 id="sampling-source-heading">Analog source</h2></div></div>
-<label class="labs-range-field" for="sampling-amplitude"><span>Amplitude <output id="sampling-amplitude-value">1.00</output></span><input id="sampling-amplitude" type="range" min=".2" max="1.5" step=".05" value="1"></label>
-<label class="labs-range-field" for="sampling-frequency"><span>Signal frequency <output id="sampling-frequency-value">5 Hz</output></span><input id="sampling-frequency" type="range" min="1" max="20" step=".5" value="5"></label>
+<div class="labs-stage-heading"><span>01</span><div><p class="eyebrow">Generation</p><h2 id="sampling-source-heading">Sine source</h2></div></div>
+<label class="labs-range-field" for="sampling-amplitude"><span>Amplitude <output id="sampling-amplitude-value">1.000</output></span><input id="sampling-amplitude" type="range" min="0" max="3" step=".05" value="1"></label>
+<label class="labs-range-field" for="sampling-frequency"><span>Frequency <output id="sampling-frequency-value">5.000 Hz</output></span><input id="sampling-frequency" type="range" min=".5" max="40" step=".5" value="5"></label>
+<p class="labs-control-note">These source controls define the signal being generated.</p>
 </section>
 <section class="labs-stage" aria-labelledby="sampling-rate-heading">
 <div class="labs-stage-heading"><span>02</span><div><p class="eyebrow">Sampling</p><h2 id="sampling-rate-heading">Sampling rate</h2></div></div>
@@ -33,30 +38,25 @@
 <label class="labs-range-field" for="sampling-bits"><span>Resolution <output id="sampling-bits-value">3 bits</output></span><input id="sampling-bits" type="range" min="2" max="8" step="1" value="3"></label>
 <p class="labs-control-note">Uniform quantization over a fixed ±1.5 amplitude range.</p>
 </section>
-<section class="labs-stage" aria-labelledby="sampling-exercises-heading">
-<div class="labs-stage-heading"><span>04</span><div><p class="eyebrow">Explore</p><h2 id="sampling-exercises-heading">Mini exercises</h2></div></div>
-<p class="labs-control-note">Change a parameter, then compare the plots and error measurement.</p>
-<div class="labs-exercise-list">
-<button class="labs-toggle-button" type="button" data-exercise="low-rate">1. Reduce the sampling rate</button>
-<button class="labs-toggle-button" type="button" data-exercise="high-rate">2. Raise the sampling rate</button>
-<button class="labs-toggle-button" type="button" data-exercise="low-bits">3. Use fewer bits</button>
-<button class="labs-toggle-button" type="button" data-exercise="high-bits">4. Increase bit depth</button>
-</div>
-</section>
 </aside>
 <section class="labs-stream-plots sampling-plots" aria-label="Sampling and quantization plots">
 <article class="labs-signal-plot"><header><div><p class="eyebrow">01 / Continuous-time</p><h2>Analog input</h2></div><span>Continuous curve</span></header><div class="labs-stream-chart-frame"><svg id="sampling-analog" role="img" aria-label="Continuous analog input signal"></svg></div></article>
 <article class="labs-signal-plot"><header><div><p class="eyebrow">02 / Discrete-time</p><h2>Sampled signal</h2></div><span>Discrete samples</span></header><div class="labs-stream-chart-frame"><svg id="sampling-sampled" role="img" aria-label="Discrete sampled signal"></svg></div></article>
 <article class="labs-signal-plot"><header><div><p class="eyebrow">03 / Discrete amplitude</p><h2>Quantized signal</h2></div><span id="sampling-resolution-label">8 levels</span></header><div class="labs-stream-chart-frame"><svg id="sampling-quantized" role="img" aria-label="Uniformly quantized signal"></svg></div></article>
 <article class="labs-signal-plot"><header><div><p class="eyebrow">04 / Difference</p><h2>Quantization error</h2></div><span>Quantized − sampled</span></header><div class="labs-stream-chart-frame"><svg id="sampling-error-chart" role="img" aria-label="Quantization error for each sample"></svg></div></article>
-<p class="labs-footnote" id="sampling-observation">The quantized values are discrete in both time and amplitude.</p>
+<p class="labs-footnote" id="sampling-observation">Start the signal stream to inspect its sampled and quantized representations.</p>
 </section>
 </div>
 <section class="labs-learning">
 <details class="labs-learning-notes"><summary>Practical notes</summary><div class="labs-learning-content">
 <p><strong>Sampling</strong> measures a continuous-time signal at regularly spaced instants. The sampling frequency determines the time spacing between samples. For a band-limited signal, sampling above twice its highest frequency is required to avoid aliasing.</p>
-<p><strong>Quantization</strong> maps each sampled amplitude to one of a finite number of permitted levels. With <em>b</em> bits, there are 2<sup>b</sup> levels. Quantization introduces an amplitude error because the original sample may lie between two levels.</p>
+<p><strong>Quantization</strong> maps each sampled amplitude to one of a finite number of permitted levels. With <em>b</em> bits, there are 2<sup>b</sup> levels. Quantization introduces an amplitude error because the original sample may lie between two levels. Samples outside the fixed full-scale range are saturated at the outermost levels.</p>
 <p><strong>Digital representation</strong> requires both discrete-time samples and discrete amplitude values. Binary encoding assigns a bit pattern to each quantized level; this practical visualises the levels and their numerical error.</p>
+<h3>Explore</h3>
+<p>1. Reduce the sampling rate and observe how the sampled points represent the source.</p>
+<p>2. Raise the sampling rate and compare the sampled signal with the analog input.</p>
+<p>3. Reduce the bit depth and observe the spacing between quantization levels and the resulting error.</p>
+<p>4. Increase the bit depth and compare the quantized signal and its error with the lower-resolution result.</p>
 </div></details>
 </section>
 </main>
