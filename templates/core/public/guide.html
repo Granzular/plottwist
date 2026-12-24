@@ -2,11 +2,11 @@
 {% load static %}
 
 {% block title %}User Guide — plottwist{% endblock %}
-{% block description %}A practical guide to entering MATLAB, running translation and Python execution, reading results, selecting figures, and exporting from plottwist.{% endblock %}
+{% block description %}A practical guide to the MATLAB-to-Python workspace and browser-based DSP Labs practicals.{% endblock %}
 {% block social_title %}User Guide — plottwist{% endblock %}
-{% block social_description %}A practical guide to entering MATLAB, running translation and Python execution, reading results, selecting figures, and exporting from plottwist.{% endblock %}
+{% block social_description %}A practical guide to the MATLAB-to-Python workspace and browser-based DSP Labs practicals.{% endblock %}
 {% block twitter_title %}User Guide — plottwist{% endblock %}
-{% block twitter_description %}A practical guide to entering MATLAB, running translation and Python execution, reading results, selecting figures, and exporting from plottwist.{% endblock %}
+{% block twitter_description %}A practical guide to the MATLAB-to-Python workspace and browser-based DSP Labs practicals.{% endblock %}
 
 {% block public_content %}
 <div class="site-container guide-page">
@@ -30,6 +30,7 @@
                 <li><a href="#figure-exports">Figure exports</a></li>
                 <li><a href="#source-downloads">Source downloads</a></li>
                 <li><a href="#compatibility">Compatibility</a></li>
+                <li><a href="#dsp-labs">DSP Labs</a></li>
                 <li><a href="#troubleshooting">Troubleshooting</a></li>
             </ol>
         </nav>
@@ -178,8 +179,22 @@ grid on;</code></pre>
                 <p>A run is limited to 20 figures, 5 MiB per PNG, 20 MiB of PNGs in total, and 4 million pixels per rendered figure. Large arrays or long calculations may also exceed the runtime limit. These controls do not provide a complete sandbox or universal MATLAB compatibility.</p>
             </section>
 
+            <section id="dsp-labs">
+                <p class="section-index">11 / DSP Labs</p>
+                <h2>Explore signal processing interactively</h2>
+                <p>DSP Labs contains three browser-based practicals that complement the MATLAB-to-Python workspace. Labs calculations run in the browser through a C/WebAssembly engine; they do not submit code to Groq or execute Python.</p>
+                <ul>
+                    <li><strong>Experiment 01 — Continuous signal generation and gain:</strong> generate a continuous sine source, adjust its amplitude and frequency, and compare the original signal with its gain-processed output.</li>
+                    <li><strong>Experiment 02 — Sampling and quantization:</strong> inspect uniformly timed samples, quantized amplitude levels, quantization error, and a single-tone Nyquist indicator.</li>
+                    <li><strong>Experiment 03 — Digital low-pass filtering:</strong> compare a generated sine or square input with its centred FIR-filtered output and inspect the filter magnitude response.</li>
+                </ul>
+                <p>Each practical has its own controls, plots, and Practical notes. These are numerical teaching simulations, not hardware acquisition or audio tools. Experiment 02 does not model a complete ADC/DAC chain; Experiment 03 is centred batch filtering rather than a causal streaming audio filter.</p>
+                <p>On mobile, open <strong>More</strong> in the workspace toolbar to find the Labs entry. On wider screens, Labs is available from the workspace actions. Read the <a href="https://github.com/Granzular/plottwist/blob/main/docs/labs.md">Labs documentation</a> for architecture and shared experiment behaviour, and the <a href="https://github.com/Granzular/plottwist/blob/main/docs/labs-experiment-03.md">Experiment 03 notes</a> for its processing model and limitations.</p>
+                <p><a href="{% url 'core:labs' %}">Open DSP Labs</a> to choose an experiment.</p>
+            </section>
+
             <section id="troubleshooting">
-                <p class="section-index">11 / Troubleshooting</p>
+                <p class="section-index">12 / Troubleshooting</p>
                 <h2>Common problems</h2>
                 <details><summary>Translation is unavailable, rate-limited, or times out</summary><p>For a temporary provider error, wait and retry with a shorter script. Missing credentials or provider authentication errors need the server operator to check configuration. Changing MATLAB cannot repair a server credential problem.</p></details>
                 <details><summary>Unsupported syntax or unexpected Python</summary><p>Read translation warnings. Reduce the example to the operation that fails, and express it using the numerical scope above. Compare matrix operations, indexing, and sample counts. Download Python to inspect it locally; the workspace panel is read-only.</p></details>

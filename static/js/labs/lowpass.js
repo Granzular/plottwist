@@ -62,7 +62,7 @@ async function initialise(root){
   draw(charts.input,view.input,{min,max:maxAmplitude,color:colors.input,xMax:WINDOW_SAMPLES/SAMPLE_RATE,xLabel:"Time (s)"});
   draw(charts.filtered,view.output,{min,max:maxAmplitude,color:colors.output,xMax:WINDOW_SAMPLES/SAMPLE_RATE,xLabel:"Time (s)"});
   $("#lowpass-observation").textContent=parameters.waveform==="square"?"The square wave contains odd harmonics. Components above the cutoff are attenuated, reducing the sharpness of its transitions.":"A sine wave contains one fundamental frequency. Compare its amplitude with the cutoff to observe passband and stopband behaviour.";
-  setStatus(state.frozen?"Snapshot frozen · filter controls remain active":state.running?"Stream running · latest complete window shown":"Stream stopped · latest complete window shown","success");
+  setStatus(state.frozen?"Snapshot frozen · filter controls remain active":state.running?"Signal generation running · latest complete window shown":"Generation stopped · latest complete window shown","success");
  }
  function tick(){
   if(!state.running||!state.stream)return;
@@ -77,11 +77,11 @@ async function initialise(root){
    state.timer=setTimeout(tick,Math.max(0,state.nextDeadline-performance.now()));
   }catch(error){stop();setStatus(error.message,"error");}
  }
- function start(){if(state.running||!state.engine)return;if(!state.stream)state.stream=state.engine.createWaveStream(parameters);state.running=true;state.nextDeadline=performance.now();toggle(runButton,true,"Stop stream","Start stream");setStatus("Stream running.","success");tick();}
- function stop(){state.running=false;if(state.timer!==null)clearTimeout(state.timer);state.timer=null;toggle(runButton,false,"Stop stream","Start stream");setStatus("Stream stopped. Sample position is preserved.");}
+ function start(){if(state.running||!state.engine)return;if(!state.stream)state.stream=state.engine.createWaveStream(parameters);state.running=true;state.nextDeadline=performance.now();toggle(runButton,true,"Stop generation","Start generation");setStatus("Signal generation running.","success");tick();}
+ function stop(){state.running=false;if(state.timer!==null)clearTimeout(state.timer);state.timer=null;toggle(runButton,false,"Stop generation","Start generation");setStatus("Generation stopped. Sample position is preserved.");}
  function freeze(){
   if(state.frozen){state.frozen=false;state.snapshot=null;fields.waveform.disabled=fields.amplitude.disabled=fields.frequency.disabled=false;toggle(freezeButton,false,"Resume live data","Freeze signal");render(state.source);return;}
-  if(!state.source.length){setStatus("Start the stream before freezing a signal.","error");return;}
+  if(!state.source.length){setStatus("Generate a signal before freezing it.","error");return;}
   state.snapshot=state.source.map(p=>({x:p.x,y:p.y}));state.frozen=true;fields.waveform.disabled=fields.amplitude.disabled=fields.frequency.disabled=true;toggle(freezeButton,true,"Resume live data","Freeze signal");render(state.snapshot);
  }
  function sourceChanged(){
@@ -106,6 +106,6 @@ async function initialise(root){
  window.addEventListener("pagehide",()=>{if(state.timer!==null)clearTimeout(state.timer);state.running=false;},{once:true});
  try{
   state.engine=await createDspEngine(root.dataset.wasmUrl);runButton.disabled=false;freezeButton.disabled=false;
-  render();setStatus("Ready. Start the stream to begin.","success");
+  render();setStatus("Ready. Start signal generation.","success");
  }catch(error){runButton.disabled=true;freezeButton.disabled=true;setStatus("The experiment could not be loaded. Refresh the page to try again.","error");}
 }

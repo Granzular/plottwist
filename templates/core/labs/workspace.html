@@ -1,19 +1,19 @@
 {% extends 'core/public/base.html' %}
 {% load static %}
-{% block title %}Continuous Signal Stream — DSP Laboratory{% endblock %}
-{% block description %}Generate a sine wave, adjust its amplitude and frequency, and compare the original signal with its processed output.{% endblock %}
+{% block title %}Continuous Signal Generation — DSP Laboratory{% endblock %}
+{% block description %}Generate a sine wave, apply amplitude gain, and compare the input with the output.{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/labs-workspace.css' %}"><link rel="stylesheet" href="{% static 'css/labs-learning.css' %}">{% endblock %}
 {% block public_content %}
 <main class="labs-workspace labs-stream-workspace" data-labs-workspace data-wasm-url="{% static 'wasm/dsp-engine.wasm' %}">
 <header class="labs-workspace-header">
-<a class="labs-back-link" href="{% url 'core:labs' %}">← Part 1 experiments</a>
-<p class="eyebrow">Digital Signal Processing / Experiment 01</p><h1>Continuous signal stream</h1>
+<a class="labs-back-link" href="{% url 'core:labs' %}">← All experiments</a>
+<p class="eyebrow">Digital Signal Processing / Experiment 01</p><h1>Continuous signal generation</h1>
 <p>Generate a sine wave, adjust its amplitude and frequency, and compare the original signal with its processed output.</p>
-<div class="labs-pipeline" aria-label="Experiment steps"><span>Generate</span><span aria-hidden="true">→</span><span>Adjust</span><span aria-hidden="true">→</span><span>Compare</span></div>
+<div class="labs-pipeline" aria-label="Experiment steps"><span>Generate</span><span aria-hidden="true">→</span><span>Process</span><span aria-hidden="true">→</span><span>Compare</span></div>
 </header>
 <section class="labs-stream-controls" aria-label="Experiment controls">
 <div class="labs-stream-actions">
-<button class="labs-toggle-button labs-toggle-primary" type="button" id="labs-run-toggle" aria-pressed="false" disabled>Start stream</button>
+<button class="labs-toggle-button labs-toggle-primary" type="button" id="labs-run-toggle" aria-pressed="false" disabled>Start generation</button>
 <button class="labs-toggle-button" type="button" id="labs-freeze-toggle" aria-pressed="false" disabled>Freeze signal</button>
 <p class="labs-status" id="labs-engine-status" role="status" aria-live="polite">Loading WebAssembly engine…</p>
 </div>
@@ -25,12 +25,12 @@
 <div class="labs-stage-heading"><span>01</span><div><p class="eyebrow">Generation</p><h2 id="labs-source-controls-heading">Sine source</h2></div></div>
 <label class="labs-range-field" for="labs-amplitude"><span>Amplitude <output id="labs-amplitude-value">1.000</output></span><input id="labs-amplitude" type="range" min="0" max="3" step="0.05" value="1"></label>
 <label class="labs-range-field" for="labs-frequency"><span>Frequency <output id="labs-frequency-value">5.000 Hz</output></span><input id="labs-frequency" type="range" min="0.5" max="40" step="0.5" value="5"></label>
-<p class="labs-control-note">Adjust the source to change the signal being generated.</p>
+
 </section>
 <section class="labs-stage" aria-labelledby="labs-processing-controls-heading">
 <div class="labs-stage-heading"><span>02</span><div><p class="eyebrow">Processing</p><h2 id="labs-processing-controls-heading">Amplitude gain</h2></div></div>
 <label class="labs-range-field" for="labs-gain"><span>Gain <output id="labs-gain-value">0.500×</output></span><input id="labs-gain" type="range" min="0" max="2" step="0.05" value="0.5"></label>
-<p class="labs-control-note">Change the output amplitude with the gain control.</p>
+
 </section>
 <section class="labs-stage labs-stream-info" aria-labelledby="labs-stream-info-heading">
 <div class="labs-stage-heading"><span>03</span><div><p class="eyebrow">Reference</p><h2 id="labs-stream-info-heading">Signal details</h2></div></div>
