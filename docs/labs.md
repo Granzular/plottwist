@@ -64,7 +64,7 @@ The feature-branch asset workflow compiles WASM and bundles JavaScript. The DSP 
 - [x] Add separate original and processed charts.
 - [x] Add Start/Stop and Freeze/Resume toggle controls.
 - [x] Document browser timing and hardware-clock limitations.
-- [ ] Run updated Node 22 engine tests in GitHub Actions.
+- [x] Run updated Node 22 engine tests in GitHub Actions.
 - [ ] Verify the page in a real browser at desktop and mobile widths.
 - [ ] Verify keyboard operation, theme behaviour, and background-tab recovery.
 
