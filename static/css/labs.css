@@ -32,7 +32,8 @@
 }
 
 .labs-selection {
-    border-top: 2px solid var(--color-accent);
+    display: grid;
+    gap: 1rem;
 }
 
 .lab-choice {
@@ -42,7 +43,6 @@
     gap: clamp(1.5rem, 4vw, 3.5rem);
     padding: clamp(1.5rem, 4vw, 3rem);
     border: 1px solid var(--color-rule);
-    border-top: 0;
     background: var(--color-surface);
 }
 
