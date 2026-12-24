@@ -37,10 +37,6 @@
                         </section>
                     </div>
                 </div>
-                <a id="workspace-labs-toolbar-link" href="{% url 'core:labs' %}" class="workspace-toolbar-button workspace-labs-desktop">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#flask-conical"></use></svg>
-                    <span>Labs</span>
-                </a>
                 <button id="clear-source" type="button" hidden class="workspace-toolbar-button workspace-clear-desktop">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#trash"></use></svg>
                     <span>Clear</span>
@@ -53,6 +49,10 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#sparkles"></use></svg>
                     <span>Assistant</span>
                 </button>
+                <a id="workspace-labs-toolbar-link" href="{% url 'core:labs' %}" class="workspace-toolbar-button workspace-labs-desktop">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#flask-conical"></use></svg>
+                    <span>Labs</span>
+                </a>
                 <button id="workspace-more-toggle" type="button" class="workspace-toolbar-button workspace-more-toggle" aria-label="More workspace actions" aria-expanded="false" aria-controls="workspace-actions-panel">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#ellipsis-vertical"></use></svg>
                 </button>
