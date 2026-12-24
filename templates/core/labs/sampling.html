@@ -50,7 +50,7 @@
 <section class="labs-learning">
 <details class="labs-learning-notes"><summary>Practical notes</summary><div class="labs-learning-content">
 <p><strong>Sampling</strong> measures a continuous-time signal at regularly spaced instants. The sampling frequency determines the time spacing between samples. For a band-limited signal, sampling above twice its highest frequency is required to avoid aliasing.</p>
-<p><strong>Quantization</strong> maps each sampled amplitude to one of a finite number of permitted levels. With <em>b</em> bits, there are 2<sup>b</sup> levels. Quantization introduces an amplitude error because the original sample may lie between two levels.</p>
+<p><strong>Quantization</strong> maps each sampled amplitude to one of a finite number of permitted levels. With <em>b</em> bits, there are 2<sup>b</sup> levels. Quantization introduces an amplitude error because the original sample may lie between two levels. Samples outside the fixed full-scale range are saturated at the outermost levels.</p>
 <p><strong>Digital representation</strong> requires both discrete-time samples and discrete amplitude values. Binary encoding assigns a bit pattern to each quantized level; this practical visualises the levels and their numerical error.</p>
 <h3>Explore</h3>
 <p>1. Reduce the sampling rate and observe how the sampled points represent the source.</p>
