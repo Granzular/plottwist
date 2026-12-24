@@ -453,7 +453,7 @@ artifacts are temporary and cleaned after the test.
 
 plottwist is under active development.
 
-The Experiment 03 implementation scope, centred rolling-window FIR model, limitations, and verification instructions are documented in [docs/labs-experiment-03.md](docs/labs-experiment-03.md). The Labs selection page and three interactive experiment workspaces are implemented. Signal generation and DSP calculations use the browser-side C/WebAssembly engine; experiment-specific rendering remains browser-native.
+The Experiment 03 implementation scope, centred rolling-window FIR model, limitations, and verification instructions are documented in [docs/labs-experiment-03.md](docs/labs-experiment-03.md). The Labs selection page and three interactive experiment workspaces are implemented. Signal generation and DSP calculations use the browser-side C/WebAssembly engine; experiment-specific rendering remains browser-native. The milestone is paused for user-led visual verification before refinement; browser verification is not yet recorded.
 
 The Run workflow and downloads are integrated. Accounts, saved plots, and CSV exports remain outside the implemented scope. Live Groq translation quality has not been verified by mocked tests. DOCX pagination is checked structurally; final rendering can vary by word processor. Passing checks does not establish production execution security.
 
