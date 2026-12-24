@@ -82,14 +82,14 @@ async function initialise(root){
  function start(){
   if(state.running||!state.engine)return;
   if(!state.stream)state.stream=state.engine.createSineStream(parameters);
-  state.running=true;state.nextDeadline=performance.now();setToggle(runButton,true,"Stop stream","Start stream");setStatus("Stream running.","success");tick();
+  state.running=true;state.nextDeadline=performance.now();setToggle(runButton,true,"Stop stream","Start stream");setStatus("Signal generation running.","success");tick();
  }
  function stop(){
   state.running=false;if(state.timer!==null)clearTimeout(state.timer);state.timer=null;
-  setToggle(runButton,false,"Stop stream","Start stream");setStatus("Stream stopped. Sample position is preserved.");
+  setToggle(runButton,false,"Stop stream","Start stream");setStatus("Generation stopped. Sample position is preserved.");
  }
  function freeze(){
-  if(state.frozen){state.frozen=false;state.snapshot=null;fields.amplitude.disabled=false;fields.frequency.disabled=false;setToggle(freezeButton,false,"Resume live data","Freeze signal");if(state.source.length)render(state.source);else setStatus("Live stream resumed. Waiting for samples.","success");return;}
+  if(state.frozen){state.frozen=false;state.snapshot=null;fields.amplitude.disabled=false;fields.frequency.disabled=false;setToggle(freezeButton,false,"Resume live data","Freeze signal");if(state.source.length)render(state.source);else setStatus("Live signal resumed. Waiting for samples.","success");return;}
   if(!state.source.length){setStatus("Start the stream before freezing a signal.","error");return;}
   state.snapshot=state.source.map(point=>({x:point.x,y:point.y}));state.frozen=true;fields.amplitude.disabled=true;fields.frequency.disabled=true;setToggle(freezeButton,true,"Resume live data","Freeze signal");render(state.snapshot);
  }
