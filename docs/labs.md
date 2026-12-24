@@ -1,7 +1,7 @@
 # Plottwist Labs
 
 ## Status
-Labs is being rebuilt around continuous browser-side signal data flow. The first experiment is a continuous sine source connected to an amplitude-gain processor and two independent visualisations. The previous finite-array interface is superseded; reusable finite-array engine operations remain for later experiments. The main MATLAB-to-Python workspace is separate.
+Labs uses continuous browser-side signal data flow across three implemented practicals: continuous signal generation and gain, sampling and quantization, and digital FIR low-pass filtering. The main MATLAB-to-Python workspace is separate. The current milestone is paused for user-led visual verification; subsequent work should focus on refinement rather than expanding feature scope.
 
 ## Architecture
 `Continuous source → Sample batches → Gain processor → Original / processed plots`
@@ -139,3 +139,16 @@ Each experiment has a compact learning area:
 - [ ] Verify desktop/mobile rendering, keyboard operation, dark theme and resize behaviour in a real browser.
 
 The implementation is committed to the feature branch. Build, test and browser verification remain outstanding until executed in the project environment. Do not treat the feature as browser-verified.
+
+
+## Experiment 03 — Digital low-pass filtering
+
+Experiment 03 accepts one generated sine or square source at a time and applies the existing centred, windowed-sinc FIR low-pass filter. Its visualisations show the input waveform, filtered waveform, and magnitude frequency response. Source and filter controls remain grouped separately from the plots. Desktop uses a responsive comparison grid; mobile stacks the plots vertically. See [the Experiment 03 implementation notes](labs-experiment-03.md) for the rolling-window context strategy, interaction semantics, numerical limitations, and verification instructions.
+
+### Milestone state
+- [x] Implement Experiment 03 and add it to the Labs selection page.
+- [x] Document its numerical model and limitations.
+- [ ] User visual verification at desktop and mobile widths.
+- [ ] Refine the milestone based on visual-verification findings.
+
+Adding mathematical formulas to Practical notes is a refinement item. Evaluate a LaTeX-compatible renderer if needed, but do not implement it during the current feature pause. Experiment 03 is not browser-verified until the user completes and reports the visual review.
