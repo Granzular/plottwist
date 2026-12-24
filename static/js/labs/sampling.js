@@ -103,7 +103,6 @@ async function initialise(root){
  function updateSource(){
   parameters.amplitude=Number(fields.amplitude.value);parameters.frequency=Number(fields.frequency.value);
   output.amplitude.textContent=format(parameters.amplitude);output.frequency.textContent=format(parameters.frequency)+" Hz";
-  if(state.stream){state.stream=state.engine.createSineStream(parameters);}
   if(state.frozen&&state.snapshot)render(state.snapshot);
  }
  for(const field of [fields.amplitude,fields.frequency])field.addEventListener("input",updateSource);
