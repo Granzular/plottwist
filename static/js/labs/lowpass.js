@@ -31,28 +31,33 @@ async function initialise(root){
  }
  function currentSource(){return state.frozen?state.snapshot:state.source;}
  function derive(source){
-  const taps=Number(fields.taps.value),cutoff=Number(fields.cutoff.value),bounds=visibleWindowBounds(source.length,WINDOW_SAMPLES,taps);
+  const taps=Number(fields.taps.value),cutoff=Number(fields.cutoff.value),required=WINDOW_SAMPLES+taps-1;
+  if(source.length<required)return null;
+  const processingSource=source.slice(-required),bounds=visibleWindowBounds(processingSource.length,WINDOW_SAMPLES,taps);
   if(!bounds)return null;
-  const coordinates=Float64Array.from(source,p=>p.x),samples=Float64Array.from(source,p=>p.y);
+  const coordinates=Float64Array.from(processingSource,p=>p.x),samples=Float64Array.from(processingSource,p=>p.y);
   const signal={type:"sampled",domain:"continuous",coordinates,samples,sampleRate:SAMPLE_RATE};
   const filtered=state.engine.operate(signal,"lowpass",{cutoff,taps});
-  const visible=processingSource.slice(bounds.start,bounds.end),output=Array.from(filtered.samples.slice(bounds.start,bounds.end),(y,index)=>({x:visible[index].x,y}));
+  const visible=processingSource.slice(bounds.start,bounds.end);
+  const output=Array.from(filtered.samples.slice(bounds.start,bounds.end),(y,index)=>({x:visible[index].x,y}));
   const input=visible.map(p=>({x:p.x,y:p.y}));
-  const coefficients=lowpassCoefficients(cutoff,SAMPLE_RATE,taps),response=frequencyResponse(coefficients,SAMPLE_RATE,320);
-  return{input,output,response,bounds,coefficients};
+  return{input,output,bounds};
  }
  function render(source=currentSource()){
-  if(!source?.length)return;
-  const view=derive(source),taps=Number(fields.taps.value),cutoff=Number(fields.cutoff.value),context=(taps-1)/2;
+  const taps=Number(fields.taps.value),cutoff=Number(fields.cutoff.value),context=(taps-1)/2;
+  const coefficients=lowpassCoefficients(cutoff,SAMPLE_RATE,taps);
+  const response=frequencyResponse(coefficients,SAMPLE_RATE,320);
+  draw(charts.response,response,{min:-100,max:5,color:colors.output,xMax:SAMPLE_RATE/2,xLabel:"Frequency (Hz)",yLabel:"Magnitude (dB)",ticks:5});
   outputs.amplitude.textContent=fmt(parameters.amplitude);outputs.frequency.textContent=fmt(parameters.frequency)+" Hz";outputs.cutoff.textContent=fmt(cutoff)+" Hz";outputs.taps.textContent=taps+" taps";
   $("#lowpass-context").textContent=`Look-ahead context: ${(context/SAMPLE_RATE*1000).toFixed(2)} ms each side.`;
-  $("#lowpass-visible-count").textContent=view?view.input.length.toLocaleString()+" samples":"Collecting filter context…";
   $("#lowpass-cutoff-note").textContent=`Nyquist frequency: ${SAMPLE_RATE/2} Hz. Cutoff is ${cutoff<SAMPLE_RATE/2?"within":"outside"} the valid range.`;
-  if(!view){setStatus("Collecting enough signal context for the selected filter length…","pending");return;}
+  if(!source?.length)return;
+  const view=derive(source);
+  $("#lowpass-visible-count").textContent=view?view.input.length.toLocaleString()+" samples":"Collecting filter context…";
+  if(!view){setStatus(state.frozen?"Frozen snapshot has insufficient context for this filter length. Resume and freeze after more samples arrive.":"Collecting enough signal context for the selected filter length…",state.frozen?"warning":"pending");return;}
   const maxAmplitude=Math.max(1.2,parameters.amplitude*1.25),min=-maxAmplitude;
   draw(charts.input,view.input,{min,max:maxAmplitude,color:colors.input,xMax:WINDOW_SAMPLES/SAMPLE_RATE,xLabel:"Time (s)"});
   draw(charts.filtered,view.output,{min,max:maxAmplitude,color:colors.output,xMax:WINDOW_SAMPLES/SAMPLE_RATE,xLabel:"Time (s)"});
-  draw(charts.response,view.response,{min:-100,max:5,color:colors.output,xMax:SAMPLE_RATE/2,xLabel:"Frequency (Hz)",yLabel:"Magnitude (dB)",ticks:5});
   $("#lowpass-observation").textContent=parameters.waveform==="square"?"The square wave contains odd harmonics. Components above the cutoff are attenuated, reducing the sharpness of its transitions.":"A sine wave contains one fundamental frequency. Compare its amplitude with the cutoff to observe passband and stopband behaviour.";
   setStatus(state.frozen?"Snapshot frozen · filter controls remain active":state.running?"Stream running · latest complete window shown":"Stream stopped · latest complete window shown","success");
  }
@@ -79,14 +84,16 @@ async function initialise(root){
  function sourceChanged(){
   parameters.waveform=fields.waveform.value;parameters.amplitude=Number(fields.amplitude.value);parameters.frequency=Number(fields.frequency.value);
   if(state.frozen&&state.snapshot)return;
+  const angular=2*Math.PI*parameters.frequency;
+  for(const point of state.source){const phase=angular*point.x+parameters.phase;point.y=parameters.amplitude*(parameters.waveform==="square"?(Math.sin(phase)>=0?1:-1):Math.sin(phase));}
   outputs.amplitude.textContent=fmt(parameters.amplitude);outputs.frequency.textContent=fmt(parameters.frequency)+" Hz";
+  if(state.source.length)render(state.source);
  }
  function filterChanged(){
   const taps=Number(fields.taps.value),maxCutoff=Math.min(900,SAMPLE_RATE/2-1);
   fields.cutoff.max=String(maxCutoff);
   if(Number(fields.cutoff.value)>maxCutoff)fields.cutoff.value=String(maxCutoff);
   outputs.cutoff.textContent=fmt(Number(fields.cutoff.value))+" Hz";outputs.taps.textContent=taps+" taps";
-  const capacity=WINDOW_SAMPLES+taps-1;if(state.source.length>capacity)state.source.splice(0,state.source.length-capacity);
   render(currentSource());
  }
  for(const field of [fields.waveform,fields.amplitude,fields.frequency])field.addEventListener("input",sourceChanged);
