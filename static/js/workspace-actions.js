@@ -4,6 +4,11 @@
     const helpToggle = document.querySelector('#workspace-help-toggle');
     const moreToggle = document.querySelector('#workspace-more-toggle');
     const saveToggle = document.querySelector('#workspace-menu-toggle');
+    const mobileActions = document.querySelector('.workspace-mobile-actions');
+    const assistant = document.querySelector('#ai-assistant-toggle');
+    const labs = document.querySelector('#workspace-labs-toolbar-link');
+    const assistantSlot = document.querySelector('#ai-assistant-toolbar-slot');
+    const labsSlot = document.querySelector('#workspace-labs-toolbar-slot');
     const saveButton = document.querySelector('#workspace-save');
     const clearButton = document.querySelector('#clear-source');
     const authDialog = document.querySelector('#workspace-auth-dialog');
@@ -13,6 +18,22 @@
     if (!toolbar || !actionPanel || !saveToggle || !authDialog) return;
 
     let menuTrigger = null;
+
+    // Move the actual toolbar controls between desktop and mobile locations.
+    // This keeps exactly one Assistant button and one Labs link in the DOM.
+    const mobileLayout = window.matchMedia('(max-width: 767px)');
+    const placeWorkspaceTools = () => {
+        if (!assistant || !labs || !assistantSlot || !labsSlot || !mobileActions) return;
+        if (mobileLayout.matches) {
+            mobileActions.insertBefore(assistant, mobileActions.querySelector('[data-workspace-action="clear"]'));
+            mobileActions.append(labs);
+        } else {
+            assistantSlot.after(assistant);
+            labsSlot.after(labs);
+        }
+    };
+    placeWorkspaceTools();
+    mobileLayout.addEventListener('change', placeWorkspaceTools);
     let authReturnFocus = null;
 
     const authenticated = () => saveButton?.dataset.authenticated === 'true';
