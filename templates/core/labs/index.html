@@ -42,7 +42,28 @@
                 <span class="lab-visual-caption">SIGNAL / OUTPUT</span>
             </div>
         </article>
-    </main>
+        <article class="lab-choice" data-lab-choice="sampling-quantization">
+            <div class="lab-choice-content">
+                <p class="lab-index">02 <span aria-hidden="true">/</span> ANALOG-TO-DIGITAL CONVERSION</p>
+                <h2>Sampling and Quantization</h2>
+                <p class="lab-description">Sample a continuous signal, quantize its amplitude and inspect the resulting error.</p>
+                <ul class="lab-topics" aria-label="Experiment topics">
+                    <li>Sampling rate</li><li>Nyquist frequency</li><li>Bit depth</li><li>Quantization error</li>
+                </ul>
+                <a class="lab-select-button" href="{% url 'core:sampling' %}">Open experiment <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="lab-visual" aria-hidden="true">
+                <svg viewBox="0 0 420 220" role="presentation">
+                    <path class="lab-grid" d="M20 35H400 M20 75H400 M20 115H400 M20 155H400 M20 195H400"/>
+                    <path class="lab-axis" d="M20 115H400"/>
+                    <path class="lab-curve" d="M20 115 C43 24 67 24 90 115 S137 206 160 115 S207 24 230 115 S277 206 300 115 S347 24 370 115 S393 206 400 115"/>
+                    <path class="lab-curve lab-curve-secondary" d="M20 115V72H58V35H96V72H134V115H172V158H210V195H248V158H286V115H324V72H362V35H400V72"/>
+                    <path class="lab-axis" d="M58 35V195 M134 35V195 M210 35V195 M286 35V195 M362 35V195"/>
+                </svg>
+                <span class="lab-visual-caption">ANALOG / DIGITAL</span>
+            </div>
+        </article>
+    </section>
 
     <footer class="labs-footnote">
         <a href="{% url 'core:home' %}">Return to workspace <span aria-hidden="true">→</span></a>
