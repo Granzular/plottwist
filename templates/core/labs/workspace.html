@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Continuous Signal Stream — DSP Laboratory{% endblock %}
 {% block description %}Generate a sine wave, adjust its amplitude and frequency, and compare the original signal with its processed output.{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/labs-workspace.css' %}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/labs-workspace.css' %}"><link rel="stylesheet" href="{% static 'css/labs-learning.css' %}">{% endblock %}
 {% block public_content %}
 <main class="labs-workspace labs-stream-workspace" data-labs-workspace data-wasm-url="{% static 'wasm/dsp-engine.wasm' %}">
 <header class="labs-workspace-header">
@@ -45,4 +45,4 @@
 </div>
 </main>
 {% endblock %}
-{% block scripts %}<script type="module" src="{% static 'js/dist/laboratory.js' %}"></script>{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/dist/laboratory.js' %}"></script><script type="module" src="{% static 'js/labs/learning.js' %}"></script>{% endblock %}
