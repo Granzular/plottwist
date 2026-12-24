@@ -3,6 +3,8 @@ set -eu
 CC=clang
 "$CC" --target=wasm32-unknown-unknown -O3 -nostdlib \
   -Wl,--no-entry \
+  -Wl,--stack-first \
+  -Wl,--export=__heap_base \
   -Wl,--export=generate_signal \
   -Wl,--export=generate_sine_batch \
   -Wl,--export=scale_amplitude \
