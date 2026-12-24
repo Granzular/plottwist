@@ -26,7 +26,7 @@
         if (!assistant || !labs || !assistantSlot || !labsSlot || !mobileActions) return;
         if (mobileLayout.matches) {
             mobileActions.insertBefore(assistant, mobileActions.querySelector('[data-workspace-action="clear"]'));
-            mobileActions.append(labs);
+            mobileActions.insertBefore(labs, mobileActions.querySelector('.workspace-menu-divider'));
         } else {
             assistantSlot.after(assistant);
             labsSlot.after(labs);
