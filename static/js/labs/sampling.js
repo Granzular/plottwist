@@ -81,7 +81,6 @@ async function initialise(root){
    if(state.source.length>WINDOW_SAMPLES)state.source.splice(0,state.source.length-WINDOW_SAMPLES);
    state.produced+=batch.samples.length;
    if(!state.frozen)render(state.source);
-   else if(state.snapshot)render(state.snapshot);
    state.nextDeadline=Math.max(state.nextDeadline+BATCH_INTERVAL,performance.now());
    state.timer=setTimeout(tick,Math.max(0,state.nextDeadline-performance.now()));
   }catch(error){stop();setStatus(error.message,"error");}
