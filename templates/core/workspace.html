@@ -45,12 +45,10 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#circle-question-mark"></use></svg>
                     <span>Help</span>
                 </button>
-                <span id="ai-assistant-toolbar-slot"></span>
                 <button id="ai-assistant-toggle" type="button" class="workspace-toolbar-button ai-assistant-toolbar-button" data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}" data-user-id="{{ user.pk|default:'' }}" data-login-url="{% url 'core:login' %}" data-generate-url="{% url 'core:ai_assistant_generate' %}" data-turn-url="{% url 'core:workspace_assistant_turn' 0 %}" data-state-url="{% url 'core:workspace_assistant_conversation' 0 %}" data-history-url="{% url 'core:assistant_conversation_history' %}" data-conversation-detail-url="{% url 'core:assistant_conversation_detail' 0 %}" aria-haspopup="dialog" aria-controls="ai-assistant-modal">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#sparkles"></use></svg>
                     <span>Assistant</span>
                 </button>
-                <span id="workspace-labs-toolbar-slot"></span>
                 <a id="workspace-labs-toolbar-link" href="{% url 'core:labs' %}" class="workspace-toolbar-button workspace-labs-desktop">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#flask-conical"></use></svg>
                     <span>Labs</span>
@@ -73,10 +71,19 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#save"></use></svg>
                     Save workspace
                 </button>
+                <button type="button" data-workspace-action="ai-assistant">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#sparkles"></use></svg>
+                    Assistant
+                </button>
                 <button type="button" data-workspace-action="clear" class="workspace-menu-destructive">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#trash"></use></svg>
                     Clear source
                 </button>
+                <div class="workspace-menu-divider"></div>
+                <a id="workspace-labs-link" href="{% url 'core:labs' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#flask-conical"></use></svg>
+                    Labs
+                </a>
                 <div class="workspace-menu-divider"></div>
             </div>
             <p class="workspace-actions-heading">Help</p>
