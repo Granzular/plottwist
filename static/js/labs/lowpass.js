@@ -36,7 +36,7 @@ async function initialise(root){
   const coordinates=Float64Array.from(source,p=>p.x),samples=Float64Array.from(source,p=>p.y);
   const signal={type:"sampled",domain:"continuous",coordinates,samples,sampleRate:SAMPLE_RATE};
   const filtered=state.engine.operate(signal,"lowpass",{cutoff,taps});
-  const visible=source.slice(bounds.start,bounds.end),output=Array.from(filtered.samples.slice(bounds.start,bounds.end),(y,index)=>({x:visible[index].x,y}));
+  const visible=processingSource.slice(bounds.start,bounds.end),output=Array.from(filtered.samples.slice(bounds.start,bounds.end),(y,index)=>({x:visible[index].x,y}));
   const input=visible.map(p=>({x:p.x,y:p.y}));
   const coefficients=lowpassCoefficients(cutoff,SAMPLE_RATE,taps),response=frequencyResponse(coefficients,SAMPLE_RATE,320);
   return{input,output,response,bounds,coefficients};
@@ -61,7 +61,7 @@ async function initialise(root){
   try{
    const next=state.stream.next();if(next.done)throw new Error("The signal source stopped unexpectedly.");
    const batch=next.value;for(let i=0;i<batch.samples.length;i++)state.source.push({x:batch.coordinates[i],y:batch.samples[i]});
-   const capacity=WINDOW_SAMPLES+(Number(fields.taps.value)-1);
+   const capacity=WINDOW_SAMPLES+250;
    if(state.source.length>capacity)state.source.splice(0,state.source.length-capacity);
    state.produced+=batch.samples.length;$("#lowpass-produced").textContent=state.produced.toLocaleString();
    if(!state.frozen)render(state.source);
