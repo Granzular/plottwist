@@ -31,9 +31,9 @@ async function initialise(root){
  }
  function update(){
   const amplitude=Number(fields.amplitude.value),frequency=Number(fields.frequency.value),rate=Number(fields.rate.value),bits=Number(fields.bits.value),levelsCount=2**bits,step=2*fullScale/levelsCount;
-  const analog=engine.generate({type:"sine",domain:"continuous",start:0,end:duration,step:.002,amplitude,frequency,phase:0,offset:0}).coordinates;
   const signal=engine.generate({type:"sine",domain:"continuous",start:0,end:duration,step:.002,amplitude,frequency,phase:0,offset:0});
-  const samples=[];for(let n=0;n<=Math.floor(duration*rate);n++){const time=n/rate,index=Math.min(Math.round(time/.002),signal.samples.length-1);samples.push({x:time,y:signal.samples[index]});}
+  const sampled=engine.generate({type:"sine",domain:"continuous",start:0,end:duration,step:1/rate,amplitude,frequency,phase:0,offset:0});
+  const samples=Array.from(sampled.coordinates,(x,i)=>({x,y:sampled.samples[i]}));
   const quantized=samples.map(p=>({...p,y:Math.max(-fullScale+step/2,Math.min(fullScale-step/2,Math.floor((p.y+fullScale)/step)*step-fullScale+step/2))}));
   const errors=samples.map((p,i)=>({x:p.x,y:quantized[i].y-p.y}));
   const maxError=Math.max(...errors.map(p=>Math.abs(p.y)));
