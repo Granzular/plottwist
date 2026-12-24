@@ -1,24 +1,24 @@
 {% extends 'core/public/base.html' %}
 {% load static %}
 {% block title %}DSP Labs — plottwist{% endblock %}
-{% block description %}Explore the browser-based Digital Signal Processing laboratory.{% endblock %}
+{% block description %}Explore practical Digital Signal Processing experiments in your browser.{% endblock %}
 {% block social_title %}DSP Labs — plottwist{% endblock %}
-{% block social_description %}A practical browser-based Digital Signal Processing laboratory.{% endblock %}
+{% block social_description %}Explore practical Digital Signal Processing experiments in your browser.{% endblock %}
 {% block twitter_title %}DSP Labs — plottwist{% endblock %}
-{% block twitter_description %}A practical browser-based Digital Signal Processing laboratory.{% endblock %}
+{% block twitter_description %}Explore practical Digital Signal Processing experiments in your browser.{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/labs.css' %}">{% endblock %}
 {% block public_content %}
 <div class="labs-page">
 <header class="labs-intro"><p class="eyebrow">Digital Signal Processing <span aria-hidden="true">/</span> Part 1</p><h1 id="labs-heading">Practical laboratory</h1>
-<p class="labs-lede">A continuous signal source, a processing stage, and independent visualisations. This first experiment establishes the data-flow model for the laboratory.</p>
+<p class="labs-lede">Explore signal generation and processing through interactive experiments. Adjust signal properties and compare the results visually.</p>
 <div class="labs-meta" aria-label="Laboratory information"><span><span class="labs-meta-mark" aria-hidden="true"></span> One experiment</span><span>Browser-based calculations</span></div></header>
 <section class="labs-selection" aria-labelledby="experiment-list-heading">
-<div class="labs-section-heading"><div><p class="eyebrow">01 <span aria-hidden="true">/</span> Available practical</p><h2 id="experiment-list-heading">Continuous signal stream</h2></div><p>Start the source, change its parameters, and inspect the processed output.</p></div>
+<div class="labs-section-heading"><div><p class="eyebrow">01 <span aria-hidden="true">/</span> Available practical</p><h2 id="experiment-list-heading">Continuous signal stream</h2></div><p>Generate a sine wave, adjust its properties, and compare the original and processed signals.</p></div>
 <div class="lab-list" role="group" aria-label="Available experiment">
 <article class="lab-choice" data-lab-choice="continuous-stream"><div class="lab-choice-number">01</div>
-<div class="lab-choice-copy"><h3>Continuous Signal Generation and Processing</h3><p>Generate a sine wave in successive WebAssembly batches, process each batch with amplitude gain, and compare input and output streams.</p><p class="lab-topics">Continuous source · Sample batches · Gain · Live comparison</p></div>
+<div class="lab-choice-copy"><h3>Continuous Signal Generation and Processing</h3><p>Generate a sine wave, change its amplitude and frequency, and use gain to adjust its output. Compare the original and processed signals as they update.</p><p class="lab-topics">Sine wave · Amplitude · Frequency · Gain</p></div>
 <div class="lab-visual" aria-hidden="true"><svg viewBox="0 0 180 76" role="presentation"><path class="lab-axis" d="M5 38H175 M12 8V68"/><path class="lab-curve" d="M8 38 C18 7 29 7 39 38 S60 69 70 38 S91 7 101 38 S122 69 132 38 S153 7 173 38"/><path class="lab-curve lab-curve-secondary" d="M8 38 C18 22 29 22 39 38 S60 54 70 38 S91 22 101 38 S122 54 132 38 S153 22 173 38"/></svg></div>
 <div class="lab-choice-action"><a class="lab-select-button" href="{% url 'core:laboratory' %}">Open experiment <span aria-hidden="true">→</span></a></div></article></div></section>
-<footer class="labs-footnote"><p><strong>Part 1</strong> <span aria-hidden="true">·</span> This is the first working experiment. Additional signal families and processing stages will follow after the continuous data-flow foundation is verified.</p><a href="{% url 'core:home' %}">Return to workspace <span aria-hidden="true">→</span></a></footer>
+<footer class="labs-footnote"><p><strong>Part 1</strong> <span aria-hidden="true">·</span> More practical experiments will be added as the laboratory expands.</p><a href="{% url 'core:home' %}">Return to workspace <span aria-hidden="true">→</span></a></footer>
 </div>
 {% endblock %}
