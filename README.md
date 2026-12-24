@@ -451,7 +451,7 @@ artifacts are temporary and cleaned after the test.
 
 ## Project Status
 
-The current product milestone is **Version 2 documentation consolidation**. Core workspace and DSP Labs functionality is implemented; this phase aligns the public guide, project documentation, and release notes with the shipped behaviour. This is documentation and release preparation, not a claim that a formal v2 release has already been published.
+The current product milestone is **Version 2 documentation consolidation**. Core workspace and DSP Labs functionality is implemented; this phase aligns the public guide, project documentation, and release notes with the shipped behaviour. This is documentation and release preparation, not a claim that a formal v2 release has already been published. The [Version 2 release-notes draft](docs/release-notes-v2.md) records the proposed scope and publication checks.
 
 DSP Labs contains three browser-based practicals: continuous signal generation and gain, sampling and quantization, and digital FIR low-pass filtering. Their numerical processing runs in the browser through C/WebAssembly; the main MATLAB-to-Python workflow remains a separate server-side process. See [the Labs overview](docs/labs.md) and [Experiment 03 notes](docs/labs-experiment-03.md).
 
