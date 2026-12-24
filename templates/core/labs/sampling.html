@@ -9,7 +9,7 @@
 <a class="labs-back-link" href="{% url 'core:labs' %}">← All experiments</a>
 <p class="eyebrow">Digital Signal Processing / Experiment 02</p>
 <h1>Sampling and quantization</h1>
-<p>Generate a live signal, sample it at a selected rate, and quantize its amplitudes. Compare the stages and their error.</p>
+<p>Generate a signal, sample it at a selected rate, then quantize each sample. Compare the input, output, and quantization error.</p>
 <div class="labs-pipeline" aria-label="Signal conversion stages"><span>Generate</span><span aria-hidden="true">→</span><span>Sample</span><span aria-hidden="true">→</span><span>Quantize</span><span aria-hidden="true">→</span><span>Compare</span></div>
 </header>
 <section class="labs-stream-controls" aria-label="Signal stream controls">
@@ -26,11 +26,11 @@
 <div class="labs-stage-heading"><span>01</span><div><p class="eyebrow">Generation</p><h2 id="sampling-source-heading">Sine source</h2></div></div>
 <label class="labs-range-field" for="sampling-amplitude"><span>Amplitude <output id="sampling-amplitude-value">1.000</output></span><input id="sampling-amplitude" type="range" min="0" max="3" step=".05" value="1"></label>
 <label class="labs-range-field" for="sampling-frequency"><span>Frequency <output id="sampling-frequency-value">5.000 Hz</output></span><input id="sampling-frequency" type="range" min=".5" max="40" step=".5" value="5"></label>
-<p class="labs-control-note">These source controls define the signal being generated.</p>
+
 </section>
 <section class="labs-stage" aria-labelledby="sampling-rate-heading">
 <div class="labs-stage-heading"><span>02</span><div><p class="eyebrow">Sampling</p><h2 id="sampling-rate-heading">Sampling rate</h2></div></div>
-<label class="labs-range-field" for="sampling-rate"><span>Frequency <output id="sampling-rate-value">40 Hz</output></span><input id="sampling-rate" type="range" min="10" max="200" step="5" value="40"></label>
+<label class="labs-range-field" for="sampling-rate"><span>Sampling frequency <output id="sampling-rate-value">40 Hz</output></span><input id="sampling-rate" type="range" min="10" max="200" step="5" value="40"></label>
 <p class="labs-control-note" id="sampling-nyquist">Nyquist frequency: 20 Hz.</p>
 </section>
 <section class="labs-stage" aria-labelledby="sampling-quantize-heading">
