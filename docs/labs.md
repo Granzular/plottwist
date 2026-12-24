@@ -109,7 +109,7 @@ Browser visual and interactive verification has not yet been completed. Do not t
 ### Numerical and conceptual boundaries
 - This is a numerical teaching simulation, not a hardware ADC. It does not acquire microphone or sensor input.
 - The analog curve is a finite numerical approximation used for display; the sample values are evaluated independently at exact sample times.
-- Quantization uses a fixed full-scale range. Values outside that range saturate at the nearest representable level; clipping is therefore visible through increased error if source amplitude exceeds the range.
+- Quantization uses a fixed full-scale range. Values outside that range saturate at the nearest representable level. The current amplitude control is bounded by the same full-scale value, so overload clipping is supported by the quantizer but is not currently exposed through the interface.
 - The practical visualises quantized amplitude levels but does not yet display each sample's binary codeword, implement a DAC, reconstruct the analog waveform, or model noise/jitter.
 - The Nyquist indicator is a simple single-tone check. Real signals with multiple frequency components require considering the highest frequency component and anti-alias filtering.
 - SVG plots are drawn directly in the browser; Chart.js remains used by Experiment 01 only.
