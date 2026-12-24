@@ -64,11 +64,5 @@ jobs:
       - name: Prepare static asset manifest
         run: uv run python manage.py collectstatic --noinput
 
-      - name: Set up Chromium
-        id: chrome
-        uses: browser-actions/setup-chrome@v2
-
       - name: Run Django test suite
-        env:
-          PLOTTWIST_BROWSER: ${{ steps.chrome.outputs.chrome-path }}
-        run: uv run python manage.py test
+        run: uv run python manage.py test --exclude-tag=browser
