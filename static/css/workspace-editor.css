@@ -285,3 +285,9 @@ html[data-theme="dark"] .workspace-actions-panel { box-shadow:0 14px 36px rgb(0 
 #workspace-name:focus {
     border-color: var(--color-accent, #31543f);
 }
+
+/* Keep Labs and Assistant available only from the mobile actions menu. */
+@media (max-width:767px) {
+    #workspace-labs-toolbar-link,
+    #ai-assistant-toggle { display:none !important; }
+}
