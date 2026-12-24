@@ -237,8 +237,7 @@ html[data-theme="dark"] .workspace-card:hover {
  .workspace-toolbar { margin-bottom:1.1rem; padding-bottom:.85rem; }
  .workspace-toolbar-main { display:block; }
  .workspace-toolbar-actions { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.55rem; }
- .workspace-save-action,.workspace-clear-desktop,.workspace-help-desktop { display:none; }
- .ai-assistant-toolbar-button { display:none; }
+ .workspace-save-action,.workspace-clear-desktop,.workspace-help-desktop,.workspace-labs-desktop,.ai-assistant-toolbar-button { display:none; }
  .workspace-more-toggle { display:inline-flex; min-width:5.25rem; }
  .workspace-run-button { width:100%; min-width:0; min-height:3rem; }
  .workspace-run-status { margin-top:.65rem; }

@@ -1,11 +1,11 @@
-"""DSP labs selection page and workspace navigation checks."""
+"""DSP laboratory selection, continuous-stream experiment, and navigation tests."""
 
 from django.test import SimpleTestCase, TestCase
 from django.urls import resolve, reverse
 
 
 class LabsPageTests(SimpleTestCase):
-    def test_labs_route_renders_the_three_adopted_experiments(self):
+    def test_labs_route_renders_the_first_continuous_stream_experiment(self):
         self.assertEqual(reverse("core:labs"), "/labs/")
         self.assertEqual(resolve("/labs/").view_name, "core:labs")
 
@@ -13,15 +13,10 @@ class LabsPageTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "core/labs/index.html")
-        self.assertTemplateUsed(response, "core/public/base.html")
-        self.assertContains(response, "Practical laboratory")
-        self.assertContains(response, "Generation of Basic Signals")
-        self.assertContains(response, "Operations on Discrete-Time Signals")
-        self.assertContains(response, "Visualisation and Representation of Signals")
-        self.assertEqual(response.content.decode().count('data-lab-choice="'), 3)
-        self.assertContains(response, 'id="lab-selection-status"')
-        self.assertContains(response, "/static/css/labs.")
-        self.assertContains(response, "/static/js/labs.")
+        self.assertContains(response, "Continuous Signal Generation and Processing")
+        self.assertContains(response, "Continuous signal stream")
+        self.assertEqual(response.content.decode().count('data-lab-choice="'), 1)
+        self.assertContains(response, reverse("core:laboratory"))
         self.assertFalse(response.wsgi_request.session.modified)
         self.assertEqual(dict(response.cookies), {})
 
@@ -30,8 +25,32 @@ class LabsPageTests(SimpleTestCase):
         self.assertEqual(self.client.post(reverse("core:labs")).status_code, 405)
 
 
+class LabsWorkspaceTests(SimpleTestCase):
+    def test_laboratory_route_renders_the_continuous_wasm_experiment(self):
+        self.assertEqual(reverse("core:laboratory"), "/labs/laboratory/")
+        self.assertEqual(resolve("/labs/laboratory/").view_name, "core:laboratory")
+
+        response = self.client.get(reverse("core:laboratory"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "core/labs/workspace.html")
+        self.assertTemplateUsed(response, "core/public/base.html")
+        self.assertContains(response, "data-labs-workspace")
+        self.assertContains(response, "wasm/dsp-engine")
+        self.assertContains(response, "Start stream")
+        self.assertContains(response, "Freeze display")
+        self.assertContains(response, "Original signal")
+        self.assertContains(response, "Processed signal")
+        self.assertNotContains(response, "integrated-dsp-lab.js")
+        self.assertNotContains(response, "Generate a signal")
+
+    def test_laboratory_page_is_read_only(self):
+        self.assertEqual(self.client.head(reverse("core:laboratory")).status_code, 200)
+        self.assertEqual(self.client.post(reverse("core:laboratory")).status_code, 405)
+
+
 class WorkspaceLabsNavigationTests(TestCase):
-    def test_labs_link_is_in_the_existing_workspace_actions_panel(self):
+    def test_labs_link_remains_in_the_existing_workspace_actions_panel(self):
         response = self.client.get(reverse("core:home"))
 
         self.assertEqual(response.status_code, 200)

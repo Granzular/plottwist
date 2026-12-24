@@ -1,18 +1,22 @@
-name: DSP JavaScript tests
+name: Labs WebAssembly engine tests
 
 on:
   push:
     branches:
       - "**"
     paths:
-      - "static/js/dsp/**"
-      - "tests/js/dsp/**"
+      - "static/js/labs/**"
+      - "static/wasm/**"
+      - "scripts/build-dsp-wasm.sh"
+      - "tests/js/labs/**"
       - "package.json"
       - ".github/workflows/dsp-tests.yml"
   pull_request:
     paths:
-      - "static/js/dsp/**"
-      - "tests/js/dsp/**"
+      - "scripts/build-dsp-wasm.sh"
+      - "static/js/labs/**"
+      - "static/wasm/**"
+      - "tests/js/labs/**"
       - "package.json"
       - ".github/workflows/dsp-tests.yml"
 
@@ -25,7 +29,7 @@ concurrency:
 
 jobs:
   test:
-    name: Node 22 DSP calculation tests
+    name: Node 22 WebAssembly engine tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -35,5 +39,11 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: "22"
+      - name: Install the WebAssembly compiler
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+
+      - name: Compile the C engine
+        run: npm run build:wasm
+
       - name: Run DSP tests
         run: npm run test:dsp
