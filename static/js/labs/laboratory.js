@@ -31,7 +31,7 @@ async function initialise(root){
    state.nextDeadline=Math.max(state.nextDeadline+BATCH_INTERVAL,performance.now());state.timer=setTimeout(tick,Math.max(0,state.nextDeadline-performance.now()));
   }catch(error){stop();setStatus(error.message,"error");}
  }
- function start(){if(state.running||!state.engine)return;if(!state.stream)state.stream=state.engine.createSineStream(parameters);state.running=true;state.nextDeadline=performance.now();setToggle(runButton,true,"Stop stream","Start stream");setStatus("Producing samples in 64-sample batches.","success");tick();}
+ function start(){if(state.running||!state.engine)return;if(!state.stream)state.stream=state.engine.createSineStream(parameters);state.running=true;state.nextDeadline=performance.now();setToggle(runButton,true,"Stop stream","Start stream");setStatus("Stream running.","success");tick();}
  function freeze(){
   if(state.frozen){
    state.frozen=false;state.snapshot=null;
@@ -55,6 +55,6 @@ async function initialise(root){
  runButton.addEventListener("click",()=>state.running?stop():start());
  freezeButton.addEventListener("click",freeze);
  window.addEventListener("pagehide",()=>{if(state.timer!==null)clearTimeout(state.timer);state.running=false;state.sourceChart?.destroy();state.processedChart?.destroy();},{once:true});
- try{state.engine=await createDspEngine(root.dataset.wasmUrl);state.sourceChart=makeChart($("#labs-source-chart"),"Original signal",sourceColor);state.processedChart=makeChart($("#labs-processed-chart"),"Processed signal",outputColor);runButton.disabled=false;freezeButton.disabled=false;setStatus("WebAssembly engine ready. Start the stream to begin.","success");}
- catch(error){runButton.disabled=true;freezeButton.disabled=true;setStatus("DSP engine unavailable: "+error.message,"error");}
+ try{state.engine=await createDspEngine(root.dataset.wasmUrl);state.sourceChart=makeChart($("#labs-source-chart"),"Original signal",sourceColor);state.processedChart=makeChart($("#labs-processed-chart"),"Processed signal",outputColor);runButton.disabled=false;freezeButton.disabled=false;setStatus("Ready. Start the stream to begin.","success");}
+ catch(error){runButton.disabled=true;freezeButton.disabled=true;setStatus("The experiment could not be loaded. Refresh the page to try again.","error");}
 }
