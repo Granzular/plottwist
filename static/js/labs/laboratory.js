@@ -20,7 +20,7 @@ async function initialise(root){
  function renderCharts(source=state.source,processed=state.processed){if(!state.sourceChart||!state.processedChart)return;state.sourceChart.data.datasets[0].data=source;state.processedChart.data.datasets[0].data=processed;state.sourceChart.update("none");state.processedChart.update("none");sourceCount.textContent=source.length.toLocaleString()+" samples";processedCount.textContent=processed.length.toLocaleString()+" samples";}
  function processBatch(batch){return state.engine.scaleBatch(batch.samples,Number($("#labs-gain").value));}
  function reprocessSnapshot(){if(!state.snapshot)return;const values=state.engine.scaleBatch(state.snapshot.data.samples,Number($("#labs-gain").value));state.snapshot.processed=state.snapshot.source.map((point,index)=>({x:point.x,y:values[index]}));renderCharts(state.snapshot.source,state.snapshot.processed);}
- function stop(){state.running=false;if(state.timer!==null)clearTimeout(state.timer);state.timer=null;setToggle(runButton,false,"Stop stream","Start stream");setStatus("Generation stopped. Sample position is preserved.");}
+ function stop(){state.running=false;if(state.timer!==null)clearTimeout(state.timer);state.timer=null;setToggle(runButton,false,"Stop generation","Start generation");setStatus("Generation stopped. Sample position is preserved.");}
  function tick(){
   if(!state.running||!state.stream||!state.engine)return;
   try{
@@ -31,7 +31,7 @@ async function initialise(root){
    state.nextDeadline=Math.max(state.nextDeadline+BATCH_INTERVAL,performance.now());state.timer=setTimeout(tick,Math.max(0,state.nextDeadline-performance.now()));
   }catch(error){stop();setStatus(error.message,"error");}
  }
- function start(){if(state.running||!state.engine)return;if(!state.stream)state.stream=state.engine.createSineStream(parameters);state.running=true;state.nextDeadline=performance.now();setToggle(runButton,true,"Stop stream","Start stream");setStatus("Signal generation running.","success");tick();}
+ function start(){if(state.running||!state.engine)return;if(!state.stream)state.stream=state.engine.createSineStream(parameters);state.running=true;state.nextDeadline=performance.now();setToggle(runButton,true,"Stop generation","Start generation");setStatus("Signal generation running.","success");tick();}
  function freeze(){
   if(state.frozen){
    state.frozen=false;state.snapshot=null;
@@ -39,9 +39,9 @@ async function initialise(root){
    const lastFrozenIndex=state.source.findIndex(point=>point.x>state.freezeTime);
    const pending=lastFrozenIndex<0?[]:state.source.slice(lastFrozenIndex);
    if(pending.length){const values=state.engine.scaleBatch(Float64Array.from(pending,point=>point.y),Number($("#labs-gain").value));for(let i=0;i<pending.length;i++)state.processed.push({x:pending[i].x,y:values[i]});if(state.processed.length>WINDOW_SAMPLES)state.processed.splice(0,state.processed.length-WINDOW_SAMPLES);}
-   setToggle(freezeButton,false,"Resume stream","Freeze signal");renderCharts();setStatus("Live processing resumed.","success");return;
+   setToggle(freezeButton,false,"Resume live data","Freeze signal");renderCharts();setStatus("Live processing resumed.","success");return;
   }
-  if(!state.source.length){setStatus("Start the stream before freezing a signal.","error");return;}
+  if(!state.source.length){setStatus("Generate a signal before freezing it.","error");return;}
   state.snapshot={data:state.engine.createSnapshot(Float64Array.from(state.source,point=>point.x),Float64Array.from(state.source,point=>point.y)),source:state.source.map(point=>({x:point.x,y:point.y})),processed:state.processed.map(point=>({x:point.x,y:point.y}))};
   state.freezeTime=state.source.at(-1)?.x??-Infinity;state.frozen=true;
   setToggle(freezeButton,true,"Resume live data","Freeze signal");
@@ -55,6 +55,6 @@ async function initialise(root){
  runButton.addEventListener("click",()=>state.running?stop():start());
  freezeButton.addEventListener("click",freeze);
  window.addEventListener("pagehide",()=>{if(state.timer!==null)clearTimeout(state.timer);state.running=false;state.sourceChart?.destroy();state.processedChart?.destroy();},{once:true});
- try{state.engine=await createDspEngine(root.dataset.wasmUrl);state.sourceChart=makeChart($("#labs-source-chart"),"Original signal",sourceColor);state.processedChart=makeChart($("#labs-processed-chart"),"Processed signal",outputColor);runButton.disabled=false;freezeButton.disabled=false;setStatus("Ready. Start the stream to begin.","success");}
+ try{state.engine=await createDspEngine(root.dataset.wasmUrl);state.sourceChart=makeChart($("#labs-source-chart"),"Original signal",sourceColor);state.processedChart=makeChart($("#labs-processed-chart"),"Processed signal",outputColor);runButton.disabled=false;freezeButton.disabled=false;setStatus("Ready. Start signal generation.","success");}
  catch(error){runButton.disabled=true;freezeButton.disabled=true;setStatus("The experiment could not be loaded. Refresh the page to try again.","error");}
 }
