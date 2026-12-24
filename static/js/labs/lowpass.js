@@ -25,7 +25,9 @@ async function initialise(root){
   for(let i=0;i<=4;i++){const value=xMax*i/4,x=left+i/4*plotW;node("line",{x1:x,y1:top,x2:x,y2:height-bottom,stroke:colors.rule,"stroke-width":1,opacity:.65},svg);const label=node("text",{x,y:height-11,"text-anchor":"middle",fill:colors.muted,"font-size":10},svg);label.textContent=value.toFixed(xMax>10?0:2);}
   if(min<=0&&max>=0)node("line",{x1:left,y1:Y(0),x2:width-right,y2:Y(0),stroke:colors.muted,"stroke-width":1.2},svg);
   let path="";for(let i=0;i<series.length;i++){const p=series[i];path+=(i?"L":"M")+X(p.x).toFixed(2)+" "+Y(p.y).toFixed(2)+" ";}
-  node("path",{d:path,fill:"none",stroke:color,"stroke-width":2.1,"stroke-linejoin":"round","stroke-linecap":"round"},svg);
+  const clipId="lowpass-plot-clip-"+svg.id,defs=node("defs",{},svg),clip=node("clipPath",{id:clipId},defs);
+  node("rect",{x:left,y:top,width:plotW,height:plotH},clip);
+  node("path",{d:path,fill:"none",stroke:color,"stroke-width":2.1,"stroke-linejoin":"round","stroke-linecap":"round","clip-path":`url(#${clipId})`},svg);
   const xlabel=node("text",{x:width-right,y:height-1,"text-anchor":"end",fill:colors.muted,"font-size":9},svg);xlabel.textContent=xLabel;
   const ylabel=node("text",{x:left,y:10,fill:colors.muted,"font-size":9},svg);ylabel.textContent=yLabel;
  }
@@ -38,6 +40,7 @@ async function initialise(root){
   const coordinates=Float64Array.from(processingSource,p=>p.x),samples=Float64Array.from(processingSource,p=>p.y);
   const signal={type:"sampled",domain:"continuous",coordinates,samples,sampleRate:SAMPLE_RATE};
   const filtered=state.engine.operate(signal,"lowpass",{cutoff,taps});
+  if(!filtered.samples.every(Number.isFinite))throw new Error("The FIR filter produced a non-finite output sample; this window was not plotted.");
   const visible=processingSource.slice(bounds.start,bounds.end);
   const output=Array.from(filtered.samples.slice(bounds.start,bounds.end),(y,index)=>({x:visible[index].x,y}));
   const input=visible.map(p=>({x:p.x,y:p.y}));
