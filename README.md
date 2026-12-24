@@ -31,6 +31,8 @@ Implemented foundation:
 - Exports of individual charts as PNG/PDF/DOCX, combined charts as PDF/DOCX, and Python source as `.py`.
 - Integrated Run form with loading feedback, temporary private results, and downloads.
 - Original MATLAB source downloads, checked figure selection, and combined exports of the selected figures.
+- Account-backed saved workspaces containing MATLAB source, generated Python, and saved figures.
+- One persisted assistant conversation per saved workspace, with account-scoped history.
 - Browser-native DSP Labs for signal generation, processing, and visualisation using a C/WebAssembly engine and Chart.js.
 - Three DSP experiments: continuous signal generation, sampling and quantization, and digital FIR low-pass filtering with selectable sine and square sources.
 - Public website, user guide, About, Contact, Privacy Policy, and Terms of Use.
