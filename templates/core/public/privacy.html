@@ -1,15 +1,15 @@
 {% extends 'core/public/document.html' %}
 
 {% block title %}Privacy Policy — plottwist{% endblock %}
-{% block description %}How plottwist processes MATLAB source through Groq, executes Python, stores temporary results, and uses browser sessions.{% endblock %}
+{% block description %}How plottwist handles accounts, saved workspaces, assistant conversations, Groq requests, Python execution, temporary results, and browser sessions.{% endblock %}
 {% block social_title %}Privacy Policy — plottwist{% endblock %}
-{% block social_description %}How plottwist processes MATLAB source through Groq, executes Python, stores temporary results, and uses browser sessions.{% endblock %}
+{% block social_description %}How plottwist handles accounts, saved workspaces, assistant conversations, Groq requests, Python execution, temporary results, and browser sessions.{% endblock %}
 {% block twitter_title %}Privacy Policy — plottwist{% endblock %}
-{% block twitter_description %}How plottwist processes MATLAB source through Groq, executes Python, stores temporary results, and uses browser sessions.{% endblock %}
+{% block twitter_description %}How plottwist handles accounts, saved workspaces, assistant conversations, Groq requests, Python execution, temporary results, and browser sessions.{% endblock %}
 {% block eyebrow %}Privacy Policy{% endblock %}
 {% block page_heading %}What happens to your code.{% endblock %}
 {% block page_lede %}This policy describes the current application’s data handling. It does not promise protections or retention practices for external providers or a particular hosting environment.{% endblock %}
-{% block page_meta %}<p class="document-meta">Last updated <time datetime="2026-12-06">6 December 2026</time></p>{% endblock %}
+{% block page_meta %}<p class="document-meta">Last updated <time datetime="2026-12-24">24 December 2026</time></p>{% endblock %}
 
 {% block document_content %}
 <section>
@@ -21,7 +21,13 @@
     <h2>Accounts and email verification</h2>
     <p>Plottwist stores your username, email address, password hash if you set a password, and standard account and session records. Verification emails are sent through the configured mail provider. Plottwist stores verification code digests and temporary account requests to complete verification and limit abuse.</p>
     <p>If you sign in with Google, Plottwist receives your verified email address and stores the Google account identifier so you can sign in again. It does not retain Google profile claims or OAuth tokens.</p>
-    <p>Deleting your account removes its account records and authenticated sessions. Temporary workspace results follow the separate expiration policy below.</p>
+    <p>Deleting your account removes its account records, saved workspaces, associated figures, assistant conversations, and authenticated sessions. Temporary workspace results follow the separate expiration policy below.</p>
+</section>
+<section>
+    <h2>Saved workspaces and assistant conversations</h2>
+    <p>Saving a workspace is an account-only action. Plottwist stores its name, MATLAB source, generated Python, and saved PNG figures in the application database, linked to your account. Workspace lists, source, and figures are returned only to the account that owns the workspace. Saved workspaces remain until you delete them or delete your account; they do not use the temporary run-artifact expiration timer.</p>
+    <p>Each saved workspace can have one assistant conversation. Plottwist stores your messages and the assistant’s responses, including generated MATLAB code and response notes, in the database with that workspace. Assistant history is scoped to your account. Deleting a workspace also deletes its figures and assistant conversation.</p>
+    <p>When you send a message to the workspace assistant, the current question and up to six recent messages from that workspace conversation are sent to Groq to generate a response. Previous assistant messages may include generated MATLAB code. The application does not automatically attach the workspace editor source or saved figures to that request; anything you include in your message is part of the submitted text. Groq’s handling and retention are governed by its own policies and the provider agreement.</p>
 </section>
 <section>
     <h2>Translation and Groq</h2>
@@ -46,7 +52,7 @@
     <h2>Sessions, cookies, and your browser</h2>
     <p>Opening the workspace creates an opaque owner token in a Django session. After a stored run, the session also contains its execution ID. It does not contain MATLAB source, generated Python, or image bytes.</p>
     <p>Django stores session records in the configured database, which can be SQLite or PostgreSQL. A hosted database provider may process these records if the deployment uses one. The browser’s <code>{{ session_cookie_name }}</code> cookie identifies the session; <code>{{ csrf_cookie_name }}</code> supports Django’s request protection.</p>
-    <p>Django stores account and administrative records separately from temporary workspace source and plots.</p>
+    <p>The configured database stores account records, explicitly saved workspace source and generated Python, saved figure images, and workspace assistant conversations. These database records are separate from temporary run artifacts stored on the application server.</p>
     <p>The configured session lifetime on this server is {{ session_cookie_age_seconds }} seconds (the Django default is two weeks). Session expiry and result expiry are separate. Expired database session rows may remain until session cleanup is run.</p>
     <p>The optional workspace tour stores only a completion or dismissal preference in browser local storage, under <code>plottwist.workspaceTour.v1</code>. It does not store source code or results there. Clearing site storage removes this preference and can make the first-use invitation appear again.</p>
     <p>The current application includes no analytics or advertising trackers. Website styles, scripts, and screenshots are served as application static assets.</p>
