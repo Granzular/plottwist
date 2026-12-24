@@ -52,7 +52,7 @@ async function initialise(root){
   draw(charts.quantized,quantized,{kind:"stem",color:secondary,levels:Array.from({length:levelsCount},(_,i)=>-fullScale+step*(i+.5))});
   draw(charts.error,errors,{kind:"stem",color:secondary,min:-Math.max(.2,step),max:Math.max(.2,step)});
   status.textContent=alias?"Ready · undersampling detected":"Ready · signal pipeline updated";
-  status.dataset.state=alias?"error":"success";
+  status.dataset.state=alias?"warning":"success";
  }
  let engine;
  try{engine=await createDspEngine(root.dataset.wasmUrl);update();for(const field of Object.values(fields))field.addEventListener("input",update);window.addEventListener("resize",update,{passive:true});}
