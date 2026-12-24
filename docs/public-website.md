@@ -87,6 +87,10 @@ stream, 20 figures, 5 MiB per PNG, 20 MiB total PNGs, and 4 million rendered
 pixels per figure. DOCX page breaks are implemented, but final pagination can
 depend on the word processor.
 
+The user guide also links to the browser-based DSP Labs practicals. It should describe the three available experiments at a high level: continuous signal generation and gain; sampling and quantization; and digital FIR low-pass filtering. Labs calculations run in the browser through the C/WebAssembly engine and are separate from Groq translation and Python execution. Numerical details and limitations are documented in `docs/labs.md` and `docs/labs-experiment-03.md`.
+
+The About page identifies Labs as a complementary learning area rather than implying all plottwist activity is MATLAB translation. Mathematical formula rendering in Practical notes is a future refinement, potentially requiring a LaTeX-compatible renderer; it is not an existing capability.
+
 ## Optional interactive tour
 
 `workspace-tour.js` is independent of `workspace.js` and submits no requests.
