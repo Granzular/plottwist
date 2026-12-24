@@ -20,7 +20,7 @@ async function initialise(root){
  function draw(svg,series,{min,max,color,xMax,xLabel,yLabel="Amplitude",ticks=4}={}){
   const width=Math.max(320,svg.clientWidth||640),height=250,left=52,right=14,top=14,bottom=34,plotW=width-left-right,plotH=height-top-bottom;
   svg.setAttribute("viewBox",`0 0 ${width} ${height}`);svg.replaceChildren();
-  const X=x=>left+Math.max(0,Math.min(1,x/xMax))*plotW,Y=y=>top+(max-y)/(max-min)*plotH;
+  const xMin=series.length?series[0].x:0,X=x=>left+Math.max(0,Math.min(1,(x-xMin)/xMax))*plotW,Y=y=>top+(max-y)/(max-min)*plotH;
   for(let i=0;i<=ticks;i++){const value=min+(max-min)*i/ticks,y=Y(value);node("line",{x1:left,y1:y,x2:width-right,y2:y,stroke:colors.rule,"stroke-width":1},svg);const label=node("text",{x:left-8,y:y+4,"text-anchor":"end",fill:colors.muted,"font-size":10},svg);label.textContent=value.toFixed(2);}
   for(let i=0;i<=4;i++){const value=xMax*i/4,x=X(value);node("line",{x1:x,y1:top,x2:x,y2:height-bottom,stroke:colors.rule,"stroke-width":1,opacity:.65},svg);const label=node("text",{x,y:height-11,"text-anchor":"middle",fill:colors.muted,"font-size":10},svg);label.textContent=value.toFixed(xMax>10?0:2);}
   if(min<=0&&max>=0)node("line",{x1:left,y1:Y(0),x2:width-right,y2:Y(0),stroke:colors.muted,"stroke-width":1.2},svg);
