@@ -1,4 +1,5 @@
 import {createDspEngine} from "./engine.js";
+import {quantizeSamples,quantizationError} from "./sampling-math.js";
 
 const root=document.querySelector("[data-sampling-workspace]");
 if(root) initialise(root);
@@ -34,9 +35,11 @@ async function initialise(root){
   const signal=engine.generate({type:"sine",domain:"continuous",start:0,end:duration,step:.002,amplitude,frequency,phase:0,offset:0});
   const sampled=engine.generate({type:"sine",domain:"continuous",start:0,end:duration,step:1/rate,amplitude,frequency,phase:0,offset:0});
   const samples=Array.from(sampled.coordinates,(x,i)=>({x,y:sampled.samples[i]}));
-  const quantized=samples.map(p=>({...p,y:Math.max(-fullScale+step/2,Math.min(fullScale-step/2,Math.floor((p.y+fullScale)/step)*step-fullScale+step/2))}));
-  const errors=samples.map((p,i)=>({x:p.x,y:quantized[i].y-p.y}));
-  const maxError=Math.max(...errors.map(p=>Math.abs(p.y)));
+  const quantizedValues=quantizeSamples(samples.map(p=>p.y),bits,fullScale);
+  const quantized=samples.map((p,i)=>({...p,y:quantizedValues[i]}));
+  const errorValues=quantizationError(samples.map(p=>p.y),quantizedValues);
+  const errors=samples.map((p,i)=>({x:p.x,y:errorValues[i]}));
+  const maxError=Math.max(...errorValues.map(Math.abs));
   const nyquist=rate/2,alias=frequency>=nyquist;
   output.amplitude.textContent=amplitude.toFixed(2);output.frequency.textContent=frequency+" Hz";output.rate.textContent=rate+" Hz";output.bits.textContent=bits+" bits";
   $("#sampling-count").textContent=samples.length.toLocaleString();$("#sampling-levels").textContent=levelsCount.toLocaleString();$("#sampling-error").textContent=maxError.toFixed(3);
