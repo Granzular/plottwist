@@ -87,13 +87,13 @@ Browser visual and interactive verification has not yet been completed. Do not t
 
 ## Experiment 02 — Sampling and quantization
 
-**Scope:** an interactive browser-side analog-to-digital conversion practical using a deterministic sine source. It is a separate experiment and does not alter Experiment 01's continuous stream or freeze lifecycle.
+**Scope:** an interactive browser-side analog-to-digital conversion practical using the shared live signal-source model from Experiment 01. It reuses the C/WASM stream engine and its source-control semantics.
 
 ### Pipeline and controls
 `Continuous analog source → Uniform time sampling → Uniform amplitude quantization → Quantization error`
-- The analog source is generated through the existing C/WebAssembly signal engine over a one-second interval.
+- The analog source reuses the existing C/WebAssembly continuous sine stream at 2,000 samples per second, with 64-sample batches and a rolling one-second display window. Start/Stop controls generation; Freeze/Resume captures and restores the inspection snapshot without disconnecting the live stream.
 - Source amplitude and frequency are adjustable.
-- Sampling frequency is adjustable from 10 to 200 Hz. Sample values are generated at the exact selected time instants, rather than selecting approximate points from the analog display grid.
+- Sampling frequency is adjustable from 10 to 200 Hz. Samples are placed at exact uniform sampling instants. Their amplitudes are linearly interpolated from the 2,000 Hz live source grid, avoiding nearest-index time errors for rates that do not divide 2,000 evenly.
 - Bit depth is adjustable from 2 to 8 bits. The quantizer uses a fixed ±1.5 full-scale range and uniform mid-rise levels, with `2^bits` permitted amplitude values.
 - The error plot displays quantized value minus sampled value. The readout reports the maximum absolute error in the current one-second interval.
 - The Nyquist readout compares source frequency with half the sampling frequency and flags an undersampled setting.
@@ -103,13 +103,13 @@ Browser visual and interactive verification has not yet been completed. Do not t
 - Desktop uses a two-column plot grid. At narrow/mobile widths the plots stack in processing order.
 - Controls remain in one dedicated sidebar, separate from the plots.
 - Practical notes are collapsed by default. They explain sampling, the Nyquist criterion, quantization and binary representation.
-- Mini exercises set useful parameter presets; users can continue adjusting the controls after each preset.
+- Exercise prompts are plain text within Practical notes; they do not act as controls or change parameters.
 - Experiment 01 now has the same collapsed practical-notes pattern and parameter-based mini exercises for frequency and gain.
 
 ### Numerical and conceptual boundaries
 - This is a numerical teaching simulation, not a hardware ADC. It does not acquire microphone or sensor input.
-- The analog curve is a finite numerical approximation used for display; the sample values are evaluated independently at exact sample times.
-- Quantization uses a fixed full-scale range. Values outside that range saturate at the nearest representable level. The current amplitude control is bounded by the same full-scale value, so overload clipping is supported by the quantizer but is not currently exposed through the interface.
+- The continuous source is represented by a 2,000 Hz numerical stream. Sampling at experiment rates uses linear interpolation between adjacent source points; it is a high-rate numerical approximation, not an analytic evaluation of the continuous waveform.
+- Quantization uses a fixed full-scale range. Values outside that range saturate at the nearest representable level. The source amplitude control extends to 3 while quantizer full scale is ±1.5, so overload saturation can be demonstrated directly.
 - The practical visualises quantized amplitude levels but does not yet display each sample's binary codeword, implement a DAC, reconstruct the analog waveform, or model noise/jitter.
 - The Nyquist indicator is a simple single-tone check. Real signals with multiple frequency components require considering the highest frequency component and anti-alias filtering.
 - SVG plots are drawn directly in the browser; Chart.js remains used by Experiment 01 only.
@@ -118,19 +118,20 @@ Browser visual and interactive verification has not yet been completed. Do not t
 
 Each experiment has a compact learning area:
 - Practical notes are disclosure content, hidden until requested.
-- Mini exercises are parameter presets that immediately update the relevant experiment, not quiz questions.
+- Exercise prompts are explanatory text inside Practical notes; they are not action buttons or parameter presets.
+- Practical-notes body text uses a larger 0.96rem size with increased line height for readability.
 - Experiment-specific controls and plots remain the primary workspace; learning content does not occupy a permanent large panel.
 
 ## Progress and verification — current feature branch
 - [x] Add Experiment 02 route and Labs index entry.
-- [x] Add source, sampling-rate and bit-depth controls.
-- [x] Generate samples at exact sampling instants with the existing WASM engine.
+- [x] Add the Experiment 01 amplitude and frequency source controls, plus sampling-rate and bit-depth controls.
+- [x] Derive uniformly timed samples from the live 2,000 Hz WASM source using interpolation.
 - [x] Add uniform quantization with configurable bit depth and saturation.
 - [x] Add analog, sampled, quantized and error plots.
 - [x] Add Nyquist comparison and maximum-error readout.
 - [x] Add responsive desktop plot grid and mobile processing-order stack.
-- [x] Add collapsed practical notes and exploratory presets to Experiment 02.
-- [x] Add the shared learning pattern to Experiment 01.
+- [x] Add collapsed practical notes with text-only exploratory prompts to Experiment 02.
+- [x] Add collapsed practical notes with text-only exploratory prompts to Experiment 01.
 - [x] Extract quantization and error calculations into testable pure functions.
 - [x] Add unit tests for quantization levels, bit-depth resolution, error calculation and invalid parameters.
 - [ ] Run the repository build and DSP test suite on the feature branch.
