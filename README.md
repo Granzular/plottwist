@@ -451,11 +451,11 @@ artifacts are temporary and cleaned after the test.
 
 ## Project Status
 
-plottwist is under active development.
+The current product milestone is **Version 2 documentation consolidation**. Core workspace and DSP Labs functionality is implemented; this phase aligns the public guide, project documentation, and release notes with the shipped behaviour. This is documentation and release preparation, not a claim that a formal v2 release has already been published.
 
-The Experiment 03 implementation scope, centred rolling-window FIR model, limitations, and verification instructions are documented in [docs/labs-experiment-03.md](docs/labs-experiment-03.md). The Labs selection page and three interactive experiment workspaces are implemented. Signal generation and DSP calculations use the browser-side C/WebAssembly engine; experiment-specific rendering remains browser-native.
+DSP Labs contains three browser-based practicals: continuous signal generation and gain, sampling and quantization, and digital FIR low-pass filtering. Their numerical processing runs in the browser through C/WebAssembly; the main MATLAB-to-Python workflow remains a separate server-side process. See [the Labs overview](docs/labs.md) and [Experiment 03 notes](docs/labs-experiment-03.md).
 
-The Run workflow and downloads are integrated. Accounts, saved plots, and CSV exports remain outside the implemented scope. Live Groq translation quality has not been verified by mocked tests. DOCX pagination is checked structurally; final rendering can vary by word processor. Passing checks does not establish production execution security.
+The main workspace translates MATLAB through Groq, validates the generated Python, executes it in a separate Python process, and provides temporary session-owned results and source/figure downloads. Workspace-user accounts, saved plot history, CSV exports, and a complete operating-system sandbox are not part of the implemented scope. Translation quality still requires review against the user's intended mathematics; DOCX pagination can vary by word processor.
 
 ## License
 
