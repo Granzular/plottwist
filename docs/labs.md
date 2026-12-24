@@ -1,123 +1,78 @@
 # Plottwist Labs
 
 ## Status
-
-The Labs implementation is being rebuilt as a browser-native DSP laboratory. The previous JavaScript calculation modules, signal contract, integrated lab controller, and visualisation pipeline are superseded and must not be used as a migration foundation.
-
-The main MATLAB-to-Python workspace is separate and is not part of this implementation.
+Labs is being rebuilt around continuous browser-side signal data flow. The first experiment is a continuous sine source connected to an amplitude-gain processor and two independent visualisations. The previous finite-array interface is superseded; reusable finite-array engine operations remain for later experiments. The main MATLAB-to-Python workspace is separate.
 
 ## Architecture
+\`Continuous source → Sample batches → Gain processor → Original / processed plots\`
+- **C/WebAssembly** generates each sine batch and applies gain to processed batches.
+- **JavaScript** owns the generator iterator, sample index, phase accumulator, browser scheduler, rolling buffers, and stage coordination.
+- **Chart.js** renders original and processed samples on separate chart instances. It does not generate or transform data.
+- **Django** serves the page and local assets. Labs calculations do not call the MATLAB translator or Python execution service.
 
-The laboratory has three connected stages:
+The module is compiled from \`static/wasm/dsp-engine.c\` to \`static/wasm/dsp-engine.wasm\`. JavaScript loads it directly; no Emscripten global \`Module\` is required.
 
-`Signal Generation → Signal Processing → Signal Visualisation`
+## Implemented experiment
+### Continuous sine source
+- Produces successive batches of 64 samples at a logical sample rate of 2,000 samples per second.
+- Maintains a monotonically increasing sample index and phase accumulator.
+- Amplitude and frequency changes apply to subsequent batches without resetting sample position. Phase continuity is maintained across frequency changes.
+- The source is deterministic; no noise or artificial chart movement is added.
 
-- **C/WebAssembly engine** — performs numerical signal generation and DSP operations in the browser.
-- **JavaScript bridge and controller** — validates form input, allocates WebAssembly memory, passes typed numerical arrays to exported C functions, keeps the page-local signal collection, and coordinates the stages.
-- **Chart.js** — renders continuous-time signals as line plots and discrete-time sequences as stem plots. It is a presentation layer, not a calculation engine.
-- **Django** — serves the page and static assets. Signal calculations do not call Django views, the MATLAB translator, or the Python execution service.
+### Processing
+- Each source batch passes through the C/WebAssembly amplitude-scaling function.
+- Gain can change while the stream is running.
+- Processing does not mutate source samples.
 
-The C engine is compiled to `static/wasm/dsp-engine.wasm`. Its source is `static/wasm/dsp-engine.c`. The JavaScript bridge loads the module directly and supplies the small math imports it needs. It does not depend on an Emscripten-generated global `Module` object.
+### Visualisation
+- Original and processed signals have separate Chart.js instances and canvases.
+- Each chart displays the latest one-second sample window.
+- Lines use a 3 px stroke without point markers.
+- Chart updates do not animate or alter sample values.
+- Freeze affects display updates only. Production and processing continue; resuming displays the latest window.
 
-The signal object passed between stages contains:
-- `type` and `domain` metadata;
-- `coordinates` and `samples` as independent `Float64Array` values;
-- `sampleRate` for filtering;
-- `symbolic` for the continuous ideal-impulse representation;
-- operation/generation parameters for display and inspection.
+### Controls
+- Start/Stop controls sample production.
+- Freeze/Resume controls visual inspection independently.
+- Amplitude, frequency, and gain are adjustable while running.
+- Switch-like controls are buttons with \`aria-pressed\` state.
 
-Signal objects remain in page memory. Refreshing or leaving the page clears the collection. No signal data is uploaded or persisted.
+## Timing model and limitations
+This is a browser-scheduled stream simulation, not hardware real-time acquisition.
+- Logical sample time derives from sample index and sample rate.
+- JavaScript schedules batches at the nominal batch interval.
+- Browser scheduling can be delayed by main-thread work, background-tab throttling, power management, and device load. This is not a precision audio clock.
+- No microphone, ADC, audio output, AudioWorklet, or hardware input is implemented.
+- The first experiment uses one sine source and amplitude gain.
+- The rolling display is limited to one second.
+- Stream state is page-local and is not persisted.
 
-## Implemented feature scope
-
-### Signal generation
-
-Seven predefined signal families are supported:
-- Impulse
-- Step
-- Ramp
-- Sine
-- Cosine
-- Exponential
-- Square
-
-Continuous signals use a finite, uniformly sampled time interval. Discrete signals use integer indices and an explicit sample rate. A continuous ideal impulse is represented as a symbolic location/amplitude point rather than pretending it is an ordinary sampled function.
-
-The engine currently limits a generated signal to 4,096 samples.
-
-### Signal processing
-
-The initial operations are:
-- Amplitude scaling
-- Amplitude shifting
-- Addition
-- Subtraction
-- Multiplication
-- Time shifting
-- Time reversal
-- Windowed-sinc FIR low-pass filtering with a Hamming window
-
-Binary operations require matching domains and matching coordinate arrays. The first implementation rejects incompatible inputs rather than silently interpolating or resampling them.
-
-The FIR filter accepts odd tap counts from 3 through 501. Its cutoff must be positive and below the input signal's Nyquist frequency. Boundary samples use zero extension.
-
-### Signal visualisation
-
-- Continuous numerical signals use line plots.
-- Discrete numerical signals use stem plots.
-- A continuous ideal impulse is displayed as a symbolic point.
-- The selected signal's numerical values can be inspected in a table. The table shows at most the first 100 samples while reporting the full sample count.
-- Original and derived signals share the same collection and can be selected as later operation inputs.
-
-## Explicit exclusions
-
-The current implementation does not:
-- execute user-written code or arbitrary expressions;
-- capture microphone/audio-device input or emulate a physical ADC;
-- connect to an ML model or the MATLAB workspace;
-- persist signals across page refreshes or accounts;
-- perform FFT/DCT, IIR filtering, convolution, correlation, interpolation, or resampling;
-- use Python, NumPy, or SciPy for Labs calculations.
-
-An audio acquisition and preprocessing practical—from sampled input through filtering and preparation for a downstream model—is a future direction, not a claim about the current feature set.
+Hardware-timed audio or acquisition will require a separate clocking and buffering design. Introduce it when actual audio input/output is in scope.
 
 ## Build and test
-
-Build the WebAssembly binary after changing the C source:
-
-```sh
+\`\`\`sh
 npm run build:wasm
-```
-
-Build the JavaScript bundle:
-
-```sh
 npm run build:dsp
-```
-
-Run the engine tests with Node 22:
-
-```sh
 npm run test:dsp
-```
-
-The static-asset workflow compiles the C source to WebAssembly, bundles the JavaScript with Chart.js, and commits the generated assets on feature branches.
+\`\`\`
+The feature-branch asset workflow compiles WASM and bundles JavaScript. The DSP test workflow compiles C before running Node 22 tests.
 
 ## Progress and verification
+- [x] Add a WASM batch function for continuous sine generation.
+- [x] Add a JavaScript generator iterator with persistent sample index and phase.
+- [x] Add batch gain processing through C/WebAssembly.
+- [x] Add separate original and processed charts.
+- [x] Add Start/Stop and Freeze/Resume toggle controls.
+- [x] Document browser timing and hardware-clock limitations.
+- [ ] Run updated Node 22 engine tests in GitHub Actions.
+- [ ] Verify the page in a real browser at desktop and mobile widths.
+- [ ] Verify keyboard operation, theme behaviour, and background-tab recovery.
 
-- [x] Establish the clean-slate C/WebAssembly architecture.
-- [x] Add the C source and compiled WebAssembly engine.
-- [x] Add the JavaScript memory bridge and predefined signal operations.
-- [x] Add the integrated three-stage laboratory template and responsive stylesheet.
-- [x] Add Node tests for signal generation, amplitude scaling, and FIR filtering.
-- [x] Compile the C engine and build the Chart.js bundle in GitHub Actions.
-- [x] Run the Node 22 engine tests: signal generation, amplitude scaling, binary operations, time shifting/reversal, symbolic impulses, and FIR filtering pass.
-- [x] Run the Django suite: the Labs-specific route/template tests pass. The full 249-test suite reports seven failures and one error in non-Labs tests (AI assistant, account/workspace browser checks, and public-page browser setup); those failures need separate investigation.
-- [ ] Verify the complete Labs page in a real browser at desktop and mobile widths, including keyboard interaction and theme behaviour.
-- [ ] Verify offline loading with all assets served locally.
+Browser visual and interactive verification has not yet been completed. CI results must be checked after this commit.
 
-The C/WebAssembly engine is compiled and its Node tests pass. The JavaScript bundle builds successfully. Browser interaction and mobile viewport behaviour have not yet been verified. The full Django suite is not green because of the seven non-Labs failures listed above; this Labs change does not modify the main MATLAB-to-Python workspace implementation.
-
-## Next direction
-
-First complete automated and browser verification of this implementation. Then expand processing based on the practical syllabus. The next larger practical direction is a sampled-audio pipeline: acquisition/input representation, preprocessing, filtering, and preparation of samples for a downstream model. Keep each mathematical operation in the C/WebAssembly engine and keep the UI/controller free of DSP calculations.
+## Next directions
+1. Verify the stream experiment in a browser and on a constrained device.
+2. Establish the shared Labs shell and experiment boundary around the producer/consumer model.
+3. Add signal sources and processing stages as separate connected experiments.
+4. Add stateful streaming filters only with correct cross-batch filter history.
+5. Consider worker scheduling or AudioWorklet only when measured timing or actual audio acquisition requires them.

@@ -1,87 +1,48 @@
 {% extends 'core/public/base.html' %}
 {% load static %}
-{% block title %}DSP Laboratory — plottwist{% endblock %}
-{% block description %}Generate, process, and visualise digital signals using a browser-based C and WebAssembly DSP engine.{% endblock %}
+{% block title %}Continuous Signal Stream — DSP Laboratory{% endblock %}
+{% block description %}Explore continuous signal generation and real-time sample processing in the Plottwist DSP laboratory.{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/labs-workspace.css' %}">{% endblock %}
 {% block public_content %}
-<main class="labs-workspace" data-labs-workspace data-wasm-url="{% static 'wasm/dsp-engine.wasm' %}">
-    <header class="labs-workspace-header">
-        <a class="labs-back-link" href="{% url 'core:labs' %}">← Part 1 experiments</a>
-        <p class="eyebrow">Digital Signal Processing / Part 1</p>
-        <h1>Practical laboratory</h1>
-        <p>Generate a signal, process it, and inspect the result. Numerical work runs locally in WebAssembly; the workspace is independent of MATLAB execution.</p>
-        <div class="labs-pipeline" aria-label="Laboratory stages">
-            <span>01 Generation</span><span aria-hidden="true">→</span>
-            <span>02 Processing</span><span aria-hidden="true">→</span>
-            <span>03 Visualisation</span>
-        </div>
-    </header>
-
-    <div class="labs-workspace-grid">
-        <div class="labs-controls">
-            <section class="labs-stage" id="generation" aria-labelledby="labs-generation-heading">
-                <div class="labs-stage-heading"><span>01</span><div><p class="eyebrow">Generation</p><h2 id="labs-generation-heading">Create a signal</h2></div></div>
-                <form id="labs-generate-form">
-                    <div class="labs-form-grid">
-                        <label class="labs-field labs-field-wide"><span>Signal family</span><select name="type" id="labs-signal-type"><option value="sine">Sine</option><option value="cosine">Cosine</option><option value="square">Square</option><option value="impulse">Impulse</option><option value="step">Step</option><option value="ramp">Ramp</option><option value="exponential">Exponential</option></select></label>
-                        <label class="labs-field"><span>Domain</span><select name="domain" id="labs-domain"><option value="continuous">Continuous-time</option><option value="discrete">Discrete-time</option></select></label>
-                        <label class="labs-field"><span>Start</span><input name="start" type="number" step="any" value="-5" required></label>
-                        <label class="labs-field"><span>End</span><input name="end" type="number" step="any" value="5" required></label>
-                        <label class="labs-field" id="labs-step-field"><span>Time step</span><input name="step" type="number" min="0.0001" step="any" value="0.05"></label>
-                        <label class="labs-field"><span>Amplitude</span><input name="amplitude" type="number" step="any" value="1"></label>
-                        <label class="labs-field" data-param="frequency"><span>Frequency (Hz)</span><input name="frequency" type="number" min="0" step="any" value="1"></label>
-                        <label class="labs-field" data-param="phase"><span>Phase (rad)</span><input name="phase" type="number" step="any" value="0"></label>
-                        <label class="labs-field" data-param="offset"><span>Offset</span><input name="offset" type="number" step="any" value="0"></label>
-                        <label class="labs-field" data-param="rate"><span>Exponential rate</span><input name="rate" type="number" step="any" value="1"></label>
-                        <label class="labs-field"><span>Origin</span><input name="origin" type="number" step="any" value="0"></label>
-                        <label class="labs-field" id="labs-sample-rate-field" hidden><span>Sample rate (Hz)</span><input name="sampleRate" type="number" min="0.001" step="any" value="100"></label>
-                    </div>
-                    <button class="labs-primary-button" type="submit" id="labs-generate-button" disabled>Generate signal</button>
-                    <p class="labs-status" id="labs-generation-status" role="status" aria-live="polite">The WebAssembly engine is loading.</p>
-                </form>
-            </section>
-
-            <section class="labs-stage" id="operations" aria-labelledby="labs-processing-heading">
-                <div class="labs-stage-heading"><span>02</span><div><p class="eyebrow">Processing</p><h2 id="labs-processing-heading">Apply an operation</h2></div></div>
-                <form id="labs-process-form">
-                    <div class="labs-form-grid">
-                        <label class="labs-field labs-field-wide"><span>Operation</span><select name="operation" id="labs-operation"><option value="scale">Amplitude scaling</option><option value="offset">Amplitude shifting</option><option value="add">Addition</option><option value="subtract">Subtraction</option><option value="multiply">Multiplication</option><option value="time-shift">Time shifting</option><option value="reverse">Time reversal</option><option value="lowpass">FIR low-pass filter</option></select></label>
-                        <label class="labs-field"><span>Input signal</span><select name="signalA" id="labs-signal-a" required disabled><option value="">No signals yet</option></select></label>
-                        <label class="labs-field" id="labs-signal-b-field" hidden><span>Second signal</span><select name="signalB" id="labs-signal-b" disabled><option value="">Select a signal</option></select></label>
-                        <label class="labs-field labs-field-wide" id="labs-operation-value-field"><span id="labs-operation-value-label">Scale factor</span><input name="value" id="labs-operation-value" type="number" step="any" value="2"></label>
-                        <label class="labs-field" id="labs-cutoff-field" hidden><span>Cutoff frequency (Hz)</span><input name="cutoff" type="number" min="0.001" step="any" value="10"></label>
-                        <label class="labs-field" id="labs-taps-field" hidden><span>Filter taps (odd)</span><input name="taps" type="number" min="3" max="501" step="2" value="51"></label>
-                    </div>
-                    <button class="labs-primary-button" type="submit" disabled id="labs-process-button">Apply operation</button>
-                    <p class="labs-status" id="labs-processing-status" role="status" aria-live="polite">Processing results are added to the signal collection.</p>
-                </form>
-            </section>
-
-            <section class="labs-stage labs-collection-stage" aria-labelledby="labs-collection-heading">
-                <div class="labs-stage-heading"><span>03</span><div><p class="eyebrow">Signal collection</p><h2 id="labs-collection-heading">Available signals</h2></div></div>
-                <p class="labs-muted" id="labs-collection-empty">Generated and processed signals appear here.</p>
-                <ul class="labs-signal-list" id="labs-signal-list"></ul>
-                <button class="labs-text-button" type="button" id="labs-clear-signals" disabled>Clear collection</button>
-            </section>
-        </div>
-
-        <section class="labs-visualisation" id="visualisation" aria-labelledby="labs-visualisation-heading">
-            <div class="labs-visualisation-heading">
-                <div><p class="eyebrow">03 / Visualisation</p><h2 id="labs-visualisation-heading">Signal representation</h2></div>
-                <label class="labs-field labs-plot-select"><span>Signal to plot</span><select id="labs-plot-signal" disabled><option value="">No signals yet</option></select></label>
-            </div>
-            <div class="labs-chart-frame">
-                <div class="labs-chart-empty" id="labs-chart-empty"><span aria-hidden="true">∿</span><strong>No signal selected</strong><p>Generate a signal or apply an operation to display its representation.</p></div>
-                <div class="labs-chart-wrap"><canvas id="labs-chart" hidden aria-label="Signal plot"></canvas></div>
-            </div>
-            <p class="labs-status" id="labs-plot-status" role="status" aria-live="polite">Plots update when you select a signal.</p>
-            <div class="labs-samples">
-                <div class="labs-samples-heading"><div><p class="eyebrow">Numerical inspection</p><h3>Sample values</h3></div><span id="labs-sample-count">0 samples</span></div>
-                <div class="labs-table-scroll"><table><thead><tr><th scope="col">Time / index</th><th scope="col">Amplitude</th></tr></thead><tbody id="labs-sample-rows"><tr><td colspan="2">No samples to display.</td></tr></tbody></table></div>
-            </div>
-            <p class="labs-footnote">Calculations execute in the browser through the C/WebAssembly engine. JavaScript coordinates the workflow; Chart.js renders the results. Nothing is sent to the MATLAB workspace or Python execution service.</p>
-        </section>
-    </div>
+<main class="labs-workspace labs-stream-workspace" data-labs-workspace data-wasm-url="{% static 'wasm/dsp-engine.wasm' %}">
+<header class="labs-workspace-header">
+<a class="labs-back-link" href="{% url 'core:labs' %}">← Part 1 experiments</a>
+<p class="eyebrow">Digital Signal Processing / Experiment 01</p><h1>Continuous signal stream</h1>
+<p>A continuously producing sine source feeds a gain stage. Both stages operate on successive sample batches, while the two plots show the original and processed signals independently.</p>
+<div class="labs-pipeline" aria-label="Signal data flow"><span>Signal source</span><span aria-hidden="true">→</span><span>Gain processing</span><span aria-hidden="true">→</span><span>Two visualisations</span></div>
+</header>
+<section class="labs-stream-controls" aria-label="Experiment controls">
+<div class="labs-stream-actions">
+<button class="labs-toggle-button labs-toggle-primary" type="button" id="labs-run-toggle" aria-pressed="false" disabled>Start stream</button>
+<button class="labs-toggle-button" type="button" id="labs-freeze-toggle" aria-pressed="false" disabled>Freeze display</button>
+<p class="labs-status" id="labs-engine-status" role="status" aria-live="polite">Loading WebAssembly engine…</p>
+</div>
+<div class="labs-stream-metrics" aria-live="polite"><div><span>Samples produced</span><strong id="labs-sample-count">0</strong></div><div><span>Sample rate</span><strong>2,000 Hz</strong></div><div><span>Batch size</span><strong>64</strong></div></div>
+</section>
+<div class="labs-stream-layout">
+<aside class="labs-stream-sidebar">
+<section class="labs-stage" aria-labelledby="labs-source-controls-heading">
+<div class="labs-stage-heading"><span>01</span><div><p class="eyebrow">Generation</p><h2 id="labs-source-controls-heading">Sine source</h2></div></div>
+<label class="labs-range-field" for="labs-amplitude"><span>Amplitude <output id="labs-amplitude-value">1.000</output></span><input id="labs-amplitude" type="range" min="0" max="3" step="0.05" value="1"></label>
+<label class="labs-range-field" for="labs-frequency"><span>Frequency <output id="labs-frequency-value">5.000 Hz</output></span><input id="labs-frequency" type="range" min="0.5" max="40" step="0.5" value="5"></label>
+<p class="labs-control-note">Changes apply to the next generated batch. Sample index and phase are preserved.</p>
+</section>
+<section class="labs-stage" aria-labelledby="labs-processing-controls-heading">
+<div class="labs-stage-heading"><span>02</span><div><p class="eyebrow">Processing</p><h2 id="labs-processing-controls-heading">Amplitude gain</h2></div></div>
+<label class="labs-range-field" for="labs-gain"><span>Gain <output id="labs-gain-value">0.500×</output></span><input id="labs-gain" type="range" min="0" max="2" step="0.05" value="0.5"></label>
+<p class="labs-control-note">The gain stage processes each incoming batch independently in WebAssembly.</p>
+</section>
+<section class="labs-stage labs-stream-info" aria-labelledby="labs-stream-info-heading">
+<div class="labs-stage-heading"><span>03</span><div><p class="eyebrow">Data flow</p><h2 id="labs-stream-info-heading">Stream details</h2></div></div>
+<dl><div><dt>Source</dt><dd>Continuous sine</dd></div><div><dt>Producer</dt><dd>WASM batch generator</dd></div><div><dt>Consumer</dt><dd>Gain processor</dd></div><div><dt>Display window</dt><dd>Latest 1 second</dd></div></dl>
+</section>
+</aside>
+<section class="labs-stream-plots" aria-label="Signal visualisations">
+<article class="labs-signal-plot" aria-labelledby="labs-source-plot-heading"><header><div><p class="eyebrow">01 / Input</p><h2 id="labs-source-plot-heading">Original signal</h2></div><span id="labs-source-count">0 samples</span></header><div class="labs-stream-chart-frame"><canvas id="labs-source-chart" aria-label="Original sine signal chart"></canvas></div></article>
+<article class="labs-signal-plot" aria-labelledby="labs-processed-plot-heading"><header><div><p class="eyebrow">02 / Output</p><h2 id="labs-processed-plot-heading">Processed signal</h2></div><span id="labs-processed-count">0 samples</span></header><div class="labs-stream-chart-frame"><canvas id="labs-processed-chart" aria-label="Gain-processed sine signal chart"></canvas></div></article>
+<p class="labs-footnote">This experiment simulates a continuously produced digital sample stream in the browser. Sample timing is browser-scheduled, not a hardware clock or audio-device input. Numerical generation and gain processing run locally in WebAssembly.</p>
+</section>
+</div>
 </main>
 {% endblock %}
 {% block scripts %}<script type="module" src="{% static 'js/dist/laboratory.js' %}"></script>{% endblock %}
