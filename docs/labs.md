@@ -30,7 +30,7 @@ Experiment 01 generates a continuous sine source and sends each sample batch thr
 - Source amplitude and frequency can be adjusted while running; changes affect subsequent batches without resetting sample position or phase continuity.
 - Gain can be changed while the stream runs and applies to incoming batches.
 - Original and processed signals use separate charts with a rolling one-second display window.
-- Freeze captures the currently displayed source and processed samples as an inspection snapshot. While frozen, changing gain reprocesses the captured source samples; it does not substitute newer live samples into the snapshot.
+- Freeze captures the currently displayed source and processed samples as an inspection snapshot. The source can continue generating in the background, but newer samples do not enter the frozen snapshot or pass through its processing stage. While frozen, changing gain reprocesses the captured source samples; it does not substitute newer live samples into the snapshot.
 - Resume returns the display and processing stage to the live stream.
 
 This is a browser-scheduled numerical stream, not hardware real-time acquisition or audio output. It does not use a microphone, ADC, AudioWorklet, or hardware input.
