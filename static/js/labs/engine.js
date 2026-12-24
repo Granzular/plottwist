@@ -1,15 +1,17 @@
 const SIGNAL_TYPES=Object.freeze({impulse:0,step:1,ramp:2,sine:3,cosine:4,exponential:5,square:6});
-const MAX_SAMPLES=4096,HEAP_START=4096,TWO_PI=Math.PI*2;
+const MAX_SAMPLES=4096,TWO_PI=Math.PI*2;
 function finite(value,label){const n=Number(value);if(!Number.isFinite(n))throw new TypeError(label+" must be a finite number.");return n;}
-function createAllocator(memory){let cursor=HEAP_START;return{
- reset(){cursor=HEAP_START;},
+function createAllocator(memory,heapBase){let cursor=heapBase;return{
+ reset(){cursor=heapBase;},
  allocate(bytes){cursor=(cursor+7)&~7;const p=cursor;cursor+=bytes;if(cursor>memory.buffer.byteLength)memory.grow(Math.ceil((cursor-memory.buffer.byteLength)/65536));return p;},
  doubles(pointer,length){return new Float64Array(memory.buffer,pointer,length);}
 };}
 export async function createDspEngine(wasmUrl){
  const response=await fetch(wasmUrl);if(!response.ok)throw new Error("DSP engine could not be loaded ("+response.status+").");
  const {instance}=await WebAssembly.instantiate(await response.arrayBuffer(),{env:{sin:Math.sin,cos:Math.cos,exp:Math.exp}});
- const wasm=instance.exports,memory=wasm.memory,heap=createAllocator(memory);
+ const wasm=instance.exports,memory=wasm.memory,heapBase=wasm.__heap_base?.value;
+ if(!Number.isInteger(heapBase)||heapBase<0||heapBase>=memory.buffer.byteLength)throw new Error("The WebAssembly module does not expose a valid heap boundary.");
+ const heap=createAllocator(memory,heapBase);
  function inputPointer(values){const p=heap.allocate(values.length*8);heap.doubles(p,values.length).set(values);return p;}
  function outputPointer(length){return heap.allocate(length*8);}
  function read(pointer,length){return Float64Array.from(heap.doubles(pointer,length));}
