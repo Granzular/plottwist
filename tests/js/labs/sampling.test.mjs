@@ -15,7 +15,8 @@ test("bit depth controls the number and spacing of quantization levels",()=>{
 });
 test("quantization error is quantized minus original and checks matching lengths",()=>{
  const error=quantizationError([.2,-.2],[.25,-.25]);
- assert.deepEqual([...error],[.05,-.05]);
+ assert.ok(Math.abs(error[0]-.05)<1e-12);
+ assert.ok(Math.abs(error[1]+.05)<1e-12);
  assert.throws(()=>quantizationError([1],[1,2]),/matching lengths/);
 });
 test("quantization rejects invalid bit depth and full scale",()=>{
