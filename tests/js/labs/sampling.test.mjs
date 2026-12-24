@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {quantizeSamples,quantizationError} from "../../../static/js/labs/sampling-math.js";
+import {quantizeSamples,quantizationError,sampleUniformSource} from "../../../static/js/labs/sampling-math.js";
 
 test("quantization maps values to the selected finite amplitude levels",()=>{
  const result=quantizeSamples([-1.5,-1,-.1,0,.1,1,1.5],2,1.5);
@@ -22,4 +22,14 @@ test("quantization error is quantized minus original and checks matching lengths
 test("quantization rejects invalid bit depth and full scale",()=>{
  assert.throws(()=>quantizeSamples([0],0),/Bit depth/);
  assert.throws(()=>quantizeSamples([0],2,0),/Full-scale/);
+});
+
+test("live source is sampled at uniform instants using interpolation",()=>{
+ const source=Array.from({length:2001},(_,index)=>({x:index/2000,y:2*index/2000+1}));
+ const sampled=sampleUniformSource(source,15,2000,1);
+ assert.equal(sampled.length,16);
+ for(const point of sampled){
+  assert.ok(Math.abs(point.x*15-Math.round(point.x*15))<1e-12);
+  assert.ok(Math.abs(point.y-(2*point.x+1))<1e-12);
+ }
 });
