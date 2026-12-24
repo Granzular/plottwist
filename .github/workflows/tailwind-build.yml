@@ -10,6 +10,7 @@ on:
       - "templates/**"
       - "static/js/**"
       - "static/wasm/**"
+      - "scripts/build-dsp-wasm.sh"
       - "package.json"
       - ".github/workflows/tailwind-build.yml"
   workflow_dispatch:
