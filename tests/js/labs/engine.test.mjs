@@ -82,3 +82,16 @@ test("continuous impulses remain symbolic and discrete impulses use integer indi
     type: "impulse", domain: "discrete", start: -2, end: 2, origin: 0.5,
   }), /integer sample index/);
 });
+
+test("C/WASM streams selectable sine and square waveforms on one sample clock", () => {
+  const parameters = { waveform: "sine", amplitude: 1, frequency: 5, phase: 0, sampleRate: 2000, batchSize: 64 };
+  const stream = engine.createWaveStream(parameters);
+  const first = stream.next().value;
+  assert.equal(first.samples.length, 64);
+  assert.equal(first.coordinates[0], 0);
+  assert.ok(Math.abs(first.samples[10] - Math.sin(2 * Math.PI * 5 * 10 / 2000)) < 1e-12);
+  parameters.waveform = "square";
+  const second = stream.next().value;
+  assert.equal(second.coordinates[0], 64 / 2000);
+  assert.ok([...second.samples].every(value => value === 1 || value === -1));
+});

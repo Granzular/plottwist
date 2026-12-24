@@ -21,6 +21,7 @@ urlpatterns = [
     path('labs/', TemplateView.as_view(template_name='core/labs/index.html'), name='labs'),
     path('labs/laboratory/', TemplateView.as_view(template_name='core/labs/workspace.html'), name='laboratory'),
     path('labs/sampling/', TemplateView.as_view(template_name='core/labs/sampling.html'), name='sampling'),
+    path('labs/low-pass/', TemplateView.as_view(template_name='core/labs/lowpass.html'), name='lowpass'),
     path('workspaces/', workspaces.workspace_list, name='workspace_list'),
     path('workspaces/save/', workspaces.workspace_save, name='workspace_save'),
     path('workspaces/<int:workspace_id>/', workspaces.workspace_detail, name='workspace_detail'),

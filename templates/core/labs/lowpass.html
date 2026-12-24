@@ -1,0 +1,63 @@
+{% extends 'core/public/base.html' %}
+{% load static %}
+{% block title %}Digital Low-Pass Filtering — DSP Laboratory{% endblock %}
+{% block description %}Explore digital FIR low-pass filtering with live sine and square-wave signals, adjustable cutoff frequency and filter length.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/labs-workspace.css' %}"><link rel="stylesheet" href="{% static 'css/labs-learning.css' %}"><link rel="stylesheet" href="{% static 'css/labs-lowpass.css' %}">{% endblock %}
+{% block public_content %}
+<main class="labs-workspace labs-lowpass" data-lowpass-workspace data-wasm-url="{% static 'wasm/dsp-engine.wasm' %}">
+<header class="labs-workspace-header">
+<a class="labs-back-link" href="{% url 'core:labs' %}">← All experiments</a>
+<p class="eyebrow">Digital Signal Processing / Experiment 03</p>
+<h1>Digital low-pass filtering</h1>
+<p>Apply a finite impulse response filter and examine how its cutoff frequency changes a signal's frequency content.</p>
+<div class="labs-pipeline" aria-label="Signal processing stages"><span>Generate</span><span aria-hidden="true">→</span><span>Filter</span><span aria-hidden="true">→</span><span>Compare</span></div>
+</header>
+<section class="labs-stream-controls" aria-label="Signal stream controls">
+<div class="labs-stream-actions">
+<button class="labs-toggle-button labs-toggle-primary" type="button" id="lowpass-run-toggle" aria-pressed="false" disabled>Start stream</button>
+<button class="labs-toggle-button" type="button" id="lowpass-freeze-toggle" aria-pressed="false" disabled>Freeze signal</button>
+<p class="labs-status" id="lowpass-status" role="status" aria-live="polite">Loading WebAssembly engine…</p>
+</div>
+<div class="labs-stream-metrics" aria-live="polite"><div><span>Samples produced</span><strong id="lowpass-produced">0</strong></div><div><span>Visible samples</span><strong id="lowpass-visible-count">—</strong></div><div><span>Filter</span><strong>FIR · Hamming</strong></div></div>
+</section>
+<div class="labs-stream-layout">
+<aside class="labs-stream-sidebar" aria-label="Signal and filter controls">
+<section class="labs-stage" aria-labelledby="lowpass-source-heading">
+<div class="labs-stage-heading"><span>01</span><div><p class="eyebrow">Generation</p><h2 id="lowpass-source-heading">Signal source</h2></div></div>
+<label class="labs-select-field" for="lowpass-waveform">Waveform<select id="lowpass-waveform"><option value="sine">Sine</option><option value="square">Square</option></select></label>
+<label class="labs-range-field" for="lowpass-amplitude"><span>Amplitude <output id="lowpass-amplitude-value">1.00</output></span><input id="lowpass-amplitude" type="range" min=".1" max="2" step=".05" value="1"></label>
+<label class="labs-range-field" for="lowpass-frequency"><span>Fundamental frequency <output id="lowpass-frequency-value">5.00 Hz</output></span><input id="lowpass-frequency" type="range" min=".5" max="100" step=".5" value="5"></label>
+<p class="labs-control-note">The selected waveform is the single filter input. Source changes update the current signal.</p>
+</section>
+<section class="labs-stage" aria-labelledby="lowpass-filter-heading">
+<div class="labs-stage-heading"><span>02</span><div><p class="eyebrow">Processing</p><h2 id="lowpass-filter-heading">FIR low-pass filter</h2></div></div>
+<label class="labs-range-field" for="lowpass-cutoff"><span>Cutoff frequency <output id="lowpass-cutoff-value">20.00 Hz</output></span><input id="lowpass-cutoff" type="range" min="1" max="900" step="1" value="20"></label>
+<label class="labs-range-field" for="lowpass-taps"><span>Filter length <output id="lowpass-taps-value">101 taps</output></span><input id="lowpass-taps" type="range" min="31" max="251" step="2" value="101"></label>
+<p class="labs-control-note">An odd number of taps controls the filter's transition width and computational cost.</p>
+<p class="labs-control-note" id="lowpass-cutoff-note">Nyquist frequency: 1,000 Hz.</p>
+<p class="labs-control-note" id="lowpass-context">Look-ahead context: 25.00 ms each side.</p>
+</section>
+</aside>
+<section class="labs-stream-plots lowpass-plots" aria-label="Low-pass filter visualisations">
+<article class="labs-signal-plot"><header><div><p class="eyebrow">01 / Input</p><h2>Original signal</h2></div><span>Time domain</span></header><div class="labs-stream-chart-frame"><svg id="lowpass-input" role="img" aria-label="Original input signal over time"></svg></div></article>
+<article class="labs-signal-plot"><header><div><p class="eyebrow">02 / Output</p><h2>Filtered signal</h2></div><span>Time domain</span></header><div class="labs-stream-chart-frame"><svg id="lowpass-filtered" role="img" aria-label="FIR low-pass filtered output over time"></svg></div></article>
+<article class="labs-signal-plot lowpass-response-plot"><header><div><p class="eyebrow">03 / Filter characteristics</p><h2>Frequency response</h2></div><span>Magnitude · dB</span></header><div class="labs-stream-chart-frame"><svg id="lowpass-response" role="img" aria-label="Magnitude frequency response of the FIR low-pass filter"></svg></div></article>
+<p class="labs-footnote" id="lowpass-observation">Start the stream to compare the input and filtered output.</p>
+</section>
+</div>
+<section class="labs-learning">
+<details class="labs-learning-notes"><summary>Practical notes</summary><div class="labs-learning-content">
+<p><strong>Low-pass filtering</strong> preserves lower-frequency components while attenuating components above the cutoff region. A low-pass filter changes a signal's frequency content; it is not inherently a noise-removal operation.</p>
+<p><strong>FIR filtering</strong> computes each output from a finite weighted sum of input samples. This experiment uses a windowed-sinc ideal low-pass response with a Hamming window. Increasing the tap count generally narrows the transition region, at the cost of more computation.</p>
+<p><strong>Frequency response</strong> shows the filter's gain at each frequency. The plotted response is calculated from the coefficients used by the filter, rather than estimated from the current waveform.</p>
+<p><strong>Windowed processing</strong> uses samples surrounding the visible interval so the displayed section is not affected by the zero-padding at the processing buffer's outer edges. The centred calculation uses future context and therefore displays a window slightly behind the newest generated sample. This is a batch-processing visualization, not a causal audio stream.</p>
+<h3>Explore</h3>
+<p>1. Select a sine wave and move its frequency below, near and above the cutoff.</p>
+<p>2. Select a square wave and lower the cutoff. Observe how its higher odd harmonics are attenuated and its transitions become smoother.</p>
+<p>3. Change the cutoff and compare the time-domain output with the frequency response.</p>
+<p>4. Increase the tap count and observe the change in the transition region.</p>
+</div></details>
+</section>
+</main>
+{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/labs/lowpass.js' %}"></script>{% endblock %}

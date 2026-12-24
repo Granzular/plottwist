@@ -32,6 +32,7 @@ Implemented foundation:
 - Integrated Run form with loading feedback, temporary private results, and downloads.
 - Original MATLAB source downloads, checked figure selection, and combined exports of the selected figures.
 - Browser-native DSP Labs for signal generation, processing, and visualisation using a C/WebAssembly engine and Chart.js.
+- Three DSP experiments: continuous signal generation, sampling and quantization, and digital FIR low-pass filtering with selectable sine and square sources.
 - Public website, user guide, About, Contact, Privacy Policy, and Terms of Use.
 - Optional workspace tour with backward/forward navigation, dismissal, and replay.
 
@@ -452,7 +453,7 @@ artifacts are temporary and cleaned after the test.
 
 plottwist is under active development.
 
-The [Part 1 DSP practical specification](docs/dsp-practicals.md) documents the adopted three-experiment scope and implementation contracts. Browser-native Signal Generation and Signal Operations calculation layers, plus the initial Chart.js Signal Visualisation renderer, are implemented and covered by Node 22 tests. The responsive Labs selection page is implemented; interactive experiment workspaces remain the next integration step.
+The Experiment 03 implementation scope, centred rolling-window FIR model, limitations, and verification instructions are documented in [docs/labs-experiment-03.md](docs/labs-experiment-03.md). The Labs selection page and three interactive experiment workspaces are implemented. Signal generation and DSP calculations use the browser-side C/WebAssembly engine; experiment-specific rendering remains browser-native.
 
 The Run workflow and downloads are integrated. Accounts, saved plots, and CSV exports remain outside the implemented scope. Live Groq translation quality has not been verified by mocked tests. DOCX pagination is checked structurally; final rendering can vary by word processor. Passing checks does not establish production execution security.
 
