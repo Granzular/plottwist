@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Sampling and Quantization — DSP Laboratory{% endblock %}
 {% block description %}Explore analog signal sampling, uniform quantization, bit depth and quantization error in an interactive ADC practical.{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/labs-workspace.css' %}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/labs-workspace.css' %}"><link rel="stylesheet" href="{% static 'css/labs-learning.css' %}">{% endblock %}
 {% block public_content %}
 <main class="labs-workspace labs-sampling" data-sampling-workspace data-wasm-url="{% static 'wasm/dsp-engine.wasm' %}">
 <header class="labs-workspace-header">
