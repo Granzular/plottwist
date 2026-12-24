@@ -27,7 +27,7 @@ async function initialise(root){
    appendWindow(state.source,batch.coordinates,batch.samples);appendWindow(state.processed,batch.coordinates,output);
    state.produced+=batch.samples.length;producedCount.textContent=state.produced.toLocaleString();
    if(!state.frozen)renderCharts();
-   state.nextDeadline+=BATCH_INTERVAL;state.timer=setTimeout(tick,Math.max(0,state.nextDeadline-performance.now()));
+   state.nextDeadline=Math.max(state.nextDeadline+BATCH_INTERVAL,performance.now());state.timer=setTimeout(tick,Math.max(0,state.nextDeadline-performance.now()));
   }catch(error){stop();setStatus(error.message,"error");}
  }
  function start(){if(state.running||!state.engine)return;if(!state.stream)state.stream=state.engine.createSineStream(parameters);state.running=true;state.nextDeadline=performance.now();setToggle(runButton,true,"Stop stream","Start stream");setStatus("Producing samples in 64-sample batches.","success");tick();}
