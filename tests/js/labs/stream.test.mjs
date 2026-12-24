@@ -36,5 +36,5 @@ test("freeze snapshot is isolated from subsequent live samples and can be reproc
 });
 test("snapshot rejects mismatched or empty data",()=>{
  assert.throws(()=>engine.createSnapshot(new Float64Array([0]),new Float64Array()),/matching, non-empty/);
- assert.throws(()=>engine.createSnapshot([0],[1]),/Float64Array/);
+ assert.throws(()=>engine.createSnapshot([0],[1]),/snapshot requires/);
 });
