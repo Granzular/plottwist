@@ -13,7 +13,7 @@ async function initialise(root){
  function setToggle(button,active,activeLabel,idleLabel){button.setAttribute("aria-pressed",String(active));button.textContent=active?activeLabel:idleLabel;}
  function makeChart(canvas,label,color){return new Chart(canvas,{type:"line",data:{datasets:[{label,data:[],borderColor:color,backgroundColor:color,borderWidth:3,borderCapStyle:"round",borderJoinStyle:"round",pointRadius:0,pointHoverRadius:3,tension:0,fill:false}]},options:{
   responsive:true,maintainAspectRatio:false,animation:false,parsing:false,normalized:true,interaction:{mode:"nearest",intersect:false},
-  plugins:{legend:{display:false},tooltip:{callbacks:{title(items){return"t = "+format(items[0].parsed.x)+" s";},label(item){return"Amplitude: "+format(item.parsed.y);}}},
+  plugins:{legend:{display:false},tooltip:{callbacks:{title(items){return"t = "+format(items[0].parsed.x)+" s";},label(item){return"Amplitude: "+format(item.parsed.y);}}}},
   scales:{x:{type:"linear",title:{display:true,text:"Time (s)",color:muted},ticks:{color:muted,maxTicksLimit:7},grid:{color:rule}},y:{title:{display:true,text:"Amplitude",color:muted},ticks:{color:muted,maxTicksLimit:5},grid:{color:rule}}}
  }});}
  function appendWindow(target,x,y){for(let i=0;i<y.length;i++)target.push({x:x[i],y:y[i]});if(target.length>WINDOW_SAMPLES)target.splice(0,target.length-WINDOW_SAMPLES);}
