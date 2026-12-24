@@ -12,6 +12,10 @@ The current set is:
 
 The shared numerical engine is compiled from C to WebAssembly. JavaScript coordinates experiment state, controls, sample buffers, and rendering. The plots are rendered in the browser. The experiments are numerical teaching simulations; they do not acquire microphone/sensor data or provide audio playback.
 
+## Design and implementation principles
+
+The Labs architecture and interaction constraints are recorded in [`labs-design-principles.md`](labs-design-principles.md). They cover modular signal-processing components, explicit data flow, shared versus experiment-specific behaviour, state and snapshot semantics, learning content, concise technical copy, academic UI standards, and verification discipline. Apply these principles when extending an experiment; do not interpret the modular direction as a claim that a general-purpose module registry already exists.
+
 ## Shared architecture and interaction
 
 - **C/WebAssembly** performs the numerical work exposed by the DSP engine.
