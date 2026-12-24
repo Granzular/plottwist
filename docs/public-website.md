@@ -92,7 +92,7 @@ depend on the word processor.
 `workspace-tour.js` is independent of `workspace.js` and submits no requests.
 An unobtrusive first-use invitation offers Start tour or Dismiss; it does not
 automatically open a dialog. The Workspace tour button is always available
-after initialization. The seven steps cover:
+after initialization. The updated tour has nine steps, covering:
 
 1. Editable MATLAB source.
 2. Run, Groq translation, and separate Python execution.
@@ -101,6 +101,8 @@ after initialization. The seven steps cover:
 5. Command output, warnings, and stage errors.
 6. Figure selection.
 7. Individual and combined export controls.
+8. The mobile More menu and its workspace actions, including Assistant and Labs.
+9. DSP Labs entry points and the three practicals.
 
 The tour uses one contextual outline and a small nonmodal dialog. Back, Next,
 Finish, close, and Escape are supported; the workspace is not made inert and
@@ -115,7 +117,7 @@ do not fabricate result cards or controls. A mutation observer resolves fresh
 elements after the existing Run script replaces results, retaining the current
 step and updating its explanation without registering workflow handlers.
 
-`localStorage['plottwist.workspaceTour.v1']` stores only `completed` or `dismissed`.
+`localStorage['plottwist.workspaceTour.v2']` stores only `completed` or `dismissed`. The versioned key allows users who completed the earlier tour to see the revised steps.
 Neither source nor result data goes into local storage. If storage access is
 blocked, the invitation stays hidden and manual replay still works. If storage
 is cleared, a first-use invitation can appear again. Failure or absence of tour
@@ -123,6 +125,9 @@ JavaScript leaves the native workspace form and result/download behavior usable.
 
 Mobile navigation is a separate small script. Links remain visible without
 JavaScript; with it, a semantic button toggles them and Escape restores focus.
+In the workspace, the responsive More menu contains actions that are not shown
+in the compact mobile toolbar. The tour opens that menu before describing its
+items; desktop actions remain visible in the wider toolbar.
 Guide contents and troubleshooting disclosures work without JavaScript.
 
 ## Privacy and Terms audit
@@ -283,3 +288,10 @@ On 25 November 2026, the workspace template was renamed from `home.html` to
 The template contents and `/workspace/` route are unchanged. No CSS rebuild was
 needed, and no test suite was run, as requested. Reference searches and the diff
 were reviewed.
+
+
+## DSP Labs documentation
+
+The public guide and About page describe Labs as a companion learning area, not as part of the Groq/Python translation pipeline. The three implemented practicals are continuous signal generation and gain; sampling and quantization; and digital FIR low-pass filtering. Their calculations run in the browser through the C/WebAssembly engine, with experiment-specific browser rendering. See [labs.md](labs.md) for the shared architecture, numerical models, limitations, and verification status, and [labs-experiment-03.md](labs-experiment-03.md) for the centred FIR implementation details.
+
+The guide explains that Labs is a numerical simulation rather than hardware acquisition or audio processing. It also documents mobile access through the workspace More menu. The workspace tour was updated to expose the More menu and Labs steps; real-browser verification of those mobile tour interactions remains outstanding.
