@@ -35,14 +35,17 @@ async function initialise(root){
  function freeze(){
   if(state.frozen){
    state.frozen=false;state.snapshot=null;
+   $("#labs-amplitude").disabled=false;$("#labs-frequency").disabled=false;
    const lastFrozenIndex=state.source.findIndex(point=>point.x>state.freezeTime);
    const pending=lastFrozenIndex<0?[]:state.source.slice(lastFrozenIndex);
    if(pending.length){const values=state.engine.scaleBatch(Float64Array.from(pending,point=>point.y),Number($("#labs-gain").value));for(let i=0;i<pending.length;i++)state.processed.push({x:pending[i].x,y:values[i]});if(state.processed.length>WINDOW_SAMPLES)state.processed.splice(0,state.processed.length-WINDOW_SAMPLES);}
    setToggle(freezeButton,false,"Resume stream","Freeze signal");renderCharts();setStatus("Live processing resumed from the current stream position.","success");return;
   }
+  if(!state.source.length){setStatus("Start the stream before freezing a signal.","error");return;}
   state.snapshot={data:state.engine.createSnapshot(Float64Array.from(state.source,point=>point.x),Float64Array.from(state.source,point=>point.y)),source:state.source.map(point=>({x:point.x,y:point.y})),processed:state.processed.map(point=>({x:point.x,y:point.y}))};
   state.freezeTime=state.source.at(-1)?.x??-Infinity;state.frozen=true;
   setToggle(freezeButton,true,"Resume live data","Freeze signal");
+  $("#labs-amplitude").disabled=true;$("#labs-frequency").disabled=true;
   renderCharts(state.snapshot.source,state.snapshot.processed);
   setStatus("Snapshot frozen. Processing and inspection use this captured signal; new samples remain outside it.","success");
  }
