@@ -24,3 +24,17 @@ test("gain processing transforms a batch without mutating source samples",()=>{
  const input=Float64Array.from([1,-1,.5,-.5]),output=engine.scaleBatch(input,.25);
  assert.deepEqual([...input],[1,-1,.5,-.5]);assert.deepEqual([...output],[.25,-.25,.125,-.125]);
 });
+test("freeze snapshot is isolated from subsequent live samples and can be reprocessed",()=>{
+ const coordinates=Float64Array.from([0,.1,.2]),samples=Float64Array.from([1,0,-1]);
+ const snapshot=engine.createSnapshot(coordinates,samples);
+ samples[0]=99;coordinates[0]=99;
+ assert.deepEqual([...snapshot.samples],[1,0,-1]);
+ assert.deepEqual([...snapshot.coordinates],[0,.1,.2]);
+ const processed=engine.scaleBatch(snapshot.samples,.25);
+ assert.deepEqual([...processed],[.25,0,-.25]);
+ assert.deepEqual([...snapshot.samples],[1,0,-1]);
+});
+test("snapshot rejects mismatched or empty data",()=>{
+ assert.throws(()=>engine.createSnapshot(new Float64Array([0]),new Float64Array()),/matching, non-empty/);
+ assert.throws(()=>engine.createSnapshot([0],[1]),/Float64Array/);
+});
