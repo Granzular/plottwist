@@ -65,6 +65,26 @@
         </article>
     </section>
 
+        <article class="lab-choice" data-lab-choice="low-pass-filtering">
+            <div class="lab-choice-content">
+                <p class="lab-index">03 <span aria-hidden="true">/</span> DIGITAL FILTERING</p>
+                <h2>Digital Low-Pass Filtering</h2>
+                <p class="lab-description">Apply an FIR low-pass filter and examine its effect on sine and square waves.</p>
+                <ul class="lab-topics" aria-label="Experiment topics">
+                    <li>FIR filter</li><li>Cutoff frequency</li><li>Filter length</li><li>Frequency response</li>
+                </ul>
+                <a class="lab-select-button" href="{% url 'core:lowpass' %}">Open experiment <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="lab-visual" aria-hidden="true">
+                <svg viewBox="0 0 420 220" role="presentation">
+                    <path class="lab-grid" d="M20 35H400 M20 75H400 M20 115H400 M20 155H400 M20 195H400"/>
+                    <path class="lab-axis" d="M20 115H400"/>
+                    <path class="lab-curve" d="M20 115 C32 20 44 20 56 115 S80 210 92 115 S116 20 128 115 S152 210 164 115 S188 20 200 115 S224 210 236 115 S260 20 272 115 S296 210 308 115 S332 20 344 115 S368 210 380 115"/>
+                    <path class="lab-curve lab-curve-secondary" d="M20 115 C58 30 96 30 134 115 S210 200 248 115 S324 30 362 115 S400 200 400 115"/>
+                </svg>
+                <span class="lab-visual-caption">INPUT / FILTERED OUTPUT</span>
+            </div>
+        </article>
     <footer class="labs-footnote">
         <a href="{% url 'core:home' %}">Return to workspace <span aria-hidden="true">→</span></a>
     </footer>
