@@ -59,10 +59,25 @@ export async function createDspEngine(wasmUrl){
    phase=(phase+TWO_PI*frequency*count/sampleRate)%TWO_PI;yield batch;
   }
  }
+ function* createWaveStream(parameters){
+  const sampleRate=finite(parameters.sampleRate,"Sample rate"),batchSize=Number(parameters.batchSize);
+  if(!Number.isInteger(batchSize)||batchSize<1||batchSize>4096)throw new RangeError("Batch size must be an integer from 1 to 4096.");
+  let sampleIndex=0;
+  while(true){
+   const amplitude=finite(parameters.amplitude,"Amplitude"),frequency=finite(parameters.frequency,"Frequency"),phase=finite(parameters.phase??0,"Phase"),type=parameters.waveform==="square"?6:3;
+   if(sampleRate<=0||frequency<0||frequency>=sampleRate/2)throw new RangeError("Frequency must be non-negative and below the Nyquist frequency.");
+   const start=sampleIndex/sampleRate,end=(sampleIndex+batchSize-1)/sampleRate;
+   heap.reset();const xp=outputPointer(batchSize),yp=outputPointer(batchSize);
+   const count=wasm.generate_signal(type,0,start,end,1/sampleRate,amplitude,frequency,phase,0,1,0,xp,yp,batchSize);
+   if(count!==batchSize)throw new Error("The WebAssembly signal source rejected this batch.");
+   const samples=read(yp,count),coordinates=read(xp,count),batch={startIndex:sampleIndex,coordinates,samples,sampleRate};
+   sampleIndex+=count;yield batch;
+  }
+ }
  function createSnapshot(coordinates,samples){if(!(coordinates instanceof Float64Array)||!(samples instanceof Float64Array)||coordinates.length!==samples.length||samples.length===0)throw new TypeError("A snapshot requires matching, non-empty coordinate and sample arrays.");return Object.freeze({coordinates:Float64Array.from(coordinates),samples:Float64Array.from(samples)});}
  function scaleBatch(samples,factor){
   heap.reset();const input=inputPointer(samples),output=outputPointer(samples.length);
   wasm.scale_amplitude(input,output,samples.length,finite(factor,"Gain"));return read(output,samples.length);
  }
- return Object.freeze({generate,operate,createSineStream,createSnapshot,scaleBatch});
+ return Object.freeze({generate,operate,createSineStream,createWaveStream,createSnapshot,scaleBatch});
 }
