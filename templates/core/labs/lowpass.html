@@ -9,7 +9,7 @@
 <a class="labs-back-link" href="{% url 'core:labs' %}">← All experiments</a>
 <p class="eyebrow">Digital Signal Processing / Experiment 03</p>
 <h1>Digital low-pass filtering</h1>
-<p>Apply a finite impulse response filter and examine how its cutoff frequency changes a signal's frequency content.</p>
+<p>Apply an FIR low-pass filter. Compare the input and output, then inspect the filter's frequency response.</p>
 <div class="labs-pipeline" aria-label="Signal processing stages"><span>Generate</span><span aria-hidden="true">→</span><span>Filter</span><span aria-hidden="true">→</span><span>Compare</span></div>
 </header>
 <section class="labs-stream-controls" aria-label="Signal stream controls">
@@ -27,13 +27,13 @@
 <label class="labs-select-field" for="lowpass-waveform">Waveform<select id="lowpass-waveform"><option value="sine">Sine</option><option value="square">Square</option></select></label>
 <label class="labs-range-field" for="lowpass-amplitude"><span>Amplitude <output id="lowpass-amplitude-value">1.00</output></span><input id="lowpass-amplitude" type="range" min=".1" max="2" step=".05" value="1"></label>
 <label class="labs-range-field" for="lowpass-frequency"><span>Fundamental frequency <output id="lowpass-frequency-value">5.00 Hz</output></span><input id="lowpass-frequency" type="range" min=".5" max="100" step=".5" value="5"></label>
-<p class="labs-control-note">The selected waveform is the single filter input. Source changes update the current signal.</p>
+
 </section>
 <section class="labs-stage" aria-labelledby="lowpass-filter-heading">
 <div class="labs-stage-heading"><span>02</span><div><p class="eyebrow">Processing</p><h2 id="lowpass-filter-heading">FIR low-pass filter</h2></div></div>
 <label class="labs-range-field" for="lowpass-cutoff"><span>Cutoff frequency <output id="lowpass-cutoff-value">20.00 Hz</output></span><input id="lowpass-cutoff" type="range" min="1" max="900" step="1" value="20"></label>
 <label class="labs-range-field" for="lowpass-taps"><span>Filter length <output id="lowpass-taps-value">101 taps</output></span><input id="lowpass-taps" type="range" min="31" max="251" step="2" value="101"></label>
-<p class="labs-control-note">An odd number of taps controls the filter's transition width and computational cost.</p>
+<p class="labs-control-note">More taps narrow the transition band but increase computation.</p>
 <p class="labs-control-note" id="lowpass-cutoff-note">Nyquist frequency: 1,000 Hz.</p>
 <p class="labs-control-note" id="lowpass-context">Look-ahead context: 25.00 ms each side.</p>
 </section>
