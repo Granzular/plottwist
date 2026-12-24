@@ -59,9 +59,10 @@ export async function createDspEngine(wasmUrl){
    phase=(phase+TWO_PI*frequency*count/sampleRate)%TWO_PI;yield batch;
   }
  }
+ function createSnapshot(coordinates,samples){if(!(coordinates instanceof Float64Array)||!(samples instanceof Float64Array)||coordinates.length!==samples.length||samples.length===0)throw new TypeError("A snapshot requires matching, non-empty coordinate and sample arrays.");return Object.freeze({coordinates:Float64Array.from(coordinates),samples:Float64Array.from(samples)});}
  function scaleBatch(samples,factor){
   heap.reset();const input=inputPointer(samples),output=outputPointer(samples.length);
   wasm.scale_amplitude(input,output,samples.length,finite(factor,"Gain"));return read(output,samples.length);
  }
- return Object.freeze({generate,operate,createSineStream,scaleBatch});
+ return Object.freeze({generate,operate,createSineStream,createSnapshot,scaleBatch});
 }
