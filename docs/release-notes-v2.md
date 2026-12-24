@@ -12,7 +12,7 @@ Version 2 consolidates the MATLAB-to-Python workspace and the browser-based DSP 
 - Generated Python is validated and executed in a separate Python process using the installed scientific libraries.
 - The workspace displays ordered Matplotlib figures, command output, warnings, and stage-specific errors.
 - Users can download the original MATLAB source and generated Python, individual figures as PNG/PDF/DOCX, and selected figures as combined PDF/DOCX.
-- Results are temporary, session-owned artifacts with configured expiration; this is not persistent saved-plot history.
+- Run results are temporary, session-owned artifacts with configured expiration. Separately, signed-in users can explicitly save workspaces containing MATLAB source, generated Python, and figure images.
 
 ## DSP Labs
 
@@ -28,20 +28,30 @@ Labs calculations run through a C/WebAssembly numerical engine in the browser. T
 
 The workspace tour has been refreshed to include the mobile More menu and DSP Labs. On mobile, the More menu exposes additional workspace actions, including Assistant and Labs.
 
+## Saved workspaces and assistant
+
+- Signed-in users can save and reopen named workspaces containing MATLAB source, generated Python, and saved figures.
+- Each saved workspace owns one persisted assistant conversation. History is scoped to the signed-in account; conversations from other workspaces are available for reading, not for running against the currently loaded workspace.
+- Assistant questions and recent conversation context are sent to Groq. The workspace editor source and saved figures are not attached automatically.
+
 ## Known limitations
 
 - MATLAB compatibility is limited to the translator's instructed numerical and elementary DSP scope; generated code and numerical meaning require review.
 - Python execution safeguards are not a complete operating-system sandbox.
 - Labs are numerical teaching simulations, not hardware acquisition, ADC hardware, audio playback, or audio-processing tools.
 - Experiment 03 uses centred batch convolution with future samples from its rolling buffer; it is not a causal streaming audio filter.
-- Workspace execution artifacts expire and are not persistent saved workspaces or plot history.
+- Temporary run artifacts expire. Explicitly saved workspaces and their assistant conversations persist in the configured database until deleted.
 - Final DOCX pagination can vary by word processor.
 - Browser verification status and remaining checks are recorded in [labs.md](labs.md) and the public website documentation.
 
-## Before publication
+## Release readiness record
 
-- [ ] Complete the documentation and implementation audit against the release candidate.
-- [ ] Run the Django checks, full test suite, DSP build/tests, and static asset checks.
-- [ ] Verify the public pages, workspace, Labs experiments, and tour at desktop and mobile widths in a real browser.
-- [ ] Confirm deployment configuration and public privacy/terms statements.
-- [ ] Publish the v2 tag and GitHub Release only after the above checks are recorded.
+- [x] Documentation consolidation merged into main; README, User Guide, About, Labs documentation, public website documentation, and this release note describe the current product scope.
+- [x] Privacy Policy updated for account-backed saved workspaces, saved figures, persisted assistant conversations, and assistant requests sent to Groq.
+- [x] Project metadata and uv lockfile version set to 2.0.0.
+- [x] User-confirmed mobile workspace toolbar/More-menu verification completed.
+- [x] Labs WebAssembly engine CI workflow passed.
+- [ ] Django CI is not fully green: 249 tests ran, with 9 browser tests failing because Chromium did not expose a DevTools port in the runner. The remaining tests passed; this is an environment/browser-startup failure, not a reported application assertion failure.
+- [ ] Complete real-browser verification of public pages, all Labs experiments, and the workspace tour at desktop and mobile widths.
+- [ ] Confirm the live deployment configuration and deployed release candidate.
+- [ ] Create the v2.0.0 Git tag and publish the GitHub Release after the remaining verification is recorded.
