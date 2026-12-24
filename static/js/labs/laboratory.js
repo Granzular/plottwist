@@ -19,7 +19,7 @@ async function initialise(root){
  function appendWindow(target,x,y){for(let i=0;i<y.length;i++)target.push({x:x[i],y:y[i]});if(target.length>WINDOW_SAMPLES)target.splice(0,target.length-WINDOW_SAMPLES);}
  function renderCharts(source=state.source,processed=state.processed){if(!state.sourceChart||!state.processedChart)return;state.sourceChart.data.datasets[0].data=source;state.processedChart.data.datasets[0].data=processed;state.sourceChart.update("none");state.processedChart.update("none");sourceCount.textContent=source.length.toLocaleString()+" samples";processedCount.textContent=processed.length.toLocaleString()+" samples";}
  function processBatch(batch){return state.engine.scaleBatch(batch.samples,Number($("#labs-gain").value));}
- function reprocessSnapshot(){if(!state.snapshot)return;const values=state.engine.scaleBatch(state.snapshot.samples,Number($("#labs-gain").value));state.snapshot.processed=state.snapshot.source.map((point,index)=>({x:point.x,y:values[index]}));renderCharts(state.snapshot.source,state.snapshot.processed);}
+ function reprocessSnapshot(){if(!state.snapshot)return;const values=state.engine.scaleBatch(state.snapshot.data.samples,Number($("#labs-gain").value));state.snapshot.processed=state.snapshot.source.map((point,index)=>({x:point.x,y:values[index]}));renderCharts(state.snapshot.source,state.snapshot.processed);}
  function stop(){state.running=false;if(state.timer!==null)clearTimeout(state.timer);state.timer=null;setToggle(runButton,false,"Stop stream","Start stream");setStatus("Stream stopped. Sample position is preserved.");}
  function tick(){
   if(!state.running||!state.stream||!state.engine)return;
@@ -40,9 +40,7 @@ async function initialise(root){
    if(pending.length){const values=state.engine.scaleBatch(Float64Array.from(pending,point=>point.y),Number($("#labs-gain").value));for(let i=0;i<pending.length;i++)state.processed.push({x:pending[i].x,y:values[i]});if(state.processed.length>WINDOW_SAMPLES)state.processed.splice(0,state.processed.length-WINDOW_SAMPLES);}
    setToggle(freezeButton,false,"Resume stream","Freeze signal");renderCharts();setStatus("Live processing resumed from the current stream position.","success");return;
   }
-  state.snapshot=state.engine.createSnapshot(Float64Array.from(state.source,point=>point.x),Float64Array.from(state.source,point=>point.y));
-  state.snapshot.source=state.source.map(point=>({x:point.x,y:point.y}));
-  state.snapshot.processed=state.processed.map(point=>({x:point.x,y:point.y}));
+  state.snapshot={data:state.engine.createSnapshot(Float64Array.from(state.source,point=>point.x),Float64Array.from(state.source,point=>point.y)),source:state.source.map(point=>({x:point.x,y:point.y})),processed:state.processed.map(point=>({x:point.x,y:point.y}))};
   state.freezeTime=state.source.at(-1)?.x??-Infinity;state.frozen=true;
   setToggle(freezeButton,true,"Resume live data","Freeze signal");
   renderCharts(state.snapshot.source,state.snapshot.processed);
