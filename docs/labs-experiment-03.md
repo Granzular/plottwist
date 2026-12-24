@@ -47,6 +47,10 @@ The plots are data-driven and use the same renderer for both waveform choices. D
 - Filter cost grows with both the tap count and the number of samples in the extended window.
 - No browser audio playback, file import/export, or noise-reduction workflow is included.
 
+## Practical notes and future refinement
+
+A future refinement should add mathematical formulas to Practical notes where they clarify the FIR convolution and frequency-response concepts. This may require a LaTeX-compatible math-rendering framework. Formula rendering is not part of the current implementation; evaluate it after visual verification rather than introducing it during the feature pause.
+
 ## Verification
 
 Node tests cover coefficient symmetry and normalization, passband/stopband response, invalid filter configurations, rolling-window context bounds, and selectable sine/square generation through WebAssembly. Run:
@@ -57,4 +61,4 @@ npm run test:dsp
 npm run build:dsp
 ```
 
-Also run the repository's Django checks and manually inspect the workspace at desktop and mobile widths. Browser-level visual and interactive verification must be recorded separately; passing unit tests does not establish that verification.
+Also run the repository's Django checks and manually inspect the workspace at desktop and mobile widths. Browser-level visual and interactive verification must be recorded separately; passing unit tests does not establish that verification. The user will perform the initial visual verification. Feature development is paused until that review is complete; subsequent work should refine this milestone rather than add another experiment.
