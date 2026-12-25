@@ -1,12 +1,21 @@
-# Version 2 release notes
+# Plottwist 2.0.1 — Patch release notes
 
-> **Release preparation draft — not a published release.** This document records the Version 2 scope and release state. It must not be treated as a release announcement until the remaining release gates are completed and the v2 tag/release is published.
+> **Release preparation draft.** This is the proposed release title and content for the next patch after the already-published `v2.0.0`. Do not publish this document as a release announcement until PR #48 is merged, the deployment is checked, and the `v2.0.1` tag/release is created.
 
-## Overview
+## Release summary
 
-Version 2 consolidates the MATLAB-to-Python workspace and browser-based DSP Labs practicals into one academic signal-processing tool.
+Plottwist 2.0.1 is a maintenance and security patch for the existing Version 2 application. It does not introduce a new user-facing capability.
 
-## Workspace
+## Changes
+
+- **Secure production cookies:** Session and CSRF cookies now default to Secure whenever `DEBUG=False`. The `DJANGO_SECURE_COOKIES` setting remains available to opt into Secure cookies during local HTTPS development; it cannot weaken production defaults.
+- **Google OAuth configuration alignment:** The application reads `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`. The example environment file now uses those same names. Google sign-in remains conditional on both values being configured by the deployment. This corrects configuration alignment for an existing integration; it is not a newly implemented authentication feature.
+- **Verification maintenance:** Updated assertions that had drifted from the current assistant instructions, account-page width, DSP Labs wording, and workspace control visibility. These changes retain the intended behavioural checks rather than removing them.
+- **Documentation:** Updated release-readiness records and clarified the boundary between source-level Python execution safeguards and full OS-level isolation.
+
+## Existing Version 2 capabilities
+
+### Workspace
 
 - MATLAB source is submitted to the Groq translation service and returned as generated Python with translation warnings where applicable.
 - Generated Python is validated and executed in a separate Python process using the installed scientific libraries.
@@ -14,7 +23,7 @@ Version 2 consolidates the MATLAB-to-Python workspace and browser-based DSP Labs
 - Users can download the original MATLAB source and generated Python, individual figures as PNG/PDF/DOCX, and selected figures as combined PDF/DOCX.
 - Run results are temporary, session-owned artifacts with configured expiration. Signed-in users can explicitly save workspaces containing MATLAB source, generated Python, and figure images.
 
-## DSP Labs
+### DSP Labs
 
 Three browser-based practicals are available:
 
@@ -24,11 +33,7 @@ Three browser-based practicals are available:
 
 Labs calculations run through a C/WebAssembly numerical engine in the browser. They are separate from Groq translation and Python execution.
 
-## Workspace tour
-
-The workspace tour includes the mobile More menu and DSP Labs. On mobile, the More menu exposes additional workspace actions, including Assistant and Labs. The project owner has verified the mobile workspace-tour correction.
-
-## Saved workspaces and assistant
+### Saved workspaces and assistant
 
 - Signed-in users can save and reopen named workspaces containing MATLAB source, generated Python, and saved figures.
 - Each saved workspace owns one persisted assistant conversation. History is scoped to the signed-in account; conversations from other workspaces are available for reading, not for running against the currently loaded workspace.
@@ -44,40 +49,42 @@ The workspace tour includes the mobile More menu and DSP Labs. On mobile, the Mo
 - Final DOCX pagination can vary by word processor.
 - Live provider quality, hosting controls, and third-party retention practices are not established by local automated tests.
 
-## Release readiness record
+## Release readiness
 
-### Code and documentation changes
+### Repository work
 
-- [x] V2 code changes for this finalisation pass are isolated on `release/v2-finalization` and collected in [PR #48](https://github.com/Granzular/plottwist/pull/48).
-- [x] Production session and CSRF cookies default to Secure whenever `DEBUG=False`; the local HTTP development default is preserved. Focused settings tests were added.
+- [x] Finalisation work is isolated on `release/v2-finalization` in [PR #48](https://github.com/Granzular/plottwist/pull/48).
+- [x] Production session and CSRF cookies default to Secure whenever `DEBUG=False`; focused settings tests are included.
+- [x] Google OAuth environment-variable names are consistent between settings and `.env.example`. Availability remains deployment-configuration dependent.
 - [x] Source-level Python execution safeguards and their limits are documented. Complete OS-level isolation remains a hosting-migration task, not a source-only V2 change.
-- [x] README, User Guide, About, Privacy Policy, Labs documentation, public website documentation, and this release note have been reviewed against the current product scope. The finalisation changes to release notes and verification records are included in the branch.
+- [x] README, User Guide, About, Privacy Policy, Labs documentation, public website documentation, and this release note have been reviewed against the current product scope.
 - [x] The project owner verified the mobile workspace-tour correction.
 - [x] Labs WebAssembly engine CI workflow has passed.
+- [x] Project version and lockfile are set to `2.0.1`.
 
 ### Automated verification
 
-- [ ] Resolve the latest Django GitHub Actions failure on PR #48. The workflow completed its setup and asset-build steps but failed in the Django test-suite step. The failure has not yet been diagnosed; do not describe it as an environment-only failure without examining the test output.
-- [ ] Re-run the Django workflow and record a passing result.
-- [ ] Browser tests are excluded from the current Django CI command. A passing CI run therefore does not establish full browser visual/interaction coverage.
+- [ ] Re-run the Django GitHub Actions workflow after correcting the six test failures observed in run [51824292966](https://github.com/Granzular/plottwist/actions/runs/51824292966).
+- [ ] Confirm the full workflow passes; record any remaining failures without weakening or skipping meaningful tests.
+- [ ] CI browser tests are automated checks, but they do not replace the project owner's production review across their normal devices and browser setup.
 
-### Owner-side process verification
+### Owner-side production review
 
-These checks require the project owner's normal production/browser review. They are separate from code changes and do not require installing the full local development dependency set.
+These checks are separate from code completion and can be performed when the project owner has a suitable computer/browser setup.
 
 - [ ] Review the deployed production website and workspace on available devices.
-- [ ] Exercise the key production flows that can be reached from the deployed service, including public navigation, sign-in, workspace access, assistant availability, and Labs entry points.
-- [ ] Record any production-only issues separately as maintenance items unless they block the V2 release.
+- [ ] Exercise key production flows, including public navigation, sign-in (including Google when configured), workspace access, assistant availability, and Labs entry points.
+- [ ] Record production-only issues separately as maintenance items unless they block the patch release.
 
-The project owner may complete these checks when a suitable computer/browser setup is available. The current lack of a local development environment is not evidence that the implementation is incomplete.
+### Merge and publication
 
-### Deployment and publication
-
-- [ ] Merge PR #48 after automated verification and review.
+- [ ] Review and merge PR #48 after automated verification.
 - [ ] Confirm the production deployment has the intended configuration, including `DEBUG=False`, HTTPS/proxy handling, CSRF trusted origins, and Secure session/CSRF cookies.
 - [ ] Confirm the deployed release candidate.
-- [ ] Create the `v2.0.0` Git tag and publish the GitHub Release only after the release gates above are recorded.
+- [ ] Create the `v2.0.1` Git tag on the final merged commit and publish the GitHub Release.
+
+The existing `v2.0.0` tag and release remain unchanged.
 
 ## Release policy
 
-Feature development is paused for this milestone. Do not add new features as part of release closure. Any newly discovered defect should be assessed as either a V2 release blocker or a separately tracked maintenance item. Stronger OS-level execution isolation remains deferred to the hosting migration.
+Feature development is paused for this milestone. Do not add new features as part of release closure. Any newly discovered defect should be assessed as either a release blocker or a separately tracked maintenance item. Stronger OS-level execution isolation remains deferred to the hosting migration.
