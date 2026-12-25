@@ -13,9 +13,11 @@ class SecureCookieSettingsTests(TestCase):
             "DJANGO_SECRET_KEY": "test-secret-key",
             "DJANGO_DEBUG": debug,
         }
-        if secure_flag is not None:
-            environment["DJANGO_SECURE_COOKIES"] = secure_flag
         with patch.dict(os.environ, environment, clear=False):
+            if secure_flag is None:
+                os.environ.pop("DJANGO_SECURE_COOKIES", None)
+            else:
+                os.environ["DJANGO_SECURE_COOKIES"] = secure_flag
             return run_path(str(Path(__file__).resolve().parents[1] / "config" / "settings.py"))
 
     def test_production_enables_secure_cookies_by_default(self):
