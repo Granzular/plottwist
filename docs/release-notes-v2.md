@@ -37,7 +37,7 @@ The workspace tour has been refreshed to include the mobile More menu and DSP La
 ## Known limitations
 
 - MATLAB compatibility is limited to the translator's instructed numerical and elementary DSP scope; generated code and numerical meaning require review.
-- Python execution safeguards are not a complete operating-system sandbox.
+- Python execution has source validation, a restricted child-process environment, bounded input/output/artifacts, and a wall-time timeout, but it is not an operating-system sandbox. Stronger OS-level isolation is deferred to the proper hosting migration and must be revisited there.
 - Labs are numerical teaching simulations, not hardware acquisition, ADC hardware, audio playback, or audio-processing tools.
 - Experiment 03 uses centred batch convolution with future samples from its rolling buffer; it is not a causal streaming audio filter.
 - Temporary run artifacts expire. Explicitly saved workspaces and their assistant conversations persist in the configured database until deleted.
@@ -51,7 +51,8 @@ The workspace tour has been refreshed to include the mobile More menu and DSP La
 - [x] Project metadata and uv lockfile version set to 2.0.0.
 - [x] User-confirmed mobile workspace toolbar/More-menu verification completed.
 - [x] Labs WebAssembly engine CI workflow passed.
-- [ ] Django CI is not fully green: 249 tests ran, with 9 browser tests failing because Chromium did not expose a DevTools port in the runner. The remaining tests passed; this is an environment/browser-startup failure, not a reported application assertion failure.
+- [ ] Django CI needs a fresh run on this branch. The previous recorded run had 9 browser tests fail because Chromium did not expose a DevTools port in the runner; the remaining tests passed. This was an environment/browser-startup failure, not a reported application assertion failure.
 - [ ] Complete real-browser verification of public pages, all Labs experiments, and the workspace tour at desktop and mobile widths.
+- [x] Production session and CSRF cookies now default to Secure whenever `DEBUG=False`; local HTTP development remains unchanged. A focused settings test covers production defaults, attempts to disable them, and local development behavior.
 - [ ] Confirm the live deployment configuration and deployed release candidate.
 - [ ] Create the v2.0.0 Git tag and publish the GitHub Release after the remaining verification is recorded.
