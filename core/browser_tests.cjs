@@ -126,7 +126,7 @@ const path = require('node:path');
         await call('Browser.setDownloadBehavior', {behavior: 'allow', downloadPath: downloadDirectory});
         await call('Emulation.setDeviceMetricsOverride', {width: 1280, height: 900, deviceScaleFactor: 1, mobile: false});
         await call('Page.navigate', {url: baseUrl});
-        await waitFor('document.readyState === "complete" && !!document.querySelector("#clear-source") && !document.querySelector("#clear-source").hidden');
+        await waitFor('document.readyState === "complete" && !!document.querySelector("#run-form") && !!document.querySelector("#matlab-code") && !!document.querySelector("#clear-source")');
         const identity = await evaluate(`(() => {
             const style = selector => getComputedStyle(document.querySelector(selector));
             return {
