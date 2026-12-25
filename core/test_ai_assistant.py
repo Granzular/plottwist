@@ -57,7 +57,8 @@ class AIAssistantTests(TestCase):
         self.assertEqual(request["temperature"], 0)
         self.assertEqual(request["max_completion_tokens"], 4096)
         self.assertEqual(request["messages"][0]["role"], "system")
-        self.assertIn("existing MATLAB-to-Python", request["messages"][0]["content"])
+        self.assertIn("Answer the actual request", request["messages"][0]["content"])
+        self.assertIn("MATLAB CODE CAPABILITY BOUNDARY", request["messages"][0]["content"])
         self.assertEqual(request["messages"][1]["content"], "Generate and plot a 50 Hz sampled sine wave.")
         self.assertEqual(request["response_format"]["type"], "json_schema")
         self.assertEqual(
