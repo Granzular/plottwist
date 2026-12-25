@@ -1,10 +1,10 @@
 # Version 2 release notes
 
-> **Release preparation draft — not a published release.** This document records the current Version 2 scope for review. Do not treat it as a release announcement until the release checklist is completed and a v2 tag/release is published.
+> **Release preparation draft — not a published release.** This document records the Version 2 scope and release state. It must not be treated as a release announcement until the remaining release gates are completed and the v2 tag/release is published.
 
 ## Overview
 
-Version 2 consolidates the MATLAB-to-Python workspace and the browser-based DSP Labs practicals into one academic signal-processing tool.
+Version 2 consolidates the MATLAB-to-Python workspace and browser-based DSP Labs practicals into one academic signal-processing tool.
 
 ## Workspace
 
@@ -12,7 +12,7 @@ Version 2 consolidates the MATLAB-to-Python workspace and the browser-based DSP 
 - Generated Python is validated and executed in a separate Python process using the installed scientific libraries.
 - The workspace displays ordered Matplotlib figures, command output, warnings, and stage-specific errors.
 - Users can download the original MATLAB source and generated Python, individual figures as PNG/PDF/DOCX, and selected figures as combined PDF/DOCX.
-- Run results are temporary, session-owned artifacts with configured expiration. Separately, signed-in users can explicitly save workspaces containing MATLAB source, generated Python, and figure images.
+- Run results are temporary, session-owned artifacts with configured expiration. Signed-in users can explicitly save workspaces containing MATLAB source, generated Python, and figure images.
 
 ## DSP Labs
 
@@ -26,7 +26,7 @@ Labs calculations run through a C/WebAssembly numerical engine in the browser. T
 
 ## Workspace tour
 
-The workspace tour has been refreshed to include the mobile More menu and DSP Labs. On mobile, the More menu exposes additional workspace actions, including Assistant and Labs.
+The workspace tour includes the mobile More menu and DSP Labs. On mobile, the More menu exposes additional workspace actions, including Assistant and Labs. The project owner has verified the mobile workspace-tour correction.
 
 ## Saved workspaces and assistant
 
@@ -42,17 +42,42 @@ The workspace tour has been refreshed to include the mobile More menu and DSP La
 - Experiment 03 uses centred batch convolution with future samples from its rolling buffer; it is not a causal streaming audio filter.
 - Temporary run artifacts expire. Explicitly saved workspaces and their assistant conversations persist in the configured database until deleted.
 - Final DOCX pagination can vary by word processor.
-- Browser verification status and remaining checks are recorded in [labs.md](labs.md) and the public website documentation.
+- Live provider quality, hosting controls, and third-party retention practices are not established by local automated tests.
 
 ## Release readiness record
 
-- [x] Documentation consolidation merged into main; README, User Guide, About, Labs documentation, public website documentation, and this release note describe the current product scope.
-- [x] Privacy Policy updated for account-backed saved workspaces, saved figures, persisted assistant conversations, and assistant requests sent to Groq.
-- [x] Project metadata and uv lockfile version set to 2.0.0.
-- [x] User-confirmed mobile workspace toolbar/More-menu verification completed.
-- [x] Labs WebAssembly engine CI workflow passed.
-- [ ] Django CI needs a fresh run on this branch. The previous recorded run had 9 browser tests fail because Chromium did not expose a DevTools port in the runner; the remaining tests passed. This was an environment/browser-startup failure, not a reported application assertion failure.
-- [ ] Complete real-browser verification of public pages, all Labs experiments, and the workspace tour at desktop and mobile widths.
-- [x] Production session and CSRF cookies now default to Secure whenever `DEBUG=False`; local HTTP development remains unchanged. A focused settings test covers production defaults, attempts to disable them, and local development behavior.
-- [ ] Confirm the live deployment configuration and deployed release candidate.
-- [ ] Create the v2.0.0 Git tag and publish the GitHub Release after the remaining verification is recorded.
+### Code and documentation changes
+
+- [x] V2 code changes for this finalisation pass are isolated on `release/v2-finalization` and collected in [PR #48](https://github.com/Granzular/plottwist/pull/48).
+- [x] Production session and CSRF cookies default to Secure whenever `DEBUG=False`; the local HTTP development default is preserved. Focused settings tests were added.
+- [x] Source-level Python execution safeguards and their limits are documented. Complete OS-level isolation remains a hosting-migration task, not a source-only V2 change.
+- [x] README, User Guide, About, Privacy Policy, Labs documentation, public website documentation, and this release note have been reviewed against the current product scope. The finalisation changes to release notes and verification records are included in the branch.
+- [x] The project owner verified the mobile workspace-tour correction.
+- [x] Labs WebAssembly engine CI workflow has passed.
+
+### Automated verification
+
+- [ ] Resolve the latest Django GitHub Actions failure on PR #48. The workflow completed its setup and asset-build steps but failed in the Django test-suite step. The failure has not yet been diagnosed; do not describe it as an environment-only failure without examining the test output.
+- [ ] Re-run the Django workflow and record a passing result.
+- [ ] Browser tests are excluded from the current Django CI command. A passing CI run therefore does not establish full browser visual/interaction coverage.
+
+### Owner-side process verification
+
+These checks require the project owner's normal production/browser review. They are separate from code changes and do not require installing the full local development dependency set.
+
+- [ ] Review the deployed production website and workspace on available devices.
+- [ ] Exercise the key production flows that can be reached from the deployed service, including public navigation, sign-in, workspace access, assistant availability, and Labs entry points.
+- [ ] Record any production-only issues separately as maintenance items unless they block the V2 release.
+
+The project owner may complete these checks when a suitable computer/browser setup is available. The current lack of a local development environment is not evidence that the implementation is incomplete.
+
+### Deployment and publication
+
+- [ ] Merge PR #48 after automated verification and review.
+- [ ] Confirm the production deployment has the intended configuration, including `DEBUG=False`, HTTPS/proxy handling, CSRF trusted origins, and Secure session/CSRF cookies.
+- [ ] Confirm the deployed release candidate.
+- [ ] Create the `v2.0.0` Git tag and publish the GitHub Release only after the release gates above are recorded.
+
+## Release policy
+
+Feature development is paused for this milestone. Do not add new features as part of release closure. Any newly discovered defect should be assessed as either a V2 release blocker or a separately tracked maintenance item. Stronger OS-level execution isolation remains deferred to the hosting migration.
