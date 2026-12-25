@@ -141,7 +141,9 @@ INSTALLED_APPS = [
 AUTH_USER_MODEL = 'core.User'
 LOGIN_URL = 'core:login'
 LOGIN_REDIRECT_URL = 'core:profile'
-SESSION_COOKIE_SECURE = env_flag('DJANGO_SECURE_COOKIES')
+# Production always uses Secure cookies. The environment flag remains an opt-in for
+# local HTTPS development; it cannot weaken production cookie settings.
+SESSION_COOKIE_SECURE = not DEBUG or env_flag('DJANGO_SECURE_COOKIES')
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 if env_flag('DJANGO_TRUST_PROXY_HTTPS'):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

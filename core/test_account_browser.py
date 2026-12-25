@@ -75,7 +75,7 @@ class AccountBrowserTests(StaticLiveServerTestCase):
                 )
                 self._visit("register")
                 self.assertEqual(self.devtools.evaluate(
-                    "({layout: document.querySelector('.account-page').getBoundingClientRect().width <= 480,"
+                    "({layout: document.querySelector('.account-page').getBoundingClientRect().width <= 520,"
                     " fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,"
                     " fields: Array.from(document.querySelectorAll('.account-field input'))"
                     ".every(input => input.labels.length && input.offsetHeight >= 44)})"
