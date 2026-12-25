@@ -1,7 +1,8 @@
 """Production security defaults for session and CSRF cookies."""
 
 import os
-from runpy import run_module
+from pathlib import Path
+from runpy import run_path
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -15,7 +16,7 @@ class SecureCookieSettingsTests(TestCase):
         if secure_flag is not None:
             environment["DJANGO_SECURE_COOKIES"] = secure_flag
         with patch.dict(os.environ, environment, clear=False):
-            return run_module("config.settings")
+            return run_path(str(Path(__file__).resolve().parents[1] / "config" / "settings.py"))
 
     def test_production_enables_secure_cookies_by_default(self):
         settings = self.load_settings(debug="False")
