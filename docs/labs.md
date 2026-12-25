@@ -96,7 +96,7 @@ The DSP test workflow uses Node.js 22 and compiles the C source before running t
 
 The FIR engine has regression coverage for multiple window lengths and tap counts, including continuous processing across successive windows. The implementation also validates non-finite filter output before plotting and clips plotted output to the visible chart region.
 
-The Experiment 03 output has been visually inspected by the project owner after the FIR/WASM memory-boundary correction. That inspection does not establish a complete browser matrix across desktop/mobile, themes, keyboard operation, or background-tab recovery. The updated workspace tour's mobile More-menu interaction also remains pending a real-browser verification pass.
+The Experiment 03 output has been visually inspected by the project owner after the FIR/WASM memory-boundary correction. The project owner has also verified the mobile workspace-tour correction. A complete browser matrix across desktop/mobile, themes, keyboard operation, resize behaviour, and background-tab recovery remains outstanding.
 
 - [x] Three experiments implemented and linked from the Labs index.
 - [x] Shared learning-area behaviour documented.
@@ -104,7 +104,8 @@ The Experiment 03 output has been visually inspected by the project owner after 
 - [x] FIR/WASM regression coverage added.
 - [ ] Complete desktop and mobile browser verification for all three experiments.
 - [ ] Verify keyboard operation, theme behaviour, resize behaviour, and background-tab recovery.
-- [ ] Verify the mobile workspace tour's More menu and Labs steps in a real browser.
+- [x] Mobile workspace-tour correction verified by the project owner.
+- [ ] Verify the Labs steps and broader workspace tour flow in a real browser.
 
 ## Direction
 
