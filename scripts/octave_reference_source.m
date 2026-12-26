@@ -13,4 +13,5 @@ colon_values = 0:0.25:1;
 elementwise_product = matrix .* [2 3; 4 5];
 left_division = [2 4] .\ [8 12];
 logical_mask = [1 0 1] > 0;
-logical_selection = [10 20 30](logical_mask);
+selection_source = [10 20 30];
+logical_selection = selection_source(logical_mask);
