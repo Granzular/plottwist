@@ -15,7 +15,9 @@ def colon(start, step, stop):
     count = int(np.floor((stop - start) / step + 1e-12)) + 1
     values = start + step * np.arange(count if count > 0 else 0, dtype=float)
     tolerance = 1e-12 * np.max([1.0, abs(start), abs(stop)])
-    return values[values <= stop + tolerance] if step > 0 else values[values >= stop - tolerance]
+    selected = values[values <= stop + tolerance] if step > 0 else values[values >= stop - tolerance]
+    # MATLAB colon expressions produce row vectors, including empty results.
+    return selected.reshape(1, -1)
 
 
 def mtimes(left, right):
@@ -39,12 +41,21 @@ def mpower(base, exponent):
 def ctranspose(value):
     """MATLAB conjugate transpose, retaining vector orientation."""
     array = np.asarray(value)
+    if array.ndim == 0:
+        return array
+    if array.ndim == 1:
+        array = array.reshape(1, -1)
     return np.conjugate(array).T
 
 
 def transpose(value):
     """MATLAB nonconjugate transpose, retaining vector orientation."""
-    return np.asarray(value).T
+    array = np.asarray(value)
+    if array.ndim == 0:
+        return array
+    if array.ndim == 1:
+        array = array.reshape(1, -1)
+    return array.T
 
 
 def mrdivide(left, right):
@@ -117,6 +128,18 @@ def max(value):
     return np.max(np.asarray(value))
 
 
+def _checked_index(value, dimension_size):
+    numeric = np.asarray(value)
+    if numeric.dtype == bool:
+        if numeric.size != dimension_size:
+            raise IndexError("Logical index has a different size from its dimension.")
+        return numeric
+    numeric = np.asarray(numeric, dtype=int)
+    if np.any(numeric < 1) or np.any(numeric > dimension_size):
+        raise IndexError("MATLAB index exceeds array bounds.")
+    return int(numeric) - 1 if numeric.ndim == 0 else numeric - 1
+
+
 def index(value, indices):
     """MATLAB 1-based indexing for scalar, vector and full-colon cases."""
     array = np.asarray(value)
@@ -126,15 +149,27 @@ def index(value, indices):
         index_value = indices[0]
         flat = array.ravel(order="F")
         if isinstance(index_value, slice):
-            return flat[index_value]
+            return flat[index_value].reshape(-1, 1)
         if np.isscalar(index_value):
-            return flat[int(index_value) - 1]
-        return flat[np.asarray(index_value, dtype=int) - 1]
+            position = int(index_value)
+            if position < 1 or position > flat.size:
+                raise IndexError("MATLAB index exceeds array bounds.")
+            return flat[position - 1]
+        raw_indices = np.asarray(index_value)
+        if raw_indices.dtype == bool:
+            if raw_indices.size != flat.size:
+                raise IndexError("Logical index has a different number of elements.")
+            selected = flat[raw_indices.reshape(-1, order="F")]
+        else:
+            numeric = np.asarray(raw_indices, dtype=int)
+            if np.any(numeric < 1) or np.any(numeric > flat.size):
+                raise IndexError("MATLAB index exceeds array bounds.")
+            selected = flat[numeric - 1]
+        return selected.reshape(1, -1)
     converted = tuple(
         slice(None) if isinstance(item, slice)
-        else int(item) - 1 if np.isscalar(item)
-        else np.asarray(item, dtype=int) - 1
-        for item in indices
+        else _checked_index(item, array.shape[position])
+        for position, item in enumerate(indices)
     )
     return array[converted]
 
