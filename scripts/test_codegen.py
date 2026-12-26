@@ -134,6 +134,24 @@ y = x(2:end-1);
         raise AssertionError("MATLAB index zero must be rejected")
     print("PASS: row/column orientation, transpose and one-based bounds")
 
+    loop_code, _ = compile_source("total = 0; for k = 1:3\n total = total + k;\nend")
+    loop_namespace = {}
+    exec(compile(loop_code, "<matlab-for-loop>", "exec"), loop_namespace)
+    assert loop_namespace["total"] == 6
+    mask = np.array([True, False, True, False])
+    assert np.array_equal(matlab_compat.index(row, (mask,)), [[1, 3]])
+    assert np.array_equal(
+        matlab_compat.set_index(row, (mask,), 9), [[9, 2, 9]]
+    )
+    try:
+        matlab_compat.set_index(row, (4,), 7)
+    except IndexError:
+        pass
+    else:
+        raise AssertionError("Out-of-bounds MATLAB assignment must be rejected")
+    print("PASS: colon loop iteration, logical indexing and assignment bounds")
+
+
 
 
 if __name__ == "__main__":
