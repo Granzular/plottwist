@@ -139,35 +139,45 @@ function-form `eps`. The `eps` constant remains available.
 
 ## Stage 7 — Numerical acceptance
 
-**Partially completed with independent GNU Octave references.**
+**Bounded GNU Octave reference coverage plus a full Benchmark 4 execution
+check.**
 
-Two MATLAB-compatible source fixtures are stored in the repository:
+Two earlier MATLAB-compatible source fixtures remain in the repository:
 
 - `scripts/octave_reference_source.m`: 14 core-language outputs covering
   matrix construction, orientation, transpose, indexing, colon ranges,
   assignment, element-wise operators and logical masks.
-- `scripts/octave_dsp_reference_source.m`: 17 DSP outputs covering the
-  functions and operations listed under Stage 6, including row and column
-  vector cases.
+- `scripts/octave_dsp_reference_source.m`: 17 DSP outputs covering
+  Butterworth design, filtering, frequency response, FFT/IFFT, impulse
+  response, roots/gain and stability for selected row/column cases.
 
-`scripts/test_octave_reference.py` executes each original source file in
-GNU Octave, saves the outputs to temporary MAT-files, executes the same source
-through MISS_HIT adaptation and Python generation, then compares values and
-exact shapes. The CI job installs GNU Octave and `octave-signal` only for
-this POC test; neither is a Plottwist runtime dependency.
+The full Benchmark 4 harness adds 29 deterministic DSP outputs. It executes
+the generated program, checks its intermediate arrays and five figure objects,
+then sends the exact same generated input vector `x` to GNU Octave and compares
+the DSP/FFT results. This deliberately separates DSP equivalence from the
+different seeded `randn` sequences.
 
-Core outputs use `rtol=1e-12` and `atol=1e-12`. DSP outputs use
-`rtol=1e-9` and `atol=1e-11`, except repeated zeros at -1. Those roots are
-ill-conditioned: tiny coefficient round-off can split a triple root into a
-nearby complex cluster. The zero cluster therefore uses `rtol=1e-5` and
-`atol=2e-5`; poles and all other outputs retain strict comparisons.
+`scripts/test_octave_reference.py` and `scripts/test_benchmark4.py` save
+reference outputs to temporary MAT-files and compare values and exact MATLAB
+array shapes. GNU Octave and `octave-signal` are installed only in the POC CI
+job; neither is a Plottwist runtime dependency. The Octave Benchmark 4 fixture
+passes `1/fs` to its `bilinear` API because Octave accepts sample period
+`T`, whereas MATLAB's `bilinear` accepts sample rate `fs`.
+
+Core outputs use `rtol=1e-12` and `atol=1e-12`. The original DSP fixture
+uses `rtol=1e-9` and `atol=1e-11`, except its repeated zero cluster at -1,
+which uses `rtol=1e-5` and `atol=2e-5`. Benchmark 4's fifth-order zero
+cluster is more ill-conditioned: individual roots use `rtol=5e-4` and
+`atol=5e-4`, while the polynomial reconstructed from those roots is also
+compared at `rtol=1e-8` and `atol=1e-10`. Pole roots and other numeric
+outputs retain strict comparisons.
 
 **Evidence boundary:** GNU Octave is an independent implementation of MATLAB,
-not MathWorks MATLAB. The tests establish agreement only for these 31 named
-outputs and explicit argument forms. They do not establish universal MATLAB
-compatibility, all numerical edge cases, full multidimensional behaviour,
-plotting equivalence or complete Benchmark 4 equivalence. No MathWorks MATLAB
-runtime has been used.
+not MathWorks MATLAB. These tests establish parity for the explicit fixtures
+and Benchmark 4's deterministic DSP path given an identical input vector.
+They do not establish universal MATLAB compatibility, all numerical edge
+cases, full N-D array behaviour, pixel-level graphics equivalence or exact
+seeded `randn` equivalence. No MathWorks MATLAB runtime has been used.
 
 ## Full Benchmark 4 acceptance assessment
 
