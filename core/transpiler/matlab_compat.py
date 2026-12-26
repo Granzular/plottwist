@@ -190,9 +190,21 @@ def set_index(value, indices, replacement):
         if isinstance(index_value, slice):
             flat[index_value] = replacement
         elif np.isscalar(index_value):
-            flat[int(index_value) - 1] = replacement
+            position = int(index_value)
+            if position < 1 or position > flat.size:
+                raise IndexError("MATLAB index exceeds array bounds.")
+            flat[position - 1] = replacement
         else:
-            flat[np.asarray(index_value, dtype=int) - 1] = replacement
+            raw_indices = np.asarray(index_value)
+            if raw_indices.dtype == bool:
+                if raw_indices.size != flat.size:
+                    raise IndexError("Logical index has a different number of elements.")
+                flat[raw_indices.reshape(-1, order="F")] = replacement
+            else:
+                numeric = np.asarray(raw_indices, dtype=int)
+                if np.any(numeric < 1) or np.any(numeric > flat.size):
+                    raise IndexError("MATLAB index exceeds array bounds.")
+                flat[numeric - 1] = replacement
         return flat.reshape(array.shape, order="F")
     converted = tuple(
         slice(None) if isinstance(item, slice)
