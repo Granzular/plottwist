@@ -39,7 +39,7 @@ _FUNCTIONS = {
     "angle": "np.angle",
     "unwrap": "np.unwrap",
     "log10": "np.log10",
-    "tf2zp": "signal.tf2zpk",
+    "tf2zp": "_mt.tf2zp",
     "impz": "_mt.impz",
     "nextpow2": "_mt.nextpow2",
     "length": "_mt.length",
