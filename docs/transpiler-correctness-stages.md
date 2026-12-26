@@ -1,7 +1,7 @@
 # Transpiler correctness work — stages 1–7
 
 **Branch:** `feat/miss-hit-parser-poc`  
-**Status:** Bounded POC improvements implemented and independently tested; not production-ready.  
+**Status:** Bounded POC improvements implemented and independently tested; selectable workspace integration added on this branch, pending integration CI and local verification; not production-ready.  
 **Baseline:** `40cfc9fc5d156a1d22d71a62238438fe4fa449c9`
 
 This record separates implementation, test evidence, known limitations and
@@ -284,9 +284,12 @@ The acceptance criteria do not require MATLAB's exact seeded sequence.
    Python.
 5. GNU Octave is an independent reference engine for bounded fixtures, not
    MathWorks MATLAB.
-6. Keep this work on `feat/miss-hit-parser-poc`. Do not merge into `main`,
-   add MISS_HIT to production dependencies, alter the Groq path or remove the
-   custom lexer as part of this pass.
+6. Keep this work on `feat/miss-hit-parser-poc`. The native engine is now a
+   selectable alternative in the workspace; Groq remains the default and its
+   translation implementation is unchanged. MISS_HIT stays in the development
+   dependency group pending GPL-3-or-later/MIT licensing review. Do not merge
+   into `main`, enable the native engine in production, or remove the custom
+   lexer as part of this pass.
 
 ## Next directions
 
