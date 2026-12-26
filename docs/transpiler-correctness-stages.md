@@ -253,21 +253,26 @@ isolated on `feat/miss-hit-parser-poc`.
 
 ## Verification
 
-The isolated Python 3.13 / MISS_HIT 0.9.44 workflow passed on code commit
-`48ef09136429acded46178198dae697d55ef99f7`:
-[GitHub Actions run 126](https://github.com/Granzular/plottwist/actions/runs/51930728235).
+The expanded isolated Python 3.13 / MISS_HIT 0.9.44 workflow passed on
+commit `ee1cf069f7f3e7d81e12f43c41c3f067afcc9f44`:
+[GitHub Actions run 179](https://github.com/Granzular/plottwist/actions/runs/51951531612).
 
-All steps passed:
+All workflow steps passed:
 - Parser compatibility and AST inspection.
-- AST-to-IR adapter tests.
-- Semantic analysis and registry parity.
-- Native Python generation and numerical regression tests.
+- AST-to-IR adaptation, including zero-argument and command-form commands.
+- Semantic analysis and semantic/generator registry parity.
+- Native Python generation and regression checks, including contextual
+  `end` indexing.
 - GNU Octave core-language comparisons (14 outputs).
-- GNU Octave signal-package comparisons (17 outputs).
-- Transpiler correctness regressions.
+- GNU Octave DSP comparisons (17 outputs).
+- Full Benchmark 4 parse/adapt/generate/execute check.
+- Five generated figures and 28 deterministic DSP outputs compared with
+  GNU Octave using the exact same input vector.
 
-The latest commits after that tested code commit update documentation only;
-the executable code and fixtures in run 126 are the tested versions.
+The Benchmark 4 harness passes. The workflow explicitly reports the remaining
+seeded `randn` sequence limitation; it does not silently count that as exact
+MATLAB numerical parity. The subsequent documentation-only update records the
+MathWorks reference requirement.
 
 ## Architectural decisions and boundaries
 
@@ -277,20 +282,23 @@ the executable code and fixtures in run 126 are the tested versions.
 3. Semantic support and executable support must remain aligned and tested.
 4. Unsupported constructs fail closed. Do not emit plausible but incorrect
    Python.
-5. GNU Octave is accepted as an independent reference engine for bounded
-   fixtures, but is not described as MathWorks MATLAB.
+5. GNU Octave is an independent reference engine for bounded fixtures, not
+   MathWorks MATLAB.
 6. Keep this work on `feat/miss-hit-parser-poc`. Do not merge into `main`,
    add MISS_HIT to production dependencies, alter the Groq path or remove the
    custom lexer as part of this pass.
 
 ## Next directions
 
-1. Expand Octave fixtures for additional Benchmark 4 statements and function
-   argument forms, especially filter initial conditions and frequency-response
-   variants.
-2. Add multidimensional indexing and contextual `end` only with explicit
-   shape and bounds contracts.
-3. Add reference coverage for real/complex edge cases, empty arrays, scalar
-   expansion and numerical tolerances.
-4. Reassess the complete Benchmark 4 translation against Octave before
-   considering production integration.
+1. Obtain a MathWorks-generated seeded `randn` reference and decide whether
+   exact MATLAB Ziggurat sequence equivalence is required. Do not claim it
+   based on Octave or NumPy-only tests.
+2. Expand reference coverage for nonzero filter initial conditions, additional
+   `freqz` argument forms and Butterworth options outside the tested subset.
+3. Extend N-D indexing, contextual `end`, scalar expansion and empty-array
+   behaviour only with explicit shape/bounds contracts.
+4. Add pixel-level graphics checks and broaden graphics-property support only
+   when required by actual benchmark inputs.
+5. Reassess the expanded acceptance suite before considering production
+   integration.
+
