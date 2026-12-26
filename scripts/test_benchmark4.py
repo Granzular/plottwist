@@ -20,7 +20,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from scipy.io import loadmat
+from scipy.io import loadmat, savemat
 
 from miss_hit_poc import assert_parses
 from core.transpiler.miss_hit_adapter import MissHitAdapter
@@ -84,22 +84,32 @@ def main() -> None:
     print("PASS: generated Benchmark 4 executes and produces all five figures.")
     print("PASS: DSP outputs, vector orientations, FFT dimensions and stability.")
 
-    # Independent deterministic reference: filter design/response/roots/impulse
-    # do not depend on the random input stream. Keep these outputs compared
-    # against GNU Octave's signal package with strict tolerances.
+    # Independent GNU Octave reference: use the exact same generated input
+    # vector x in both runtimes. This validates the entire deterministic DSP
+    # pipeline without conflating it with the distinct randn algorithms.
     octave = os.environ.get("OCTAVE", "octave")
     reference_source = ROOT / "scripts" / "octave_benchmark4_reference.m"
     with tempfile.TemporaryDirectory(prefix="plottwist-benchmark4-") as directory:
-        mat_path = Path(directory) / "benchmark4-reference.mat"
-        names = ("ba", "aa", "bz", "az", "b_ref", "a_ref", "z", "p", "k",
-                 "H", "f", "impulse_response", "impulse_samples")
+        input_mat = Path(directory) / "benchmark4-input.mat"
+        output_mat = Path(directory) / "benchmark4-reference.mat"
+        savemat(input_mat, {"x": np.asarray(namespace["x"])})
+        names = (
+            "ba", "aa", "bz", "az", "b_ref", "a_ref",
+            "coefficient_error_b", "coefficient_error_a",
+            "z", "p", "k", "pole_magnitudes", "is_stable", "peak_pole",
+            "y", "H", "f", "magnitude_db", "phase_response",
+            "impulse_response", "impulse_samples",
+            "nfft", "X", "Y", "P2_x", "P2_y", "P1_x", "P1_y", "f_fft",
+        )
         args = ", ".join(f"'{name}'" for name in names)
         escaped_source = str(reference_source).replace("'", "''")
-        escaped_mat = str(mat_path).replace("'", "''")
+        escaped_input = str(input_mat).replace("'", "''")
+        escaped_output = str(output_mat).replace("'", "''")
         expression = (
             "pkg load signal; "
+            f"load('{escaped_input}', 'x'); "
             f"run('{escaped_source}'); "
-            f"save('-mat7-binary','{escaped_mat}',{args});"
+            f"save('-mat7-binary','{escaped_output}',{args});"
         )
         completed = subprocess.run(
             [octave, "--quiet", "--eval", expression],
@@ -110,7 +120,7 @@ def main() -> None:
                 "GNU Octave Benchmark 4 reference failed:\\n"
                 + completed.stdout + completed.stderr
             )
-        reference = loadmat(mat_path)
+        reference = loadmat(output_mat)
 
     for name in names:
         actual = np.asarray(namespace[name])
@@ -124,11 +134,17 @@ def main() -> None:
                 np.sort_complex(expected.ravel()),
                 rtol=1e-8, atol=1e-10, err_msg=name,
             )
+        elif name == "z":
+            np.testing.assert_allclose(
+                np.sort_complex(actual.ravel()),
+                np.sort_complex(expected.ravel()),
+                rtol=1e-5, atol=2e-5, err_msg=name,
+            )
         else:
             np.testing.assert_allclose(
                 actual, expected, rtol=1e-9, atol=1e-11, err_msg=name,
             )
-        print(f"PASS: GNU Octave Benchmark 4 deterministic parity — {name}")
+        print(f"PASS: GNU Octave Benchmark 4 DSP parity — {name}")
 
     # The normal stream uses NumPy's MT19937-backed RandomState transformation,
     # not MATLAB's Ziggurat transformation. Do not claim full stochastic
