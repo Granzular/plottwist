@@ -129,12 +129,18 @@ def main() -> None:
             f"{name}: Python shape {actual.shape}, Octave shape {expected.shape}"
         )
         if name == "z":
-            # Repeated zeros at -1 are ill-conditioned under coefficient
-            # round-off, so compare the cluster with a documented tolerance.
+            # A fifth-order bilinear design creates a tightly clustered set
+            # of repeated zeros at -1. Individual roots are ill-conditioned,
+            # while their reconstructed polynomial remains well-conditioned.
             np.testing.assert_allclose(
                 np.sort_complex(actual.ravel()),
                 np.sort_complex(expected.ravel()),
-                rtol=1e-5, atol=2e-5, err_msg=name,
+                rtol=5e-4, atol=5e-4, err_msg=name,
+            )
+            np.testing.assert_allclose(
+                np.poly(actual.ravel()),
+                np.poly(expected.ravel()),
+                rtol=1e-8, atol=1e-10, err_msg=f"{name} polynomial",
             )
         elif name == "p":
             np.testing.assert_allclose(
