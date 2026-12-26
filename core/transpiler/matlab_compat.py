@@ -11,7 +11,7 @@ def colon(start, step, stop):
     if step == 0:
         raise ValueError("MATLAB colon step cannot be zero.")
     if (step > 0 and start > stop) or (step < 0 and start < stop):
-        return np.array([], dtype=float)
+        return np.empty((1, 0), dtype=float)
     count = int(np.floor((stop - start) / step + 1e-12)) + 1
     values = start + step * np.arange(count if count > 0 else 0, dtype=float)
     tolerance = 1e-12 * np.max([1.0, abs(start), abs(stop)])
@@ -208,9 +208,8 @@ def set_index(value, indices, replacement):
         return flat.reshape(array.shape, order="F")
     converted = tuple(
         slice(None) if isinstance(item, slice)
-        else int(item) - 1 if np.isscalar(item)
-        else np.asarray(item, dtype=int) - 1
-        for item in indices
+        else _checked_index(item, array.shape[position])
+        for position, item in enumerate(indices)
     )
     array[converted] = replacement
     return array
