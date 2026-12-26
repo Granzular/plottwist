@@ -113,12 +113,6 @@ def _first_nonsingleton_axis(array):
     return next((axis for axis, length in enumerate(array.shape) if length != 1), 0)
 
 
-def butter(*args, **kwargs):
-    """Design a SciPy Butterworth filter and retain MATLAB row coefficients."""
-    numerator, denominator = signal.butter(*args, **kwargs)
-    return np.asarray(numerator).reshape(1, -1), np.asarray(denominator).reshape(1, -1)
-
-
 def filter(numerator, denominator, value):
     """MATLAB filter for the supported zero-state, first-nonsingleton cases."""
     array = np.asarray(value)
