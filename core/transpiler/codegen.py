@@ -28,11 +28,11 @@ class CodeGenerationResult:
 
 
 _FUNCTIONS = {
-    "butter": "signal.butter",
-    "filter": "signal.lfilter",
-    "freqz": "signal.freqz",
-    "fft": "np.fft.fft",
-    "ifft": "np.fft.ifft",
+    "butter": "_mt.butter",
+    "filter": "_mt.filter",
+    "freqz": "_mt.freqz",
+    "fft": "_mt.fft",
+    "ifft": "_mt.ifft",
     "sin": "np.sin",
     "cos": "np.cos",
     "abs": "np.abs",
