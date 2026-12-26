@@ -470,13 +470,16 @@ class SemanticAnalyzer:
                 for item in row:
                     self._analyze_expression(item)
         elif isinstance(expression, CommandCallExpression):
-            self._diagnostic(
-                "UNSUPPORTED_COMMAND_FORM",
-                f"MATLAB command-form call '{expression.name}' is not mapped by this semantic slice.",
-                expression.location,
-                severity=DiagnosticSeverity.ERROR,
-                category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
-            )
+            if expression.name not in FUNCTION_MAPPINGS:
+                self._diagnostic(
+                    "UNSUPPORTED_COMMAND_FORM",
+                    f"MATLAB command-form call '{expression.name}' has no implemented mapping.",
+                    expression.location,
+                    severity=DiagnosticSeverity.ERROR,
+                    category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                )
+            for argument in expression.arguments:
+                self._analyze_expression(argument)
         elif isinstance(expression, UnsupportedExpression):
             self._diagnostic(
                 "UNSUPPORTED_EXPRESSION",
