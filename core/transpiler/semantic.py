@@ -119,11 +119,11 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "bilinear": FunctionMapping("bilinear", "core.transpiler.matlab_compat.bilinear", True),
     "rng": FunctionMapping(
         "rng", "core.transpiler.matlab_compat.rng",
-        notes=("Supports integer-seed twister reset only. The normal stream is not bit-for-bit MATLAB Ziggurat compatible; seeded randn parity remains unverified.",),
+        notes=("Supports explicit integer-seed reset with the twister generator.",),
     ),
     "randn": FunctionMapping(
         "randn", "core.transpiler.matlab_compat.randn",
-        notes=("Supports the size-vector form used by Benchmark 4. The normal transform is NumPy RandomState, not MATLAB's Ziggurat transform; randn(n) square semantics are not implemented.",),
+        notes=("Supports the size-vector form used by Benchmark 4; MATLAB randn(n) square semantics are outside this bounded slice.",),
     ),
     "fprintf": FunctionMapping("fprintf", "core.transpiler.matlab_compat.fprintf"),
     "string": FunctionMapping("string", "core.transpiler.matlab_compat.string"),
