@@ -37,7 +37,7 @@ jobs:
       - name: Install GNU Octave reference runtime
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y octave
+          sudo apt-get install --no-install-recommends -y octave octave-signal
       - name: Compare generated Python against GNU Octave
         run: python scripts/test_octave_reference.py
       - name: Verify transpiler correctness regressions
