@@ -11,7 +11,8 @@ f_noise2 = 650;
 Omega_c = 2*fs*tan(pi*fc/fs);
 
 [ba, aa] = butter(filter_order, Omega_c, 's');
-[bz, az] = bilinear(ba, aa, fs);
+% Octave's bilinear API accepts the sample period T; MATLAB accepts fs.
+[bz, az] = bilinear(ba, aa, 1/fs);
 [b_ref, a_ref] = butter(filter_order, fc/(fs/2), 'low');
 coefficient_error_b = max(abs(bz - b_ref));
 coefficient_error_a = max(abs(az - a_ref));
