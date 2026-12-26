@@ -123,7 +123,7 @@ class PythonGenerator:
             elif isinstance(statement, ForStatement):
                 if not isinstance(statement.iterable, RangeExpression):
                     raise ValueError("Only MATLAB colon ranges are supported as for-loop iterables.")
-                output.append(f"{pad}for {statement.variable.value} in {self._expr(statement.iterable)}:")
+                output.append(f"{pad}for {statement.variable.value} in np.asarray({self._expr(statement.iterable)}).flat:")
                 nested = self._statements(statement.body, indent + 1)
                 output.extend(nested or [pad + "    pass"])
             elif isinstance(statement, UnsupportedStatement):
