@@ -13,7 +13,9 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
 
         self.assertTrue(result["success"], result["error"])
         self.assertEqual(result["stage"], "complete")
-        self.assertIn("from core.transpiler import matlab_compat", result["python_code"])
+        self.assertNotIn("core.transpiler", result["python_code"])
+        self.assertNotIn("_mt.", result["python_code"])
+        self.assertIn("import numpy as np", result["python_code"])
         self.assertEqual(result["figures"], [])
 
     def test_indexing_and_colon_adaptations_are_not_user_warnings(self):
