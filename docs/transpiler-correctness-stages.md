@@ -220,8 +220,10 @@ NumPy's, not MATLAB's. The CI probe confirms that neither NumPy's legacy
 matches GNU Octave's `rng(42,'twister'); randn(...)` sequence.
 
 MathWorks documents the CPU `mt19937ar` stream's default normal transform as
-Ziggurat. Matching that exact stream cannot be inferred from the name
-"MT19937" alone; the normal transformation and state consumption matter.
+Ziggurat ([MathWorks random-stream documentation](https://www.mathworks.com/help/matlab/math/creating-and-controlling-a-random-number-stream.html)).
+Matching that exact stream cannot be inferred from the name "MT19937" alone;
+the seed initialization, normal transformation and state consumption matter.
+The GNU Octave probe is diagnostic only and is not a MathWorks RNG oracle.
 No proprietary MathWorks implementation has been copied or reverse-engineered.
 A MathWorks-produced reference vector is still required to validate exact
 seeded `randn` equivalence. Until that is available, generated noise and any
