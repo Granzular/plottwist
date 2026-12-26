@@ -204,3 +204,18 @@ compatibility. The current fixture also does not exercise the signal package,
 filter design, `filter`, `freqz`, `tf2zp`, plotting or Benchmark 4 end-to-end.
 Those require a separately scoped reference suite with Octave's signal package
 and explicit option/axis contracts.
+
+
+### Octave reference workflow result
+
+The expanded isolated workflow completed successfully on code commit
+`e31691f569f96c0a00db6809e1771069fb230ed6`:
+[GitHub Actions run 102](https://github.com/Granzular/plottwist/actions/runs/51929989425).
+
+All parser, adapter, semantic, code-generation, GNU Octave reference parity
+and correctness regression steps completed successfully. GNU Octave was
+installed in the runner, the original MATLAB-compatible source fixture was
+executed, the generated Python was executed, and all 14 named outputs passed
+shape and numerical comparisons. This validates only the explicit fixture
+cases listed above; it does not close the remaining DSP/reference-coverage
+gaps.
