@@ -20,7 +20,6 @@ coefficient_error_a = max(abs(az - a_ref));
 [z, p, k] = tf2zp(bz, az);
 pole_magnitudes = abs(p);
 is_stable = all(pole_magnitudes < 1);
-peak_pole = max(pole_magnitudes);
 
 y = filter(bz, az, x);
 [H, f] = freqz(bz, az, 2048, fs);
