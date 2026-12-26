@@ -42,9 +42,9 @@ z = ifft(X);
     code, analysis = compile_source(source)
     namespace = {}
     exec(compile(code, "<generated-matlab>", "exec"), namespace)
-    assert np.asarray(namespace["t"]).shape == (1000,)
-    assert np.asarray(namespace["x"]).shape == (1000,)
-    assert np.asarray(namespace["y"]).shape == (1000,)
+    assert np.asarray(namespace["t"]).shape == (1, 1000)
+    assert np.asarray(namespace["x"]).shape == (1, 1000)
+    assert np.asarray(namespace["y"]).shape == (1, 1000)
     assert np.asarray(namespace["H"]).shape == (256,)
     assert np.asarray(namespace["f"]).shape == (256,)
     assert np.allclose(namespace["z"], namespace["x"], atol=1e-10)
@@ -84,7 +84,7 @@ is_stable = all(abs(p) < 1);
     assert matlab_compat.mtimes(2, 3) == 6
     assert np.array_equal(matlab_compat.mtimes([[1, 2]], [[3], [4]]), [[11]])
     assert matlab_compat.mpower([[1, 1], [0, 1]], 2).tolist() == [[1, 2], [0, 1]]
-    assert np.allclose(matlab_compat.colon(0, 0.1, 0.3), [0, 0.1, 0.2, 0.3])
+    assert np.allclose(matlab_compat.colon(0, 0.1, 0.3), [[0, 0.1, 0.2, 0.3]])
     assert matlab_compat.length(np.zeros((3, 5))) == 5
     assert matlab_compat.size(np.zeros((3, 5)), 2) == 5
     assert matlab_compat.nextpow2(9) == 4
@@ -118,6 +118,22 @@ y = x(2:end-1);
     failed = generate_python(analyze_script(MissHitAdapter().adapt(tree)))
     assert not failed.success and "Contextual MATLAB end" in failed.error
     print("PASS: contextual end indexing remains an explicit error")
+
+    # MATLAB distinguishes row and column vectors. NumPy's 1-D transpose
+    # does not; the compatibility layer must preserve the MATLAB distinction.
+    row = np.array([[1, 2, 3]])
+    column = matlab_compat.transpose(row)
+    assert column.shape == (3, 1)
+    assert matlab_compat.transpose(column).shape == (1, 3)
+    assert matlab_compat.ctranspose(np.array([1 + 2j])).shape == (1, 1)
+    try:
+        matlab_compat.index(row, (0,))
+    except IndexError:
+        pass
+    else:
+        raise AssertionError("MATLAB index zero must be rejected")
+    print("PASS: row/column orientation, transpose and one-based bounds")
+
 
 
 if __name__ == "__main__":
