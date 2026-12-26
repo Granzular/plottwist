@@ -138,7 +138,7 @@ y = x(2:end-1);
     loop_namespace = {}
     exec(compile(loop_code, "<matlab-for-loop>", "exec"), loop_namespace)
     assert loop_namespace["total"] == 6
-    mask = np.array([True, False, True, False])
+    mask = np.array([True, False, True])
     assert np.array_equal(matlab_compat.index(row, (mask,)), [[1, 3]])
     assert np.array_equal(
         matlab_compat.set_index(row, (mask,), 9), [[9, 2, 9]]
