@@ -267,10 +267,9 @@ All workflow steps passed:
 - Five generated figures and 28 deterministic DSP outputs compared with
   GNU Octave using the exact same input vector.
 
-The Benchmark 4 harness passes. The workflow explicitly reports the remaining
-seeded `randn` sequence limitation; it does not silently count that as exact
-MATLAB numerical parity. The subsequent documentation-only update records the
-MathWorks reference requirement.
+The Benchmark 4 harness passes. The RNG semantic tests separately verify
+reproducibility and statistical behaviour within the pinned Plottwist runtime.
+The acceptance criteria do not require MATLAB's exact seeded sequence.
 
 ## Architectural decisions and boundaries
 
