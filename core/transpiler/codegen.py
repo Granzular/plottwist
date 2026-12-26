@@ -37,7 +37,7 @@ _FUNCTIONS = {
     "cos": "np.cos",
     "abs": "np.abs",
     "angle": "np.angle",
-    "unwrap": "np.unwrap",
+    "unwrap": "_mt.unwrap",
     "log10": "np.log10",
     "tf2zp": "_mt.tf2zp",
     "impz": "_mt.impz",
