@@ -70,9 +70,6 @@ def _token_location(node: Any) -> SourceLocation | None:
             if isinstance(line, int) and isinstance(column, int):
                 return SourceLocation(line=line, column=column)
 
-    # Wrapper nodes such as Function_Call and Naked_Expression_Statement may
-    # not own a token. Resolve their location from the first source-ordered
-    # child rather than returning a missing location.
     for child in _iter_ast_children(node):
         location = _token_location(child)
         if location is not None:
@@ -98,9 +95,6 @@ def _sequence(node: Any) -> tuple[Any, ...]:
         items = attributes.get(preferred)
         if isinstance(items, (list, tuple)):
             return tuple(items)
-    # MISS_HIT uses different list-field names for statement sequences and
-    # expression containers. Select the direct AST-child list without ever
-    # following n_parent back into the enclosing tree.
     for name, value in attributes.items():
         if name == "n_parent":
             continue
@@ -167,15 +161,11 @@ class MissHitAdapter:
                 location=location,
             )
         if kind == "Compound_Assignment_Statement":
-            targets = getattr(node, "l_lhs", None)
-            if targets is None:
-                target = getattr(node, "n_lhs", None)
-                targets = (target,) if target is not None else ()
-            return Assignment(
-                targets=tuple(self._expression(target) for target in targets),
-                value=self._expression(node.n_rhs),
-                location=location,
-            )
+            # The pinned parser's compound-assignment node is not yet mapped
+            # to an explicit IR operator. Treating A += B as A = B would drop
+            # the read/modify/write semantics, so reject it until the exact
+            # operator token and target evaluation rules are modelled.
+            return self._unsupported(node, expression=False)
         if kind == "Naked_Expression_Statement":
             children = tuple(_iter_ast_children(node))
             if children:
@@ -268,6 +258,5 @@ class MissHitAdapter:
         if kind == "Reshape":
             return ColonExpression(location)
 
-        # Parenthesized expressions can be represented by wrapper nodes. Do
-        # not discard an unknown wrapper's semantics; report it explicitly.
         return self._unsupported(node, expression=True)
+)
