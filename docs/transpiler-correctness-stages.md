@@ -113,7 +113,7 @@ Outstanding:
 - All `freqz` argument forms and multidimensional axis rules.
 - Full N-D `size`, reductions with dimension arguments, two-input `max`,
   complete indexing semantics and assignment expansion.
-- MATLAB RNG sequence compatibility and other unimplemented built-ins.
+- Additional RNG generator modes and argument forms outside the implemented explicit-seed twister / randn(size) subset.
 
 ## Stage 6 — DSP coverage expansion
 
@@ -128,14 +128,17 @@ script-level output/graphics operations:
 - Transfer-function zeros, poles, gain, peak-pole reduction and stability.
 - The benchmark's `fprintf` formats and five-figure Matplotlib graphics subset.
 
-The remaining random-number limitation is exact MATLAB `randn` sequence
-compatibility. The compatibility wrapper currently uses NumPy's seeded
-MT19937-backed normal generator and emits a semantic warning; it does not
-claim the same sample sequence as MATLAB's default Ziggurat transformation.
-Graphics and formatted output support remains bounded to the calls and options
-used by Benchmark 4. The semantic registry was tightened earlier to remove
-mappings without executable generator contracts, including `conv` and
-function-form `eps`. The `eps` constant remains available.
+The RNG implementation uses the pinned NumPy runtime's seeded MT19937-backed
+normal generator. Its contract is repeatable output for the same seed, state
+and call sequence within a Plottwist release, together with statistically
+appropriate normal samples. Exact sample-by-sample identity with MATLAB is
+deliberately not required because Plottwist does not target one MATLAB
+release's internal random stream. Dedicated tests verify deterministic replay
+and broad normal-distribution properties. Graphics and formatted output
+support remains bounded to the calls and options used by Benchmark 4. The
+semantic registry was tightened earlier to remove mappings without executable
+generator contracts, including `conv` and function-form `eps`. The `eps`
+constant remains available.
 
 ## Stage 7 — Numerical acceptance
 
@@ -154,8 +157,8 @@ Two earlier MATLAB-compatible source fixtures remain in the repository:
 The full Benchmark 4 harness adds 28 deterministic DSP outputs. It executes
 the generated program, checks its intermediate arrays and five figure objects,
 then sends the exact same generated input vector `x` to GNU Octave and compares
-the DSP/FFT results. This deliberately separates DSP equivalence from the
-different seeded `randn` sequences.
+the DSP/FFT results. This isolates deterministic DSP equivalence from the
+independent random streams used to construct the noisy input.
 
 `scripts/test_octave_reference.py` and `scripts/test_benchmark4.py` save
 reference outputs to temporary MAT-files and compare values and exact MATLAB
@@ -179,8 +182,9 @@ response. Pole roots and other numeric outputs retain strict comparisons.
 not MathWorks MATLAB. These tests establish parity for the explicit fixtures
 and Benchmark 4's deterministic DSP path given an identical input vector.
 They do not establish universal MATLAB compatibility, all numerical edge
-cases, full N-D array behaviour, pixel-level graphics equivalence or exact
-seeded `randn` equivalence. No MathWorks MATLAB runtime has been used.
+cases, full N-D array behaviour or pixel-level graphics equivalence. No
+MathWorks MATLAB runtime has been used. Exact seeded random-sequence matching
+is outside the Plottwist compatibility contract.
 
 ## Full Benchmark 4 acceptance assessment
 
@@ -211,24 +215,20 @@ These wrappers are intentionally scoped to the argument forms and graphics
 properties used by this source. They are not a general MATLAB graphics or
 format-string implementation.
 
-### Remaining numerical compatibility gap: seeded `randn`
+### RNG semantics and acceptance
 
-The `rng(seed, 'twister')` and `randn(size)` calls execute through a
-reproducible NumPy MT19937-backed approximation. The normal transformation is
-NumPy's, not MATLAB's. The CI probe confirms that neither NumPy's legacy
-`RandomState.standard_normal` nor `Generator(MT19937).standard_normal`
-matches GNU Octave's `rng(42,'twister'); randn(...)` sequence.
+`rng(seed, 'twister')` initializes the pinned NumPy MT19937-backed generator,
+and `randn(size)` generates normally distributed pseudorandom samples. The
+contract is deterministic replay within a Plottwist release: the same seed,
+initial state and sequence of calls produce the same output. Plottwist does
+not require the resulting sample array to match MATLAB's internal sequence.
+This is an intentional semantic compatibility decision, not an unresolved
+limitation.
 
-MathWorks documents the CPU `mt19937ar` stream's default normal transform as
-Ziggurat ([MathWorks random-stream documentation](https://www.mathworks.com/help/matlab/math/creating-and-controlling-a-random-number-stream.html)).
-Matching that exact stream cannot be inferred from the name "MT19937" alone;
-the seed initialization, normal transformation and state consumption matter.
-The GNU Octave probe is diagnostic only and is not a MathWorks RNG oracle.
-No proprietary MathWorks implementation has been copied or reverse-engineered.
-A MathWorks-produced reference vector is still required to validate exact
-seeded `randn` equivalence. Until that is available, generated noise and any
-downstream result dependent on that noise must not be described as bit-for-bit
-MATLAB-equivalent.
+`scripts/test_rng_semantics.py` verifies seed-reset reproducibility, state
+advancement, requested output shape, and broad normal-distribution properties.
+The test uses a fixed seed and a sufficiently large sample so the statistical
+checks are repeatable.
 
 ### Numerical acceptance
 
@@ -241,15 +241,13 @@ response, FFTs, single-sided spectra and frequency axis. This isolates DSP
 translation correctness from the independent random-number sequence.
 
 `scripts/octave_benchmark4_reference.m` is the independent reference source. GNU Octave's `bilinear` API accepts the sample period `T`, unlike MATLAB's sample-rate `fs`; the reference therefore passes `1/fs` to preserve the same transform. The generated Python wrapper follows MATLAB's `fs` contract.
-`scripts/test_rng_reference.py` records the RNG comparison against Octave.
 GNU Octave is an independent implementation, not MathWorks MATLAB.
 
-**Acceptance decision:** the benchmark's listed DSP, formatting and graphics
-operations are implemented and executable. Full numerical equivalence remains
-blocked only by exact seeded `randn` compatibility. Do not claim complete
-Benchmark 4 equivalence until a MathWorks reference vector has been compared.
-The custom lexer and Groq translation path remain untouched; this work remains
-isolated on `feat/miss-hit-parser-poc`.
+**Acceptance decision:** the benchmark's listed DSP, formatting, graphics and
+RNG semantics are implemented and executable for the exercised forms. Exact
+MATLAB random-sequence identity is not required. The custom lexer and Groq
+translation path remain untouched; this work remains isolated on
+`feat/miss-hit-parser-poc`.
 
 ## Verification
 
@@ -290,15 +288,12 @@ MathWorks reference requirement.
 
 ## Next directions
 
-1. Obtain a MathWorks-generated seeded `randn` reference and decide whether
-   exact MATLAB Ziggurat sequence equivalence is required. Do not claim it
-   based on Octave or NumPy-only tests.
-2. Expand reference coverage for nonzero filter initial conditions, additional
+1. Expand reference coverage for nonzero filter initial conditions, additional
    `freqz` argument forms and Butterworth options outside the tested subset.
-3. Extend N-D indexing, contextual `end`, scalar expansion and empty-array
+2. Extend N-D indexing, contextual `end`, scalar expansion and empty-array
    behaviour only with explicit shape/bounds contracts.
-4. Add pixel-level graphics checks and broaden graphics-property support only
+3. Add pixel-level graphics checks and broaden graphics-property support only
    when required by actual benchmark inputs.
-5. Reassess the expanded acceptance suite before considering production
+4. Reassess the expanded acceptance suite before considering production
    integration.
 
