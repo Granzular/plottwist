@@ -113,15 +113,19 @@ x(2) = 99;
     assert np.array_equal(index_namespace["x"], [[10, 99, 30, 40]])
     print("PASS: 1-based scalar, range and colon indexing plus indexed assignment")
 
-    unsupported = """
-x = [10 20 30];
+    contextual_end = """
+x = [10 20 30 40];
 y = x(2:end-1);
+x(2:end-1) = 99;
 """
-    tree, _ = assert_parses(unsupported, "unsupported_end_index.m")
-    from core.transpiler.semantic import analyze_script
-    failed = generate_python(analyze_script(MissHitAdapter().adapt(tree)))
-    assert not failed.success and "Contextual MATLAB end" in failed.error
-    print("PASS: contextual end indexing remains an explicit error")
+    end_code, _ = compile_source(contextual_end)
+    end_namespace = {}
+    exec(compile(end_code, "<matlab-contextual-end>", "exec"), end_namespace)
+    assert np.array_equal(end_namespace["y"], [[20, 30]])
+    assert np.array_equal(end_namespace["x"], [[10, 99, 99, 40]])
+    assert matlab_compat.end_index(np.zeros((3, 4, 5)), 2, 2) == 20
+    assert matlab_compat.end_index(np.zeros((3, 4, 5)), 2, 3) == 4
+    print("PASS: contextual end indexing in ranges and indexed assignment")
 
     # MATLAB distinguishes row and column vectors. NumPy's 1-D transpose
     # does not; the compatibility layer must preserve the MATLAB distinction.
