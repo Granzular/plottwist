@@ -1,5 +1,7 @@
 # MISS_HIT parser proof of concept
 
+> **Current status:** The phase-by-phase sections below preserve the history of the POC as it evolved. For the authoritative current implementation, test evidence, supported subset, limitations and next steps, see [transpiler-correctness-stages.md](transpiler-correctness-stages.md). Later correctness work supersedes earlier phase snapshots where they differ.
+
 ## Purpose
 
 Verify whether the published `miss-hit-core==0.9.44` release can serve as
@@ -565,34 +567,22 @@ The generator and compatibility module now support a deliberately bounded indexi
 - Simple one-dimensional indexed assignment.
 - MATLAB column-major linear indexing for the one-index vector cases covered by tests.
 
-Contextual `end` remains unsupported and is rejected explicitly rather than emitted as an unresolved Python name. Logical indexing, arbitrary index vectors, full multidimensional linear-index semantics and shape/orientation edge cases remain outside this increment. The code-generation regression test checks scalar reads, range reads, full-colon reads and a scalar indexed write.
+Contextual `end` remains unsupported and is rejected explicitly rather than emitted as an unresolved Python name. Bounded logical-mask selection and assignment are now supported for one-index vector cases. Arbitrary numeric index vectors, full multidimensional linear-index semantics and general shape/orientation edge cases remain outside this increment.
 
 
-## Correctness stages 1–7 follow-up
+## Current correctness status
 
-The current correctness pass and its verification record are maintained in
-[transpiler-correctness-stages.md](transpiler-correctness-stages.md). That
-document records the implemented fixes, test evidence, bounded support
-contracts, unresolved MATLAB-compatibility gaps, architectural decisions and
-next steps.
+The authoritative current report is
+[transpiler-correctness-stages.md](transpiler-correctness-stages.md). It
+documents the seven-stage correctness pass, including:
+- MATLAB row/column orientation, indexing and compatibility helpers.
+- Semantic/generator mapping consistency and AST adapter corrections.
+- GNU Octave core-language and signal-package reference fixtures.
+- Exact tested scope, numerical tolerances, unsupported constructs and next
+  implementation directions.
 
-The isolated POC workflow passed on
-[run 96](https://github.com/Granzular/plottwist/actions/runs/51928453791).
-This does not establish complete MATLAB equivalence or production readiness.
-
-The independent GNU Octave numerical reference fixture is now part of the
-isolated workflow. The expanded suite passed on
-[run 102](https://github.com/Granzular/plottwist/actions/runs/51929989425),
-including all 14 output comparisons. See
-[transpiler-correctness-stages.md](transpiler-correctness-stages.md) for the
-fixture scope and explicit evidence limitations.
-
-The Octave reference suite now includes both core-language and DSP fixtures.
-The successful
-[workflow run 126](https://github.com/Granzular/plottwist/actions/runs/51930728235)
-compared 31 named outputs: 14 core-language outputs and 17 DSP outputs.
-The tested DSP slice includes Butterworth design, row/column filtering,
-frequency response, FFT/IFFT, impulse response, transfer-function roots and
-stability reductions. See
-[transpiler-correctness-stages.md](transpiler-correctness-stages.md) for
-tolerances, scope and the GNU Octave versus MATLAB evidence boundary.
+The latest successful executable verification is
+[GitHub Actions run 126](https://github.com/Granzular/plottwist/actions/runs/51930728235),
+which compared 31 outputs (14 core-language and 17 DSP outputs) against GNU
+Octave. This remains a bounded POC result, not full MATLAB conformance or
+production readiness.
