@@ -86,6 +86,15 @@ end
     assert assignments[0].location is not None
     assert assignments[0].location.line == 2
     print("PASS: AST-to-IR structure and source locations")
+    command_tree, _ = assert_parses("clear; clc; close all;", "zero_arg_commands.m")
+    command_script = MissHitAdapter().adapt(command_tree, "zero_arg_commands.m")
+    command_names = [
+        item.expression.name
+        for item in command_script.statements
+        if isinstance(item, ExpressionStatement)
+        and isinstance(item.expression, CommandCallExpression)
+    ]
+    assert command_names == ["clear", "clc", "close"], command_names
     print("PASS: command-form calls remain distinct from parenthesized references")
     print("PASS: conjugate and nonconjugate transpose remain distinct")
     print("PASS: matrix and element-wise operators remain distinct")
