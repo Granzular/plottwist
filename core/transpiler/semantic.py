@@ -137,7 +137,7 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "cos": FunctionMapping("cos", "numpy.cos"),
     "abs": FunctionMapping("abs", "numpy.abs"),
     "angle": FunctionMapping("angle", "numpy.angle"),
-    "unwrap": FunctionMapping("unwrap", "numpy.unwrap"),
+    "unwrap": FunctionMapping("unwrap", "core.transpiler.matlab_compat.unwrap"),
     "log10": FunctionMapping("log10", "numpy.log10"),
     "tf2zp": FunctionMapping(
         "tf2zp", "core.transpiler.matlab_compat.tf2zp", True,
