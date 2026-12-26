@@ -137,7 +137,7 @@ def filter(numerator, denominator, value):
 
 def freqz(numerator, denominator, worN=512, fs=2 * np.pi):
     """MATLAB-style column outputs for the supported freqz argument forms."""
-    response, frequency = signal.freqz(
+    frequency, response = signal.freqz(
         np.asarray(numerator).reshape(-1),
         np.asarray(denominator).reshape(-1),
         worN=worN,
