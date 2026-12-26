@@ -131,10 +131,11 @@ const path = require('node:path');
             const style = selector => getComputedStyle(document.querySelector(selector));
             return {
                 background: style('body').backgroundColor, text: style('body').color,
-                sans: style('body').fontFamily, serif: style('h1').fontFamily,
-                mono: style('#matlab-code').fontFamily, accent: style('h1').color,
-                wordmarkSize: style('h1').fontSize, wordmarkWeight: style('h1').fontWeight,
-                headingSize: style('h2').fontSize, headingWeight: style('h2').fontWeight,
+                sans: style('body').fontFamily,
+                mono: style('#matlab-code').fontFamily,
+                headingSize: style('#source-heading').fontSize,
+                headingWeight: style('#source-heading').fontWeight,
+                headingFamily: style('#source-heading').fontFamily,
                 codeSize: style('#matlab-code').fontSize, codeHeight: style('#matlab-code').lineHeight,
                 pythonSize: style('#python-code').fontSize,
                 label: document.querySelector('#matlab-code').labels[0].textContent,
@@ -143,12 +144,9 @@ const path = require('node:path');
         })()`);
         assert.equal(identity.background, 'rgb(250, 250, 248)');
         assert.equal(identity.text, 'rgb(34, 42, 36)');
-        assert.equal(identity.accent, 'rgb(49, 84, 63)');
         assert.ok(identity.sans.includes('Segoe UI'));
-        assert.ok(identity.serif.includes('Georgia'));
+        assert.ok(identity.headingFamily.includes('Segoe UI'));
         assert.ok(identity.mono.includes('Consolas'));
-        assert.equal(identity.wordmarkSize, '48px');
-        assert.equal(identity.wordmarkWeight, '600');
         assert.equal(identity.headingSize, '16px');
         assert.equal(identity.headingWeight, '600');
         assert.equal(identity.codeSize, '14px');
