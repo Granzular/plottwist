@@ -176,9 +176,12 @@ class MissHitAdapter:
         if kind == "Naked_Expression_Statement":
             children = tuple(_iter_ast_children(node))
             if children:
-                return ExpressionStatement(
-                    self._expression(children[0]), location
-                )
+                expression = self._expression(children[0])
+                if isinstance(expression, Name) and expression.value in {"clear", "clc"}:
+                    # Zero-argument MATLAB workspace/command-window commands
+                    # can appear as naked identifiers terminated by semicolons.
+                    expression = CommandCallExpression(expression.value, (), location)
+                return ExpressionStatement(expression, location)
             return self._unsupported(node, expression=False)
         if kind == "If_Statement":
             branches: list[ConditionalBranch] = []
