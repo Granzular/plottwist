@@ -102,6 +102,58 @@ def main() -> None:
         "matrix, orientation, indexing and operator fixture."
     )
 
+    dsp_source_path = ROOT / "scripts" / "octave_dsp_reference_source.m"
+    dsp_source = dsp_source_path.read_text(encoding="utf-8")
+    dsp_generated, _ = compile_source(dsp_source)
+    dsp_namespace: dict[str, object] = {}
+    exec(compile(dsp_generated, "<octave-dsp-reference>", "exec"), dsp_namespace)
+    dsp_variables = (
+        "b", "a", "filtered_signal", "frequency_response",
+        "frequency_axis", "spectrum", "reconstructed_signal",
+        "impulse_response", "impulse_samples",
+    )
+    with tempfile.TemporaryDirectory(prefix="plottwist-octave-dsp-") as directory:
+        dsp_mat_path = Path(directory) / "octave-dsp-reference.mat"
+        dsp_variable_args = ", ".join(f"'{name}'" for name in dsp_variables)
+        expression = (
+            "pkg load signal; "
+            f"run('{octave_quote(str(dsp_source_path))}'); "
+            f"save('-mat7-binary','{octave_quote(str(dsp_mat_path))}',{dsp_variable_args});"
+        )
+        completed = subprocess.run(
+            [octave, "--quiet", "--eval", expression],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if completed.returncode:
+            raise RuntimeError(
+                "GNU Octave signal reference execution failed:\\n"
+                + completed.stdout + completed.stderr
+            )
+        if not dsp_mat_path.is_file():
+            raise RuntimeError("GNU Octave did not create its DSP reference MAT-file.")
+        dsp_reference = loadmat(dsp_mat_path)
+
+    for name in dsp_variables:
+        expected = np.asarray(dsp_reference[name])
+        actual = np.asarray(dsp_namespace[name])
+        if expected.shape != actual.shape:
+            raise AssertionError(
+                f"DSP {name}: shape mismatch; Octave={expected.shape}, Python={actual.shape}"
+            )
+        np.testing.assert_allclose(
+            actual, expected, rtol=1e-9, atol=1e-11, equal_nan=True,
+            err_msg=f"DSP {name}",
+        )
+        print(f"PASS: Octave DSP reference parity — {name} {expected.shape}")
+
+    print(
+        f"PASS: {len(dsp_variables)} DSP outputs match GNU Octave signal-package "
+        "references for Butterworth design, filtering, frequency response, FFT/IFFT and impulse response."
+    )
+
 
 if __name__ == "__main__":
     main()
