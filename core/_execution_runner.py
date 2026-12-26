@@ -47,6 +47,9 @@ def main():
 
         total_bytes = 0
         for index, figure in enumerate(figures, start=1):
+            # Apply the same final layout to figures from every translation engine.
+            # This happens after all source plotting commands and before PNG capture.
+            figure.tight_layout()
             width, height = figure.get_size_inches() * figure.dpi
             if width * height > 4_000_000:
                 raise RuntimeError('A figure exceeds the 4-million-pixel rendering limit.')
