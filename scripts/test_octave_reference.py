@@ -144,18 +144,21 @@ def main() -> None:
             raise AssertionError(
                 f"DSP {name}: shape mismatch; Octave={expected.shape}, Python={actual.shape}"
             )
-        if name == "z_roots":
+        if name in {"z_roots", "p_roots"}:
+            # Root order is not part of the transfer-function contract.
             # Repeated zeros at -1 are ill-conditioned: tiny coefficient
             # round-off can split a triple root into a nearby complex cluster.
-            # Compare the root cluster with a tolerance appropriate to that
-            # conditioning; all other DSP outputs retain the strict tolerance.
+            # Poles remain under the strict numerical tolerance.
+            root_rtol, root_atol = (
+                (1e-5, 2e-5) if name == "z_roots" else (1e-9, 1e-11)
+            )
             np.testing.assert_allclose(
                 np.sort_complex(actual.ravel()),
                 np.sort_complex(expected.ravel()),
-                rtol=1e-5,
-                atol=2e-5,
+                rtol=root_rtol,
+                atol=root_atol,
                 equal_nan=True,
-                err_msg=f"DSP {name} (repeated-root cluster)",
+                err_msg=f"DSP {name}",
             )
         else:
             np.testing.assert_allclose(
