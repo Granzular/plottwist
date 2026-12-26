@@ -171,8 +171,9 @@ cluster is more ill-conditioned: individual roots use `rtol=5e-4` and
 `atol=5e-4`, while the polynomial reconstructed from those roots is also
 compared at `rtol=1e-8` and `atol=1e-10`. Deep stopband
 `magnitude_db` bins use `rtol=1e-7` and `atol=2e-5` dB because the
-response is close to the floating-point floor. Pole roots and other numeric
-outputs retain strict comparisons.
+response is close to the floating-point floor. Phase is compared only where
+both responses exceed -120 dB; phase is not numerically meaningful at near-zero
+response. Pole roots and other numeric outputs retain strict comparisons.
 
 **Evidence boundary:** GNU Octave is an independent implementation of MATLAB,
 not MathWorks MATLAB. These tests establish parity for the explicit fixtures
