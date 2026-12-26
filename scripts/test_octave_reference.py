@@ -1,0 +1,107 @@
+"""Compare generated Python outputs against an independent GNU Octave run.
+
+This is an integration-level numerical oracle for the deliberately bounded
+MATLAB syntax fixture in octave_reference_source.m. Octave executes the
+original source; the native transpiler executes generated Python. scipy.io
+reads Octave's MAT-file without altering array dimensions.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import numpy as np
+from scipy.io import loadmat
+
+from test_codegen import compile_source
+
+
+VARIABLES = (
+    "row",
+    "column",
+    "matrix",
+    "row_transposed",
+    "column_transposed",
+    "matrix_transposed",
+    "matrix_nonconjugate_transposed",
+    "linear_column",
+    "selected_row",
+    "colon_values",
+    "elementwise_product",
+    "left_division",
+    "logical_mask",
+    "logical_selection",
+)
+
+
+def octave_quote(value: str) -> str:
+    return value.replace("'", "''")
+
+
+def main() -> None:
+    octave = shutil.which("octave-cli") or shutil.which("octave")
+    if not octave:
+        raise RuntimeError("GNU Octave is required for independent reference testing.")
+
+    source_path = ROOT / "scripts" / "octave_reference_source.m"
+    source = source_path.read_text(encoding="utf-8")
+    generated, _ = compile_source(source)
+    namespace: dict[str, object] = {}
+    exec(compile(generated, "<octave-reference-fixture>", "exec"), namespace)
+
+    with tempfile.TemporaryDirectory(prefix="plottwist-octave-") as directory:
+        mat_path = Path(directory) / "octave-reference.mat"
+        variable_args = ", ".join(f"'{name}'" for name in VARIABLES)
+        expression = (
+            f"run('{octave_quote(str(source_path))}'); "
+            f"save('-mat7-binary','{octave_quote(str(mat_path))}',{variable_args});"
+        )
+        completed = subprocess.run(
+            [octave, "--quiet", "--eval", expression],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if completed.returncode:
+            raise RuntimeError(
+                "GNU Octave reference execution failed:\\n"
+                + completed.stdout + completed.stderr
+            )
+        if not mat_path.is_file():
+            raise RuntimeError("GNU Octave did not create its reference MAT-file.")
+        reference = loadmat(mat_path)
+
+    for name in VARIABLES:
+        if name not in namespace:
+            raise AssertionError(f"Generated Python did not define {name!r}.")
+        expected = np.asarray(reference[name])
+        actual = np.asarray(namespace[name])
+        if expected.shape != actual.shape:
+            raise AssertionError(
+                f"{name}: shape mismatch; Octave={expected.shape}, Python={actual.shape}"
+            )
+        if expected.dtype.kind in "biu" and actual.dtype.kind in "biu":
+            np.testing.assert_array_equal(actual, expected, err_msg=name)
+        else:
+            np.testing.assert_allclose(
+                actual, expected, rtol=1e-12, atol=1e-12, equal_nan=True,
+                err_msg=name,
+            )
+        print(f"PASS: Octave reference parity — {name} {expected.shape}")
+
+    print(
+        f"PASS: {len(VARIABLES)} outputs match GNU Octave for the bounded "
+        "matrix, orientation, indexing and operator fixture."
+    )
+
+
+if __name__ == "__main__":
+    main()
