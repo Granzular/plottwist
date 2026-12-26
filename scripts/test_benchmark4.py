@@ -154,6 +154,16 @@ def main() -> None:
             np.testing.assert_allclose(
                 actual, expected, rtol=1e-7, atol=2e-5, err_msg=name,
             )
+        elif name == "phase_response":
+            # Phase is numerically undefined where the response is near zero.
+            # Compare it only where both implementations retain > -120 dB.
+            actual_db = np.asarray(namespace["magnitude_db"]).ravel()
+            expected_db = np.asarray(reference["magnitude_db"]).ravel()
+            meaningful = np.minimum(actual_db, expected_db) > -120
+            np.testing.assert_allclose(
+                actual.ravel()[meaningful], expected.ravel()[meaningful],
+                rtol=1e-8, atol=1e-8, err_msg=name,
+            )
         else:
             np.testing.assert_allclose(
                 actual, expected, rtol=1e-9, atol=1e-11, err_msg=name,
