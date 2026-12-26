@@ -1,7 +1,7 @@
 # Selectable translation engines
 
 **Branch:** `feat/miss-hit-parser-poc`  
-**Status:** Integrated for local branch testing; not merged and not enabled in production.
+**Status:** Experimental; integrated for local branch testing, not merged and not enabled in production.
 
 ## Scope
 
@@ -9,8 +9,7 @@ The workspace exposes a temporary engine selector beside the MATLAB source
 editor. Each run uses one of two translation engines:
 
 - **Groq** — the existing provider-backed translator. It remains the default.
-- **Native** — the MISS_HIT parser, Plottwist IR, semantic analysis and Python
-  code generator developed in the POC.
+- **Transpiler (Experimental)** — the bounded native engine using the MISS_HIT parser, Plottwist IR, semantic analysis and Python code generator. It is not a general MATLAB implementation and is not production-ready.
 
 The selection is held in the current page only. It is not saved with a
 workspace, written to the database, or remembered across page reloads.
@@ -21,7 +20,7 @@ Both engines converge on the existing workflow after translation:
 
 `request -> engine selection -> translation -> Python validation/execution -> artifacts -> results/exports`
 
-The native engine returns the same translation result fields as Groq:
+The experimental native engine returns the same translation result fields as Groq:
 `success`, `python_code`, `warnings`, and `error`. It does not introduce
 a second execution service, artifact format, or export path. The Groq
 translation implementation and provider settings are unchanged.
@@ -77,3 +76,22 @@ a separate verification gate.
   branch testing is treated as verified.
 - After the user tests this branch, review failures and any merge conflicts
   separately. Do not merge this branch into `main` as part of this work.
+
+
+## Experimental status and diagnostics
+
+The workspace labels the native Transpiler as **Experimental**. Its supported
+MATLAB subset is deliberately limited; unsupported constructs fail closed,
+and the engine must not be treated as a general-purpose MATLAB replacement.
+
+Successful semantic adaptations are not user-facing warnings. In particular,
+the transpiler does not warn merely because it converts 1-based indexing,
+preserves inclusive colon ranges, or routes MATLAB operators/functions through
+compatibility helpers. Those are implementation details handled by code
+generation and the compatibility runtime.
+
+User-facing warnings are reserved for a detected behavioural difference,
+compatibility limitation, or other condition that could affect the translated
+result. Unsupported or ambiguous constructs remain translation errors. This
+policy avoids presenting routine implementation commentary as a warning;
+it does not imply that every MATLAB edge case is supported.
