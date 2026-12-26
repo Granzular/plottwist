@@ -31,20 +31,24 @@ been established, so no compound operator is claimed as supported.
 
 ## Stage 2 — MATLAB array orientation
 
-**Not implemented.**
+**Partially implemented; not a complete MATLAB shape model.**
 
-The current generator still emits one-dimensional NumPy arrays for single-row
-matrix expressions, and colon ranges remain one-dimensional. MATLAB
-distinguishes row and column vectors; NumPy's one-dimensional transpose is a
-no-op. This affects transpose, indexing, filtering, FFT dimensions, reductions
-and plotting.
+- Matrix literals now emit at least two-dimensional NumPy arrays. A one-row
+  MATLAB literal therefore remains `(1, N)` rather than becoming `(N,)`.
+- MATLAB colon expressions return row-shaped `(1, N)` arrays.
+- Transpose helpers promote NumPy 1-D inputs to row vectors before
+  transposing, so transpose produces a column vector.
+- `A(:)` returns a column vector in MATLAB column-major order.
+- One-index vector reads preserve row-shaped index results; numeric and
+  logical one-index selection are supported for the bounded vector cases.
+- Index zero, negative values and out-of-bounds numeric indices are rejected
+  rather than accidentally using NumPy's negative indexing.
 
-The required architectural direction is to preserve MATLAB array rank and
-orientation explicitly at the IR/runtime boundary, then normalize only at
-library call boundaries where SciPy expects a particular axis or shape. A
-partial conversion of matrix literals alone would create inconsistent shapes
-across helpers and is therefore deferred until the helper contracts and
-regression fixtures can be updated together.
+The code generator iterates colon-range values element-by-element for `for`
+loops. SciPy-returned arrays, multidimensional indexing, assignment expansion,
+trailing singleton dimensions, and per-function axis conventions are not yet
+normalized consistently. Consequently this stage is an important correction,
+not a complete MATLAB array representation.
 
 ## Stage 3 — Semantic/code-generation contracts
 
@@ -56,9 +60,12 @@ Implemented:
 - Scalar short-circuit AND/OR emit Python short-circuit expressions.
 
 Still outstanding:
-- Semantic and executable function registries remain separate. A semantic
-  mapping is not proof of an executable generator mapping. Generation remains
-  fail-closed when no generator target exists.
+- Semantic and executable function registries remain separate. The semantic
+  registry has now been narrowed by removing `bilinear`, `conv`, `plot`,
+  `stem`, `randn`, and function-form `eps` entries that did not have a
+  working generator contract. `eps` remains supported as the MATLAB constant.
+  The remaining registry still needs an automated registry-to-generator
+  consistency test.
 - A single pipeline result type should eventually preserve parser, adapter,
   semantic and generation diagnostics without requiring callers to combine
   separate return objects.
@@ -80,23 +87,27 @@ Still outstanding:
 
 ## Stage 5 — Compatibility helpers
 
-**Not comprehensively implemented.**
+**Partially implemented and deliberately bounded.**
 
-The existing helpers remain bounded to the tested scalar/vector cases. They
-must not be described as general MATLAB replacements. Row/column shape,
-dimension-aware reductions, logical masks, multidimensional indexing,
-assignment expansion, and trailing singleton dimensions need dedicated
-contract tests before broadening the helpers.
+The compatibility layer now includes row/column-aware transpose, row-shaped
+colon ranges, column-shaped `A(:)`, column-major one-index linear access,
+limited logical one-index selection, and bounds checks for numeric indexing
+and indexed assignment. Existing `size`, `all`, `max`, `filter`, `impz`, and
+other helpers remain restricted to the exercised scalar/vector or selected
+2-D cases. Full MATLAB dimension arguments, N-D indexing, shape propagation
+for all SciPy outputs, indexed growth/expansion, and every reduction overload
+remain unsupported.
 
 ## Stage 6 — MATLAB/DSP coverage expansion
 
-**No new MATLAB/DSP function family was admitted in this pass.**
+**No new function family was admitted. The semantic registry was tightened.**
 
-The function registry includes semantic candidates that the generator does not
-yet emit. This is intentional fail-closed behaviour, not executable support.
-Do not add plotting, analogue filter design, random-number compatibility,
-formatted output, or additional benchmark constructs until their argument,
-shape, side-effect and numerical contracts are specified and tested.
+Mappings without executable generator contracts (`bilinear`, `conv`, `plot`,
+`stem`, `randn`, and function-form `eps`) were removed from the accepted
+semantic registry. This prevents semantic analysis from presenting those
+calls as mapped when code generation cannot emit them. Plotting, analogue
+filter design, MATLAB-compatible RNG, formatted output and additional
+Benchmark 4 constructs remain unsupported.
 
 ## Stage 7 — Numerical acceptance
 
@@ -112,15 +123,16 @@ tests for real/complex values.
 
 ## Verification status
 
-A new workflow step runs `scripts/test_transpiler_stage1.py`. It covers:
+The workflow now runs `scripts/test_transpiler_stage1.py` and the expanded
+`scripts/test_codegen.py`. The latter includes shape/orientation and index
+bounds regressions. The stage-1 test covers:
 - MATLAB element-wise left-division operand order.
 - Diagnostic preservation through code generation.
 - Fail-closed compound-assignment adaptation.
 - Element-wise and scalar logical operators.
 
-The GitHub connector confirmed that the branch contains the new commits, but
-no workflow run was returned for the latest commit at the time this record was
-written. The new test suite has therefore **not been reported as passing**.
+The branch push triggers the isolated workflow. Its latest run must be inspected
+before this work can be called verified; commits alone are not test evidence.
 The last known successful POC workflow remains the baseline run at
 [run 66](https://github.com/Granzular/plottwist/actions/runs/48535031418),
 which predates these changes.
