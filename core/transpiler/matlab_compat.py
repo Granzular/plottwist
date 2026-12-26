@@ -86,7 +86,8 @@ def length(value):
 
 def size(value, dimension=None):
     """MATLAB size for the dimensions represented by a NumPy array."""
-    shape = np.asarray(value).shape
+    array = np.asarray(value)
+    shape = (1, 1) if array.ndim == 0 else ((1, array.size) if array.ndim == 1 else array.shape)
     if dimension is None:
         return shape
     dimension = int(dimension)
@@ -120,12 +121,15 @@ def all(value):
     array = np.asarray(value)
     if array.ndim <= 1:
         return bool(np.all(array))
-    return np.all(array, axis=0)
+    return np.all(array, axis=0, keepdims=True)
 
 
 def max(value):
     """MATLAB one-input max for scalar and vector DSP results."""
-    return np.max(np.asarray(value))
+    array = np.asarray(value)
+    if array.ndim <= 1:
+        return np.max(array)
+    return np.max(array, axis=0, keepdims=True)
 
 
 def _checked_index(value, dimension_size):
