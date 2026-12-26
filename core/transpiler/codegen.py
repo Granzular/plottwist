@@ -12,7 +12,7 @@ from .ir import (
     Assignment, BinaryExpression, ColonExpression, Expression,
     ExpressionStatement, ForStatement, IfStatement, Literal, MatrixExpression,
     Name, RangeExpression, ReferenceExpression, Script, UnaryExpression,
-    UnsupportedExpression, UnsupportedStatement,
+    UnsupportedExpression, UnsupportedStatement, TranslationDiagnostic,
 )
 from .semantic import (
     ReferenceKind, SemanticAnalysis, analyze_script,
@@ -24,6 +24,7 @@ class CodeGenerationResult:
     success: bool
     python_code: str
     error: str | None = None
+    diagnostics: tuple[TranslationDiagnostic, ...] = ()
 
 
 _FUNCTIONS = {
@@ -54,15 +55,21 @@ class PythonGenerator:
     def generate(self, analysis: SemanticAnalysis) -> CodeGenerationResult:
         if analysis.errors:
             messages = "; ".join(item.message for item in analysis.errors)
-            return CodeGenerationResult(False, "", f"Semantic analysis failed: {messages}")
+            return CodeGenerationResult(
+                False, "", f"Semantic analysis failed: {messages}",
+                analysis.diagnostics,
+            )
         self._references = {id(item.expression): item for item in analysis.references}
         self._operators = {id(item.expression): item.mapping for item in analysis.operators}
         try:
             body = self._statements(analysis.script.statements)
         except (ValueError, TypeError, SyntaxError) as exc:
-            return CodeGenerationResult(False, "", str(exc))
+            return CodeGenerationResult(False, "", str(exc), analysis.diagnostics)
         if not body:
-            return CodeGenerationResult(False, "", "No executable statements were generated.")
+            return CodeGenerationResult(
+                False, "", "No executable statements were generated.",
+                analysis.diagnostics,
+            )
         code = (
             "import numpy as np\n"
             "from scipy import signal\n"
@@ -72,8 +79,11 @@ class PythonGenerator:
         try:
             ast.parse(code)
         except SyntaxError as exc:
-            return CodeGenerationResult(False, "", f"Generated invalid Python: {exc}")
-        return CodeGenerationResult(True, code)
+            return CodeGenerationResult(
+                False, "", f"Generated invalid Python: {exc}",
+                analysis.diagnostics,
+            )
+        return CodeGenerationResult(True, code, diagnostics=analysis.diagnostics)
 
     def _statements(self, statements: tuple, indent: int = 0) -> list[str]:
         output: list[str] = []
@@ -200,8 +210,16 @@ class PythonGenerator:
                 return f"_mt.mrdivide({left}, {right})"
             if mapping.meaning == "matrix_left_division":
                 return f"_mt.mldivide({left}, {right})"
-            if mapping.meaning == "elementwise_left_division":
-                return f"({right} / {left})"
+            if mapping.reverse_operands:
+                return f"({right} {mapping.python_operator} {left})"
+            if mapping.meaning == "elementwise_logical_and":
+                return f"np.logical_and({left}, {right})"
+            if mapping.meaning == "elementwise_logical_or":
+                return f"np.logical_or({left}, {right})"
+            if mapping.meaning == "short_circuit_and":
+                return f"(bool({left}) and bool({right}))"
+            if mapping.meaning == "short_circuit_or":
+                return f"(bool({left}) or bool({right}))"
             if mapping.helper:
                 raise ValueError(f"Operator '{expression.operator}' requires an unimplemented helper: {mapping.helper}")
             return f"({left} {mapping.python_operator} {right})"
