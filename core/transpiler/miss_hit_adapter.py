@@ -224,7 +224,7 @@ class MissHitAdapter:
                 self._expression(node.n_expr),
                 location,
             )
-        if kind == "Binary_Operation":
+        if kind in {"Binary_Operation", "Binary_Logical_Operation"}:
             return BinaryExpression(
                 _token_text(node, "t_op"),
                 self._expression(node.n_lhs),
