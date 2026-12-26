@@ -566,3 +566,16 @@ The generator and compatibility module now support a deliberately bounded indexi
 - MATLAB column-major linear indexing for the one-index vector cases covered by tests.
 
 Contextual `end` remains unsupported and is rejected explicitly rather than emitted as an unresolved Python name. Logical indexing, arbitrary index vectors, full multidimensional linear-index semantics and shape/orientation edge cases remain outside this increment. The code-generation regression test checks scalar reads, range reads, full-colon reads and a scalar indexed write.
+
+
+## Correctness stages 1–7 follow-up
+
+The current correctness pass and its verification record are maintained in
+[transpiler-correctness-stages.md](transpiler-correctness-stages.md). That
+document records the implemented fixes, test evidence, bounded support
+contracts, unresolved MATLAB-compatibility gaps, architectural decisions and
+next steps.
+
+The isolated POC workflow passed on
+[run 96](https://github.com/Granzular/plottwist/actions/runs/51928453791).
+This does not establish complete MATLAB equivalence or production readiness.
