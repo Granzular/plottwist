@@ -46,9 +46,11 @@ all stages is still a possible future API improvement, not part of this pass.
 - Colon-range `for` loops iterate values rather than rows.
 
 The Octave fixtures verify row/column construction, transpose, linear
-indexing, logical selection and selected indexed assignment. Full N-D indexing,
-contextual `end`, indexed growth/expansion, trailing singleton-dimension
-rules and all function-boundary shape conventions remain unsupported.
+indexing, logical selection and selected indexed assignment. Contextual
+`end` is implemented for the tested linear-index and range forms, including
+`2:end-1`. Full N-D indexing, indexed growth/expansion,
+trailing singleton-dimension rules and all function-boundary shape conventions
+remain unsupported.
 
 ## Stage 3 — Semantic and executable contracts
 
@@ -86,8 +88,9 @@ Implemented:
 Outstanding:
 - Adapter fixtures do not yet cover every parser node.
 - The IR does not model all MATLAB control flow, functions, switch statements,
-  break/continue, command-form calls or graphics state. These remain
-  unsupported unless separately scoped and implemented.
+  break/continue or general graphics state. Command-form calls are supported
+  only for the benchmark's bounded commands (`clear`, `clc`, `close all`,
+  `grid on`); broader command syntax remains unsupported.
 
 ## Stage 5 — MATLAB compatibility helpers
 
