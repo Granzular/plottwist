@@ -128,17 +128,19 @@ def main() -> None:
         assert actual.shape == expected.shape, (
             f"{name}: Python shape {actual.shape}, Octave shape {expected.shape}"
         )
-        if name in {"z", "p"}:
-            np.testing.assert_allclose(
-                np.sort_complex(actual.ravel()),
-                np.sort_complex(expected.ravel()),
-                rtol=1e-8, atol=1e-10, err_msg=name,
-            )
-        elif name == "z":
+        if name == "z":
+            # Repeated zeros at -1 are ill-conditioned under coefficient
+            # round-off, so compare the cluster with a documented tolerance.
             np.testing.assert_allclose(
                 np.sort_complex(actual.ravel()),
                 np.sort_complex(expected.ravel()),
                 rtol=1e-5, atol=2e-5, err_msg=name,
+            )
+        elif name == "p":
+            np.testing.assert_allclose(
+                np.sort_complex(actual.ravel()),
+                np.sort_complex(expected.ravel()),
+                rtol=1e-8, atol=1e-10, err_msg=name,
             )
         else:
             np.testing.assert_allclose(
