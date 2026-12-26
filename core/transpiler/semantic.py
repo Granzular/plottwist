@@ -159,6 +159,7 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
         notes=("MATLAB's default first-nonsingleton dimension differs from NumPy's default axis.",),
     ),
     "sin": FunctionMapping("sin", "numpy.sin"),
+    "tan": FunctionMapping("tan", "numpy.tan"),
     "cos": FunctionMapping("cos", "numpy.cos"),
     "abs": FunctionMapping("abs", "numpy.abs"),
     "angle": FunctionMapping("angle", "numpy.angle"),
