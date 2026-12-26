@@ -116,6 +116,31 @@ class SemanticAnalysis:
 # This is an intentionally explicit subset, not a claim of general MATLAB
 # built-in coverage. Add a function only with a documented semantic contract.
 FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
+    "bilinear": FunctionMapping("bilinear", "core.transpiler.matlab_compat.bilinear", True),
+    "rng": FunctionMapping(
+        "rng", "core.transpiler.matlab_compat.rng",
+        notes=("The current MT19937-backed normal stream is not bit-for-bit MATLAB Ziggurat compatible; seeded randn parity remains unverified.",),
+    ),
+    "randn": FunctionMapping(
+        "randn", "core.transpiler.matlab_compat.randn",
+        notes=("The current normal transform is NumPy RandomState, not MATLAB's Ziggurat transform.",),
+    ),
+    "fprintf": FunctionMapping("fprintf", "core.transpiler.matlab_compat.fprintf"),
+    "string": FunctionMapping("string", "core.transpiler.matlab_compat.string"),
+    "figure": FunctionMapping("figure", "core.transpiler.matlab_compat.figure"),
+    "subplot": FunctionMapping("subplot", "core.transpiler.matlab_compat.subplot"),
+    "plot": FunctionMapping("plot", "core.transpiler.matlab_compat.plot"),
+    "stem": FunctionMapping("stem", "core.transpiler.matlab_compat.stem"),
+    "grid": FunctionMapping("grid", "core.transpiler.matlab_compat.grid"),
+    "title": FunctionMapping("title", "core.transpiler.matlab_compat.title"),
+    "xlabel": FunctionMapping("xlabel", "core.transpiler.matlab_compat.xlabel"),
+    "ylabel": FunctionMapping("ylabel", "core.transpiler.matlab_compat.ylabel"),
+    "xline": FunctionMapping("xline", "core.transpiler.matlab_compat.xline"),
+    "xlim": FunctionMapping("xlim", "core.transpiler.matlab_compat.xlim"),
+    "zplane": FunctionMapping("zplane", "core.transpiler.matlab_compat.zplane"),
+    "clear": FunctionMapping("clear", "core.transpiler.matlab_compat.clear"),
+    "clc": FunctionMapping("clc", "core.transpiler.matlab_compat.clc"),
+    "close": FunctionMapping("close", "core.transpiler.matlab_compat.close"),
     "butter": FunctionMapping(
         "butter", "core.transpiler.matlab_compat.butter", True,
         ("MATLAB 's'/'low'/'high'/'stop' options need argument normalization.",),
