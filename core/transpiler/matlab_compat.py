@@ -166,6 +166,15 @@ def ifft(value, n=None):
     return np.fft.ifft(array, n=n, axis=_first_nonsingleton_axis(array))
 
 
+def tf2zp(numerator, denominator):
+    """Convert transfer-function coefficients and retain MATLAB column roots."""
+    zeros, poles, gain = signal.tf2zpk(
+        np.asarray(numerator).reshape(-1),
+        np.asarray(denominator).reshape(-1),
+    )
+    return np.asarray(zeros).reshape(-1, 1), np.asarray(poles).reshape(-1, 1), gain
+
+
 def impz(numerator, denominator, sample_count=64):
     """Finite causal IIR impulse response and MATLAB column sample indices."""
     count = int(sample_count)
