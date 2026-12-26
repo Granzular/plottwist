@@ -266,4 +266,3 @@ class MissHitAdapter:
             return ColonExpression(location)
 
         return self._unsupported(node, expression=True)
-)
