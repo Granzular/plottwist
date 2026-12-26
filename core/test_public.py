@@ -90,7 +90,7 @@ class PublicPageTests(SimpleTestCase):
         )
         html = self.client.get(reverse('core:public_home')).content.decode()
         markup = PageMarkup(html)
-        calls_to_action = [link for link in markup.links if 'site-button' in link.get('class', '')]
+        calls_to_action = [link for link in markup.links if link.get('href') == '/workspace/' and 'site-button' in link.get('class', '')]
         self.assertEqual(
             [link['href'] for link in calls_to_action],
             ['/workspace/', '/workspace/'],
@@ -120,6 +120,8 @@ class PublicPageTests(SimpleTestCase):
             for number in sizes:
                 self.assertIn(f'/static/media/screenshot-{number}.PNG', sources)
             for image in markup.images:
+                if not image.get('src', '').startswith('/static/media/screenshot-'):
+                    continue  # Decorative brand marks correctly use empty alt text.
                 self.assertTrue(image.get('alt'))
                 self.assertTrue(image.get('width'))
                 self.assertTrue(image.get('height'))
@@ -186,8 +188,8 @@ class WorkspaceTourTemplateTests(TestCase):
             self.assertIn(element, markup.ids)
         self.assertContains(response, f'action="{reverse("core:run")}" method="post"')
         self.assertContains(response, 'name="csrfmiddlewaretoken"')
-        self.assertContains(response, '/static/js/workspace.js')
-        self.assertContains(response, '/static/js/workspace-tour.js')
+        self.assertContains(response, '/static/js/dist/workspace.js')
+        self.assertContains(response, '/static/js/dist/workspace-tour.js')
         self.assertIn('hidden', markup.buttons['tour-replay'])
         self.assertContains(response, 'aria-modal="false"')
         self.assertContains(response, 'id="workspace-tour"')

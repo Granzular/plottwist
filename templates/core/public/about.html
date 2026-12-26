@@ -1,14 +1,14 @@
 {% extends 'core/public/document.html' %}
 
 {% block title %}About — plottwist{% endblock %}
-{% block description %}Why plottwist exists: an academic MATLAB-to-Python workspace for DSP coursework, scientific computing, and visualization.{% endblock %}
+{% block description %}An academic MATLAB-to-Python workspace and browser-based DSP practicals for signal processing coursework.{% endblock %}
 {% block social_title %}About — plottwist{% endblock %}
-{% block social_description %}Why plottwist exists: an academic MATLAB-to-Python workspace for DSP coursework, scientific computing, and visualization.{% endblock %}
+{% block social_description %}An academic MATLAB-to-Python workspace and browser-based DSP practicals for signal processing coursework.{% endblock %}
 {% block twitter_title %}About — plottwist{% endblock %}
-{% block twitter_description %}Why plottwist exists: an academic MATLAB-to-Python workspace for DSP coursework, scientific computing, and visualization.{% endblock %}
+{% block twitter_description %}An academic MATLAB-to-Python workspace and browser-based DSP practicals for signal processing coursework.{% endblock %}
 {% block eyebrow %}About the project{% endblock %}
 {% block page_heading %}Between code and understanding.{% endblock %}
-{% block page_lede %}plottwist is an academic computing tool for translating MATLAB scripts into Python and exploring the resulting scientific plots.{% endblock %}
+{% block page_lede %}plottwist is an academic computing project with two complementary areas: a MATLAB-to-Python workspace and browser-based DSP practicals. The workspace translates MATLAB scripts into Python and displays scientific plots; Labs provides interactive numerical experiments for signal-processing concepts.{% endblock %}
 
 {% block document_content %}
 <section>
@@ -20,6 +20,12 @@
     <h2>The approach</h2>
     <p>A single Run action starts two separate stages. Groq translates submitted MATLAB into Python, then a separate Python process executes the generated code with NumPy, Matplotlib, and SciPy available.</p>
     <p>The workspace presents editable MATLAB, read-only Python, ordered figures, and command output. Figures and source files can be downloaded for further study or coursework.</p>
+</section>
+<section>
+    <h2>Beyond translation: DSP Labs</h2>
+    <p>DSP Labs contains practicals for continuous signal generation and gain, sampling and quantization, and digital FIR low-pass filtering. Signal calculations run locally in the browser through a C/WebAssembly engine, independently of Groq translation and Python execution.</p>
+    <p>The experiments expose their controls, numerical assumptions, and limitations so learners can inspect how processing changes a signal. They are simulations, not hardware acquisition or audio-processing tools.</p>
+    <a class="text-link" href="{% url 'core:labs' %}">Explore DSP Labs <span aria-hidden="true">→</span></a>
 </section>
 <section>
     <h2>Who it is for</h2>

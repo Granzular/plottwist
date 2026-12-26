@@ -45,13 +45,16 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#circle-question-mark"></use></svg>
                     <span>Help</span>
                 </button>
-                <button id="ai-assistant-toggle" type="button" class="workspace-toolbar-button ai-assistant-toolbar-button" data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}" data-user-id="{{ user.pk|default:'' }}" data-login-url="{% url 'core:login' %}" data-generate-url="{% url 'core:ai_assistant_generate' %}" aria-haspopup="dialog" aria-controls="ai-assistant-modal">
+                <button id="ai-assistant-toggle" type="button" class="workspace-toolbar-button ai-assistant-toolbar-button" data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}" data-user-id="{{ user.pk|default:'' }}" data-login-url="{% url 'core:login' %}" data-generate-url="{% url 'core:ai_assistant_generate' %}" data-turn-url="{% url 'core:workspace_assistant_turn' 0 %}" data-state-url="{% url 'core:workspace_assistant_conversation' 0 %}" data-history-url="{% url 'core:assistant_conversation_history' %}" data-conversation-detail-url="{% url 'core:assistant_conversation_detail' 0 %}" aria-haspopup="dialog" aria-controls="ai-assistant-modal">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#sparkles"></use></svg>
-                    <span>AI Assistant</span>
+                    <span>Assistant</span>
                 </button>
+                <a id="workspace-labs-toolbar-link" href="{% url 'core:labs' %}" class="workspace-toolbar-button workspace-labs-desktop">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#flask-conical"></use></svg>
+                    <span>Labs</span>
+                </a>
                 <button id="workspace-more-toggle" type="button" class="workspace-toolbar-button workspace-more-toggle" aria-label="More workspace actions" aria-expanded="false" aria-controls="workspace-actions-panel">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#ellipsis"></use></svg>
-                    <span>More</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#ellipsis-vertical"></use></svg>
                 </button>
                 <input id="workspace-execution-id" type="hidden" value="{{ result.execution_id|default:'' }}">
                 <input id="workspace-id" type="hidden" value="">
@@ -70,12 +73,17 @@
                 </button>
                 <button type="button" data-workspace-action="ai-assistant">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#sparkles"></use></svg>
-                    AI Assistant
+                    Assistant
                 </button>
                 <button type="button" data-workspace-action="clear" class="workspace-menu-destructive">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#trash"></use></svg>
                     Clear source
                 </button>
+                <div class="workspace-menu-divider"></div>
+                <a id="workspace-labs-link" href="{% url 'core:labs' %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#flask-conical"></use></svg>
+                    Labs
+                </a>
                 <div class="workspace-menu-divider"></div>
             </div>
             <p class="workspace-actions-heading">Help</p>
@@ -105,59 +113,68 @@
     <div id="ai-assistant-modal" class="ai-assistant-overlay" hidden>
         <section class="ai-assistant-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-assistant-title" tabindex="-1">
             <header class="ai-assistant-header">
-                <div>
-                    <p class="ai-assistant-kicker">MATLAB code generation</p>
-                    <h2 id="ai-assistant-title">DSP Problem Solver</h2>
+                <div class="ai-assistant-heading">
+                    <h2 id="ai-assistant-title">Assistant</h2>
+                    <p id="ai-assistant-context" class="ai-assistant-context">Current workspace</p>
                 </div>
-                <button type="button" class="ai-assistant-close" data-ai-assistant-close aria-label="Close AI Assistant">×</button>
+                <nav class="ai-assistant-header-actions" aria-label="Assistant controls">
+                    <button id="ai-assistant-history-toggle" type="button" class="ai-assistant-icon-button" aria-label="Open history" title="History"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="{% static 'vendor/lucide/sprite.svg' %}#rotate-ccw"></use></svg></button>
+                    <button type="button" class="ai-assistant-close" data-ai-assistant-close aria-label="Close assistant"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="{% static 'vendor/lucide/sprite.svg' %}#x"></use></svg></button>
+                </nav>
             </header>
-            <div id="ai-assistant-content" class="ai-assistant-body" hidden>
-                <label class="ai-assistant-label" for="ai-assistant-question">Describe your DSP problem</label>
-                <textarea id="ai-assistant-question" maxlength="8000" placeholder="Paste a DSP question or describe the problem you want to solve…" spellcheck="true"></textarea>
-                <div class="ai-assistant-actions">
-                    <button id="ai-assistant-generate" type="button">Generate solution</button>
+            <div id="ai-assistant-content" class="ai-assistant-content" hidden>
+                <div class="ai-assistant-body">
+                    <section id="ai-assistant-history" hidden aria-label="Workspace conversation history">
+                        <div class="ai-assistant-view-heading">
+                            <h3>History</h3>
+                            <button id="ai-assistant-history-back" type="button" class="ai-assistant-icon-button" aria-label="Back to conversation" title="Back to conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="{% static 'vendor/lucide/sprite.svg' %}#arrow-left"></use></svg></button>
+                        </div>
+                        <p id="ai-assistant-history-status" role="status" aria-live="polite" class="ai-assistant-history-status"></p>
+                        <ul id="ai-assistant-history-list"></ul>
+                    </section>
+                    <div id="ai-assistant-current-view">
+                        <div class="ai-assistant-view-heading ai-assistant-transcript-heading">
+                            <h3>Conversation</h3>
+                            <span class="ai-assistant-thread-count" id="ai-assistant-thread-count">0 messages</span>
+                        </div>
+                        <section id="ai-assistant-transcript" aria-label="Current conversation"></section>
+                        <div id="ai-assistant-readonly" class="ai-assistant-readonly" hidden>
+                            <span>Read only</span>
+                            <button id="ai-assistant-load-workspace" type="button">Load workspace</button>
+                        </div>
+                        <div id="ai-assistant-composer" class="ai-assistant-composer">
+                            <label class="ai-assistant-label" for="ai-assistant-question">Message</label>
+                            <textarea id="ai-assistant-question" maxlength="8000" placeholder="Ask a DSP question…" spellcheck="true"></textarea>
+                            <div class="ai-assistant-composer-footer ai-assistant-actions">
+                                <button id="ai-assistant-generate" type="button" aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="{% static 'vendor/lucide/sprite.svg' %}#arrow-up"></use></svg></button>
+                            </div>
+                        </div>
+                        <p id="ai-assistant-status" role="status" aria-live="polite" hidden></p>
+                        <section id="ai-assistant-result" class="ai-assistant-result" aria-live="polite" hidden>
+                            <div class="ai-assistant-section">
+                                <h3>MATLAB code</h3>
+                                <div class="ai-assistant-code-wrap" tabindex="0" aria-label="Generated MATLAB code preview"><pre><code id="ai-assistant-code" class="language-matlab"></code></pre></div>
+                            </div>
+                            <div class="ai-assistant-section"><h3>Explanation</h3><p id="ai-assistant-explanation" class="ai-assistant-prose"></p></div>
+                            <div class="ai-assistant-section"><h3>Notes</h3><ul id="ai-assistant-notes"></ul></div>
+                            <div class="ai-assistant-result-footer"><button id="ai-assistant-transfer" type="button" disabled>Replace editor source</button></div>
+                        </section>
+                        <div id="ai-assistant-transfer-confirmation" class="ai-assistant-transfer-confirmation" role="group" aria-labelledby="ai-assistant-transfer-warning" hidden>
+                            <p id="ai-assistant-transfer-warning"><strong>Replace all MATLAB source?</strong> This overwrites the editor contents.</p>
+                            <div class="ai-assistant-confirm-actions"><button id="ai-assistant-cancel-transfer" type="button">Cancel</button><button id="ai-assistant-confirm-transfer" type="button">Replace source</button></div>
+                        </div>
+                    </div>
                 </div>
-                <p id="ai-assistant-status" role="status" aria-live="polite" hidden></p>
-                <section id="ai-assistant-result" class="ai-assistant-result" aria-live="polite" hidden>
-                    <div class="ai-assistant-section">
-                        <h3>MATLAB code <span class="font-normal text-muted">(read-only preview)</span></h3>
-                        <div class="ai-assistant-code-wrap" tabindex="0" aria-label="Generated MATLAB code preview">
-                            <pre><code id="ai-assistant-code" class="language-matlab"></code></pre>
-                        </div>
-                    </div>
-                    <div class="ai-assistant-section">
-                        <h3>Explanation</h3>
-                        <p id="ai-assistant-explanation" class="ai-assistant-prose"></p>
-                    </div>
-                    <div class="ai-assistant-section">
-                        <h3>Important notes</h3>
-                        <ul id="ai-assistant-notes"></ul>
-                    </div>
-                    <div class="ai-assistant-result-footer">
-                        <button id="ai-assistant-transfer" type="button" disabled>Replace MATLAB source</button>
-                    </div>
-                    <div id="ai-assistant-transfer-confirmation" class="ai-assistant-transfer-confirmation" role="group" aria-labelledby="ai-assistant-transfer-warning" hidden>
-                        <p id="ai-assistant-transfer-warning"><strong>Replace all MATLAB source?</strong> This will overwrite the entire contents of your editor. The previous source cannot be restored from the assistant.</p>
-                        <div class="ai-assistant-confirm-actions">
-                            <button id="ai-assistant-cancel-transfer" type="button">Cancel</button>
-                            <button id="ai-assistant-confirm-transfer" type="button">Replace source</button>
-                        </div>
-                    </div>
-                </section>
             </div>
             <div id="ai-assistant-auth" class="ai-assistant-auth" hidden>
-                <h3>Sign in to use the AI Assistant</h3>
-                <p>DSP solutions are available to signed-in Plottwist users. Sign in to generate and keep your latest assistant interaction in this browser.</p>
+                <h3>Sign in required</h3>
                 <a href="{% url 'core:login' %}">Sign in</a>
-            </div>
-            <div class="ai-assistant-footer">
-                <button type="button" data-ai-assistant-close>Close</button>
             </div>
         </section>
     </div>
 
     {% include 'core/includes/tour.html' %}
-    <main id="workspace" tabindex="-1" class="grid min-w-0 gap-6 outline-none lg:grid-cols-2">
+    <main id="workspace" tabindex="-1" class="grid min-w-0 gap-6 outline-none">
         <form id="run-form" action="{% url 'core:run' %}" method="post" data-max-bytes="{{ max_source_bytes }}" aria-labelledby="source-heading" class="flex min-w-0 flex-col overflow-hidden rounded-md border border-rule bg-white focus-within:border-accent focus-within:ring-1 focus-within:ring-accent">
             {% csrf_token %}
             <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-rule bg-surface px-4 py-2">

@@ -21,7 +21,8 @@
         return (saveButton?.dataset.loginUrl || authSignIn.href)
             + '?next=' + encodeURIComponent(next);
     };
-    const setActionMenu = (open, trigger = menuTrigger) => {
+    const setActionMenu = (open, trigger = menuTrigger, restoreFocus = true) => {
+        // Change the panel state directly; the trigger is only an input to this state change.
         actionPanel.hidden = !open;
         [helpToggle, moreToggle].filter(Boolean).forEach(button => {
             button.setAttribute('aria-expanded', String(open));
@@ -30,9 +31,12 @@
             menuTrigger = trigger;
             const first = [...actionPanel.querySelectorAll('button:not([hidden]), a[href]')].find(item => item.getClientRects().length);
             first?.focus({preventScroll: true});
-        } else if (trigger?.isConnected) {
-            trigger.focus({preventScroll: true});
+        } else {
+            const returnTarget = trigger || menuTrigger;
             menuTrigger = null;
+            if (restoreFocus && returnTarget?.isConnected) {
+                returnTarget.focus({preventScroll: true});
+            }
         }
     };
     const openAuthDialog = (returnFocus = document.activeElement) => {
@@ -51,12 +55,15 @@
         target.focus({preventScroll: true});
     };
 
-    [helpToggle, moreToggle].filter(Boolean).forEach(button => {
-        button.addEventListener('click', () => {
-            const opening = actionPanel.hidden;
-            setActionMenu(opening, button);
-        });
-    });
+    // Handle the toolbar triggers at document capture level so another bubbling
+    // listener cannot prevent the menu state transition.
+    document.addEventListener('click', event => {
+        const trigger = event.target.closest('#workspace-help-toggle, #workspace-more-toggle');
+        if (!trigger) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setActionMenu(actionPanel.hidden, trigger);
+    }, true);
 
     actionPanel.addEventListener('click', event => {
         const action = event.target.closest('[data-workspace-action]');
@@ -79,11 +86,14 @@
         if (event.target.closest('a[href]')) setActionMenu(false);
     });
 
-    document.addEventListener('click', event => {
-        if (!actionPanel.hidden && !event.target.closest('#workspace-actions-panel, #workspace-help-toggle, #workspace-more-toggle')) {
-            setActionMenu(false);
+    // Close on the first pointer interaction outside the panel and its triggers.
+    // Do not steal focus from the control the user clicked.
+    document.addEventListener('pointerdown', event => {
+        if (!actionPanel.hidden
+            && !event.target.closest('#workspace-actions-panel, #workspace-help-toggle, #workspace-more-toggle')) {
+            setActionMenu(false, null, false);
         }
-    });
+    }, true);
 
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape' && !actionPanel.hidden) {

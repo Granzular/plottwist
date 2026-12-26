@@ -1,1 +1,256 @@
-(()=>{(()=>{let B=document.querySelector("#workspace"),t=document.querySelector("#workspace-tour"),l=document.querySelector("#tour-invitation"),d=document.querySelector("#tour-replay"),h=document.querySelector("#workspace-actions-panel"),g=document.querySelector("#workspace-more-toggle"),f=document.querySelector("#workspace-help-toggle"),D=document.querySelector("#workspace-menu-toggle"),F=document.querySelector("#workspace-guide-link"),O=document.querySelector("#workspace-save");if(!B||!t||!l||!d)return;let M="plottwist.workspaceTour.v1",k;try{k=window.localStorage,l.hidden=!!k.getItem(M)}catch{l.hidden=!0}let i=()=>window.matchMedia("(max-width: 767px)").matches,R=()=>O?.dataset.authenticated==="true",w=()=>{!h||h.hidden||(h.hidden=!0,[g,f].filter(Boolean).forEach(e=>e.setAttribute("aria-expanded","false")))},S=()=>{if(!h||!h.hidden)return;(i()?g:f)?.click()},m=[{selector:"#run-form",title:"Start with MATLAB",text:"Write or paste your script in the editable MATLAB source panel. The sampled sine wave is a useful first run."},{prepare:()=>{i()?S():w()},selector:".workspace-toolbar",title:"Your workspace controls",text:()=>i()?"Run stays visible here. Open More for less frequent actions such as saving, clearing the source, and getting help.":"Run is the primary action. Save opens your saved workspaces, Clear removes the current source, and Help contains the user guide and tour replay."},{prepare:()=>{i()?S():w()},selector:()=>i()?document.querySelector('[data-workspace-action="save"]'):D,title:"Save and restore workspaces",text:()=>R()?i()?"Open Save workspace from More to name and save your current MATLAB source and generated results. Saved workspaces can be restored from the same dialog.":"Use Save to name and store your current MATLAB source and generated results. Open the same dialog later to restore a saved workspace.":"Saving is tied to your account. Choose Save workspace here, then sign in when prompted. After signing in, you can name and save your MATLAB source and generated results, and restore them later."},{prepare:()=>{S()},selector:()=>F||document.querySelector("#workspace-actions-panel"),title:"Find help when you need it",text:"The Help menu contains the User guide and an option to replay this tour. On mobile, open it from More."},{selector:"#run-button",title:"Run your code",text:"Run sends the source for translation, then starts Python execution in a separate process. Watch the status beneath the action bar."},{selector:"#python-panel",title:"Review the generated Python",text:"This panel is read-only. Inspect the translation, then copy or download Python. Download MATLAB in the source header preserves the displayed run\u2019s original input."},{selector:"#figure-workspace",title:"Explore your plots",text:"Generated figures appear here in creation order. Check the labels, units, and scales. A successful calculation can also finish without creating figures."},{selector:"#command-panel",title:"Read the command window",text:"Find printed values, translation warnings, and errors here. Translation failure stops before execution; execution failure keeps the generated Python for review."},{selector:"#figure-selection figcaption",fallback:"#figure-workspace",title:"Choose your figures",text:()=>document.querySelector("#figure-selection")?"Use the checkbox beside each Figure label. New results start with all figures selected. Select all and Clear selection control the combined document.":"After a run creates figures, a checkbox appears beside each Figure label. Those checkboxes choose the figures for a combined document."},{selector:'#figure-selection [aria-label="Export selected figures"]',fallback:"#figure-workspace",title:"Export the results",text:()=>document.querySelector("#figure-selection")?"Use PNG, PDF, or DOCX beneath a figure for an individual download. Combined PDF and Combined DOCX use checked figures in their original order. Downloads reuse this run.":"When figures are available, individual PNG, PDF, and DOCX links appear beneath them. Combined PDF and DOCX controls export checked figures. Run the sample to try them."}],b=t.querySelector("#tour-back"),x=t.querySelector("#tour-next"),E=t.querySelector("#tour-title"),o=0,n,y,q=!1,T=()=>{if(t.hidden||!n)return;let e=n.getBoundingClientRect(),r=t.offsetWidth,c=t.offsetHeight,u=window.visualViewport?.height||window.innerHeight,s=16,a=16,L=window.innerWidth-r-s,p=u-c-s;window.innerWidth>=768&&e.right+a+r<=window.innerWidth-s?(L=e.right+a,p=e.top):window.innerWidth>=768&&e.left-a-r>=s?(L=e.left-a-r,p=e.top):e.bottom+a+c<=u-s?p=e.bottom+a:e.top-a-c>=s&&(p=e.top-a-c),t.style.left=`${Math.max(s,Math.min(L,window.innerWidth-r-s))}px`,t.style.top=`${Math.max(s,Math.min(p,u-c-s))}px`},A=()=>{q||t.hidden||(q=!0,window.requestAnimationFrame(()=>{q=!1,T()}))},v=(e=!1)=>{let r=m[o];if(r.prepare?r.prepare():w(),n?.classList.remove("tour-highlight"),n=(typeof r.selector=="function"?r.selector():document.querySelector(r.selector))||r.fallback&&document.querySelector(r.fallback),!!n){if(n.classList.add("tour-highlight"),t.dataset.step=String(o+1),t.querySelector("#tour-progress").textContent=`Step ${o+1} of ${m.length}`,E.textContent=r.title,t.querySelector("#tour-text").textContent=typeof r.text=="function"?r.text():r.text,b.disabled=o===0,x.textContent=o===m.length-1?"Finish":"Next",e){let u=n.getBoundingClientRect();u.height>window.innerHeight-t.offsetHeight-48?window.scrollTo({top:Math.max(0,window.scrollY+u.top-32),behavior:"instant"}):n.scrollIntoView({block:"center",behavior:"instant"})}T()}},C=(e="dismissed")=>{l.hidden=!0;let r=!t.hidden;t.hidden=!0,n?.classList.remove("tour-highlight"),n=null,w();try{k?.setItem(M,e)}catch{}r?(y?.isConnected&&y.getClientRects().length?y:(i()?g:f)||d)?.focus({preventScroll:!0}):d.focus({preventScroll:!0})},P=()=>{let e=document.activeElement;y=e===d?i()?g:f:e,l.hidden=!0,t.hidden=!1,o=0,v(!0),E.focus({preventScroll:!0})};d.hidden=!1,d.addEventListener("click",P),l.querySelector("[data-tour-start]").addEventListener("click",P),document.querySelectorAll("[data-tour-dismiss]").forEach(e=>{e.addEventListener("click",()=>C())}),b.addEventListener("click",()=>{o>0&&(o--,v(!0),b.disabled&&x.focus({preventScroll:!0}))}),x.addEventListener("click",()=>{o===m.length-1?C("completed"):(o++,v(!0))}),document.addEventListener("keydown",e=>{e.key==="Escape"&&!t.hidden&&(e.preventDefault(),C())}),window.addEventListener("resize",A),window.addEventListener("scroll",A,{passive:!0}),window.visualViewport?.addEventListener("resize",A),window.MutationObserver&&new MutationObserver(()=>{t.hidden||v()}).observe(document.querySelector("#results"),{childList:!0,subtree:!0})})();})();
+(() => {
+    const workspace = document.querySelector('#workspace');
+    const panel = document.querySelector('#workspace-tour');
+    const invitation = document.querySelector('#tour-invitation');
+    const replay = document.querySelector('#tour-replay');
+    const actionsPanel = document.querySelector('#workspace-actions-panel');
+    const moreToggle = document.querySelector('#workspace-more-toggle');
+    const helpToggle = document.querySelector('#workspace-help-toggle');
+    const saveToggle = document.querySelector('#workspace-menu-toggle');
+    const guideLink = document.querySelector('#workspace-guide-link');
+    const saveButton = document.querySelector('#workspace-save');
+    if (!workspace || !panel || !invitation || !replay) return;
+
+    const storageKey = 'plottwist.workspaceTour.v2';
+    let storage;
+    // If storage is blocked, keep replay available without repeating invitations.
+    try {
+        storage = window.localStorage;
+        invitation.hidden = Boolean(storage.getItem(storageKey));
+    } catch {
+        invitation.hidden = true;
+    }
+
+    const isMobile = () => window.matchMedia('(max-width: 767px)').matches;
+    const canSave = () => saveButton?.dataset.authenticated === 'true';
+    const closeActionsMenu = () => {
+        if (!actionsPanel || actionsPanel.hidden) return;
+        actionsPanel.hidden = true;
+        [moreToggle, helpToggle].filter(Boolean).forEach(button => button.setAttribute('aria-expanded', 'false'));
+    };
+    const openActionsMenu = () => {
+        if (!actionsPanel) return;
+        if (actionsPanel.hidden) {
+            const trigger = isMobile() ? moreToggle : helpToggle;
+            trigger?.click();
+        }
+        // Keep the menu available to the tour even if the toggle handler has
+        // not opened it (for example, when another handler intercepts the click).
+        if (actionsPanel.hidden) {
+            actionsPanel.hidden = false;
+            [moreToggle, helpToggle].filter(Boolean).forEach(button => {
+                button.setAttribute('aria-expanded', 'true');
+            });
+        }
+    };
+    const prepareSaveStep = () => {
+        if (isMobile()) openActionsMenu();
+        else closeActionsMenu();
+    };
+    const prepareHelpStep = () => {
+        openActionsMenu();
+    };
+
+    const steps = [
+        {
+            selector: '#run-form', title: 'Start with MATLAB',
+            text: 'Write or paste your script in the editable MATLAB source panel. The sampled sine wave is a useful first run.',
+        },
+        {
+            prepare: () => { if (isMobile()) openActionsMenu(); else closeActionsMenu(); },
+            selector: '.workspace-toolbar', title: 'Your workspace controls',
+            text: () => isMobile()
+                ? 'Run stays visible here. More is expanded to show the other workspace actions. The menu stays open while the tour explains its options.'
+                : 'Run is the primary action. Save opens your saved workspaces, Clear removes the current source, and Help contains the user guide and tour replay.',
+        },
+        {
+            prepare: () => { if (isMobile()) openActionsMenu(); else closeActionsMenu(); },
+            selector: () => isMobile() ? actionsPanel : document.querySelector('#ai-assistant-toggle'),
+            title: 'More workspace actions',
+            text: () => isMobile()
+                ? 'More contains Save workspace, Assistant, Clear source, Labs, and Help. These actions are grouped here to keep the mobile toolbar compact.'
+                : 'Assistant opens the workspace assistant. Labs opens the interactive DSP experiments. On desktop, these actions are available directly in the toolbar.',
+        },
+        {
+            prepare: prepareSaveStep,
+            selector: () => isMobile() ? document.querySelector('[data-workspace-action="save"]') : saveToggle,
+            title: 'Save and restore workspaces',
+            text: () => !canSave()
+                ? 'Saving is tied to your account. Choose Save workspace here, then sign in when prompted. After signing in, you can name and save your MATLAB source and generated results, and restore them later.'
+                : isMobile()
+                    ? 'Open Save workspace from More to name and save your current MATLAB source and generated results. Saved workspaces can be restored from the same dialog.'
+                    : 'Use Save to name and store your current MATLAB source and generated results. Open the same dialog later to restore a saved workspace.',
+        },
+        {
+            prepare: () => { if (isMobile()) openActionsMenu(); else closeActionsMenu(); },
+            selector: () => isMobile()
+                ? document.querySelector('#workspace-labs-link')
+                : document.querySelector('#workspace-labs-toolbar-link'),
+            title: 'Explore DSP Labs',
+            text: () => isMobile()
+                ? 'Open Labs from More to explore the interactive DSP experiments alongside the MATLAB workspace.'
+                : 'Open Labs from the toolbar to explore the interactive DSP experiments.',
+        },
+        {
+            prepare: prepareHelpStep,
+            selector: () => guideLink || document.querySelector('#workspace-actions-panel'),
+            title: 'Find help when you need it',
+            text: 'The Help menu contains the User guide and an option to replay this tour. On mobile, the More menu expands to reveal these options.',
+        },
+        {
+            selector: '#run-button', title: 'Run your code',
+            text: 'Run sends the source for translation, then starts Python execution in a separate process. Watch the status beneath the action bar.',
+        },
+        {
+            selector: '#python-panel', title: 'Review the generated Python',
+            text: 'This panel is read-only. Inspect the translation, then copy or download Python. Download MATLAB in the source header preserves the displayed run’s original input.',
+        },
+        {
+            selector: '#figure-workspace', title: 'Explore your plots',
+            text: 'Generated figures appear here in creation order. Check the labels, units, and scales. A successful calculation can also finish without creating figures.',
+        },
+        {
+            selector: '#command-panel', title: 'Read the command window',
+            text: 'Find printed values, translation warnings, and errors here. Translation failure stops before execution; execution failure keeps the generated Python for review.',
+        },
+        {
+            selector: '#figure-selection figcaption', fallback: '#figure-workspace',
+            title: 'Choose your figures',
+            text: () => document.querySelector('#figure-selection')
+                ? 'Use the checkbox beside each Figure label. New results start with all figures selected. Select all and Clear selection control the combined document.'
+                : 'After a run creates figures, a checkbox appears beside each Figure label. Those checkboxes choose the figures for a combined document.',
+        },
+        {
+            selector: '#figure-selection [aria-label="Export selected figures"]',
+            fallback: '#figure-workspace', title: 'Export the results',
+            text: () => document.querySelector('#figure-selection')
+                ? 'Use PNG, PDF, or DOCX beneath a figure for an individual download. Combined PDF and Combined DOCX use checked figures in their original order. Downloads reuse this run.'
+                : 'When figures are available, individual PNG, PDF, and DOCX links appear beneath them. Combined PDF and DOCX controls export checked figures. Run the sample to try them.',
+        },
+    ];
+    const back = panel.querySelector('#tour-back');
+    const next = panel.querySelector('#tour-next');
+    const title = panel.querySelector('#tour-title');
+    let index = 0;
+    let highlighted;
+    let returnFocus;
+    let positioning = false;
+
+    const position = () => {
+        if (panel.hidden || !highlighted) return;
+        const rect = highlighted.getBoundingClientRect();
+        const width = panel.offsetWidth;
+        const height = panel.offsetHeight;
+        const viewportHeight = window.visualViewport?.height || window.innerHeight;
+        const margin = 16;
+        const gap = 16;
+        let left = window.innerWidth - width - margin;
+        let top = viewportHeight - height - margin;
+
+        if (window.innerWidth >= 768 && rect.right + gap + width <= window.innerWidth - margin) {
+            left = rect.right + gap;
+            top = rect.top;
+        } else if (window.innerWidth >= 768 && rect.left - gap - width >= margin) {
+            left = rect.left - gap - width;
+            top = rect.top;
+        } else if (rect.bottom + gap + height <= viewportHeight - margin) {
+            top = rect.bottom + gap;
+        } else if (rect.top - gap - height >= margin) {
+            top = rect.top - gap - height;
+        }
+        panel.style.left = `${Math.max(margin, Math.min(left, window.innerWidth - width - margin))}px`;
+        panel.style.top = `${Math.max(margin, Math.min(top, viewportHeight - height - margin))}px`;
+    };
+    const schedulePosition = () => {
+        if (positioning || panel.hidden) return;
+        positioning = true;
+        window.requestAnimationFrame(() => {
+            positioning = false;
+            position();
+        });
+    };
+    const render = (scroll = false) => {
+        const step = steps[index];
+        if (step.prepare) step.prepare();
+        else closeActionsMenu();
+        highlighted?.classList.remove('tour-highlight');
+        const target = typeof step.selector === 'function' ? step.selector() : document.querySelector(step.selector);
+        highlighted = target || (step.fallback && document.querySelector(step.fallback));
+        if (!highlighted) return;
+        highlighted.classList.add('tour-highlight');
+        panel.dataset.step = String(index + 1);
+        panel.querySelector('#tour-progress').textContent = `Step ${index + 1} of ${steps.length}`;
+        title.textContent = step.title;
+        panel.querySelector('#tour-text').textContent = typeof step.text === 'function' ? step.text() : step.text;
+        back.disabled = index === 0;
+        next.textContent = index === steps.length - 1 ? 'Finish' : 'Next';
+        if (scroll) {
+            const rect = highlighted.getBoundingClientRect();
+            if (rect.height > window.innerHeight - panel.offsetHeight - 48) {
+                window.scrollTo({top: Math.max(0, window.scrollY + rect.top - 32), behavior: 'instant'});
+            } else {
+                highlighted.scrollIntoView({block: 'center', behavior: 'instant'});
+            }
+        }
+        position();
+    };
+    const dismiss = (state = 'dismissed') => {
+        invitation.hidden = true;
+        const wasOpen = !panel.hidden;
+        panel.hidden = true;
+        highlighted?.classList.remove('tour-highlight');
+        highlighted = null;
+        closeActionsMenu();
+        try { storage?.setItem(storageKey, state); } catch { /* Replay remains available. */ }
+        if (wasOpen) {
+            const target = returnFocus?.isConnected && returnFocus.getClientRects().length
+                ? returnFocus
+                : (isMobile() ? moreToggle : helpToggle) || replay;
+            target?.focus({preventScroll: true});
+        } else replay.focus({preventScroll: true});
+    };
+    const start = () => {
+        const active = document.activeElement;
+        returnFocus = active === replay
+            ? (isMobile() ? moreToggle : helpToggle)
+            : active;
+        invitation.hidden = true;
+        panel.hidden = false;
+        index = 0;
+        render(true);
+        title.focus({preventScroll: true});
+    };
+
+    replay.hidden = false;
+    replay.addEventListener('click', start);
+    invitation.querySelector('[data-tour-start]').addEventListener('click', start);
+    document.querySelectorAll('[data-tour-dismiss]').forEach(button => {
+        button.addEventListener('click', () => dismiss());
+    });
+    back.addEventListener('click', () => {
+        if (index > 0) {
+            index--;
+            render(true);
+            if (back.disabled) next.focus({preventScroll: true});
+        }
+    });
+    next.addEventListener('click', () => {
+        if (index === steps.length - 1) dismiss('completed');
+        else { index++; render(true); }
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !panel.hidden) {
+            event.preventDefault();
+            dismiss();
+        }
+    });
+    window.addEventListener('resize', schedulePosition);
+    window.addEventListener('scroll', schedulePosition, {passive: true});
+    window.visualViewport?.addEventListener('resize', schedulePosition);
+    // Results are replaced by the existing Run script. Resolve current elements
+    // without changing the tour step or registering workflow event handlers.
+    if (window.MutationObserver) {
+        new MutationObserver(() => { if (!panel.hidden) render(); })
+            .observe(document.querySelector('#results'), {childList: true, subtree: true});
+    }
+})();

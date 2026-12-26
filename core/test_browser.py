@@ -122,7 +122,7 @@ class WorkspaceBrowserTests(StaticLiveServerTestCase):
         profile = self.directory / 'browser-profile'
         self.process = subprocess.Popen(
             [
-                self.browser, '--headless=new', '--disable-gpu',
+                self.browser, '--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu',
                 '--remote-debugging-port=0', f'--user-data-dir={profile}',
                 '--no-first-run', '--no-default-browser-check',
                 '--disable-background-networking', '--disable-component-update',

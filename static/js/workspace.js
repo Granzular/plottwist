@@ -83,6 +83,13 @@ hljs.registerLanguage("python", python);
         if (code && !code.dataset.highlighted) hljs.highlightElement(code);
     };
 
+    // Native <details> state may be restored when a page is revisited.
+    // Reapply the collapsed default after the browser completes page restoration.
+    window.addEventListener('pageshow', () => {
+        const pythonDetails = results.querySelector('#python-details');
+        if (pythonDetails) pythonDetails.open = false;
+    });
+
     const copyTimers = new WeakMap();
     const copying = new WeakSet();
     const updateCopyControls = () => {
@@ -350,6 +357,9 @@ hljs.registerLanguage("python", python);
             }
 
             workspaceId.value = String(data.id);
+            document.dispatchEvent(new CustomEvent('plottwist:workspace-changed', {
+                detail: {workspaceId: workspaceId.value, action: 'restore'},
+            }));
             currentWorkspaceName = data.name;
             workspaceName.value = data.name;
             latestExecutionId = '';
@@ -360,8 +370,16 @@ hljs.registerLanguage("python", python);
             updateCopyControls();
         } catch (error) {
             savedStatus.textContent = error.message;
+            document.dispatchEvent(new CustomEvent('plottwist:workspace-load-failed', {
+                detail: {workspaceId: String(id), message: error.message},
+            }));
         }
     };
+
+    document.addEventListener('plottwist:load-workspace', event => {
+        const id = Number(event.detail?.workspaceId);
+        if (Number.isInteger(id) && id > 0) restoreWorkspace(id);
+    });
 
     menuToggle.addEventListener('click', () => setMenuOpen(menuPanel.hidden));
     menuClose.addEventListener('click', () => {
@@ -419,6 +437,9 @@ hljs.registerLanguage("python", python);
                 body: JSON.stringify(payload),
             });
             workspaceId.value = String(data.id);
+            document.dispatchEvent(new CustomEvent('plottwist:workspace-changed', {
+                detail: {workspaceId: workspaceId.value, action: 'save'},
+            }));
             currentWorkspaceName = data.name;
             workspaceName.value = data.name;
             savedStatus.textContent = 'Saved ' + data.name + '.';
@@ -471,6 +492,9 @@ hljs.registerLanguage("python", python);
             if (typeof result.html !== 'string') throw new Error('The response could not be read. Try again.');
             // HTML is rendered by Django with autoescaping; provider text is never inserted directly.
             results.innerHTML = result.html;
+            // Results are injected after the initial pageshow event, so enforce the disclosure default here too.
+            const pythonDetails = results.querySelector('#python-details');
+            if (pythonDetails) pythonDetails.open = false;
             latestExecutionId = result.execution_id || '';
             document.querySelector('#workspace-execution-id').value = latestExecutionId;
             highlightPython();

@@ -31,6 +31,10 @@ Implemented foundation:
 - Exports of individual charts as PNG/PDF/DOCX, combined charts as PDF/DOCX, and Python source as `.py`.
 - Integrated Run form with loading feedback, temporary private results, and downloads.
 - Original MATLAB source downloads, checked figure selection, and combined exports of the selected figures.
+- Account-backed saved workspaces containing MATLAB source, generated Python, and saved figures.
+- One persisted assistant conversation per saved workspace, with account-scoped history.
+- Browser-native DSP Labs for signal generation, processing, and visualisation using a C/WebAssembly engine and Chart.js.
+- Three DSP experiments: continuous signal generation, sampling and quantization, and digital FIR low-pass filtering with selectable sine and square sources.
 - Public website, user guide, About, Contact, Privacy Policy, and Terms of Use.
 - Optional workspace tour with backward/forward navigation, dismissal, and replay.
 
@@ -38,6 +42,14 @@ Planned functionality:
 
 - CSV export for supported numerical data.
 - Saved plot collections.
+
+## DSP Labs
+
+The independent Labs practicals use a C/WebAssembly numerical engine in the browser. JavaScript coordinates signal generation, processing, and visualisation; Django only serves the page and static assets. See [the Labs architecture and scope](docs/labs.md).
+
+## Workspace assistant
+
+The workspace assistant supports conceptual DSP and MATLAB questions, optional MATLAB code generation, and mixed requests. Its response contract, conversation behaviour, UI controls, security boundaries, limitations, and verification scope are documented in [docs/workspace-assistant.md](docs/workspace-assistant.md).
 
 ## Technology Stack
 
@@ -110,7 +122,8 @@ uv run python manage.py runserver
 ```
 
 Open `http://127.0.0.1:8000/` for the public website,
-`http://127.0.0.1:8000/workspace/` for the workspace, or
+`http://127.0.0.1:8000/workspace/` for the workspace,
+`http://127.0.0.1:8000/labs/` for the Part 1 experiment selection page, or
 `http://127.0.0.1:8000/guide/` for the user guide. The former `/home/` route
 has been removed.
 
@@ -440,9 +453,11 @@ artifacts are temporary and cleaned after the test.
 
 ## Project Status
 
-plottwist is under active development.
+The current product milestone is **Version 2 documentation consolidation**. Core workspace and DSP Labs functionality is implemented; this phase aligns the public guide, project documentation, and release notes with the shipped behaviour. This is documentation and release preparation, not a claim that a formal v2 release has already been published. The [Version 2 release-notes draft](docs/release-notes-v2.md) records the proposed scope and publication checks.
 
-The Run workflow and downloads are integrated. Accounts, saved plots, and CSV exports remain outside the implemented scope. Live Groq translation quality has not been verified by mocked tests. DOCX pagination is checked structurally; final rendering can vary by word processor. Passing checks does not establish production execution security.
+DSP Labs contains three browser-based practicals: continuous signal generation and gain, sampling and quantization, and digital FIR low-pass filtering. Their numerical processing runs in the browser through C/WebAssembly; the main MATLAB-to-Python workflow remains a separate server-side process. See [the Labs overview](docs/labs.md) and [Experiment 03 notes](docs/labs-experiment-03.md).
+
+The main workspace translates MATLAB through Groq, validates the generated Python, executes it in a separate Python process, and provides temporary session-owned results and source/figure downloads. Workspace-user accounts, saved plot history, CSV exports, and a complete operating-system sandbox are not part of the implemented scope. Translation quality still requires review against the user's intended mathematics; DOCX pagination can vary by word processor.
 
 ## License
 

@@ -34,7 +34,7 @@ sessions immediately. Workspace files follow their existing expiration policy.
    client. Register the exact callback URI, for example
    `https://your-domain.example/account/google/login/callback/` or
    `http://localhost:8000/account/google/login/callback/`. Set
-   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to enable the button.
+   `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` to enable the button.
 
 Google sign-in accepts verified addresses only. A new Google user gets a generated
 username that can be changed in settings. An existing account with a matching

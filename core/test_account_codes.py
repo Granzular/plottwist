@@ -41,10 +41,10 @@ class AccountCodeEmailLoggingTests(TestCase):
         self.assertEqual(failed_challenge.digest, "")
         self.assertEqual(failed_challenge.payload, {})
 
-        output = "\n".join(captured.output)
-        self.assertIn("SMTPAuthenticationError", output)
-        self.assertIn("535", output)
-        self.assertIn("[redacted-email]", output)
-        self.assertNotIn("person@example.com", output)
-        self.assertNotIn("smtp-user@example.com", output)
-        self.assertNotIn("smtp-secret", output)
+        record = captured.records[0]
+        self.assertEqual(record.exception_type, "SMTPAuthenticationError")
+        self.assertEqual(record.provider_code, 535)
+        self.assertIn("[redacted-email]", record.error)
+        self.assertNotIn("person@example.com", record.error)
+        self.assertNotIn("smtp-user@example.com", record.error)
+        self.assertNotIn("smtp-secret", record.error)

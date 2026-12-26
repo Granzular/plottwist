@@ -1,0 +1,93 @@
+{% extends 'core/public/base.html' %}
+{% load static %}
+{% block title %}DSP Labs — plottwist{% endblock %}
+{% block description %}Explore signal generation and processing through practical browser-based experiments.{% endblock %}
+{% block social_title %}DSP Labs — plottwist{% endblock %}
+{% block social_description %}Explore signal generation and processing through practical browser-based experiments.{% endblock %}
+{% block twitter_title %}DSP Labs — plottwist{% endblock %}
+{% block twitter_description %}Explore signal generation and processing through practical browser-based experiments.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/labs.css' %}">{% endblock %}
+{% block public_content %}
+<div class="labs-page">
+    <header class="labs-intro" aria-labelledby="labs-heading">
+        <p class="eyebrow">DSP LABORATORY</p>
+        <h1 id="labs-heading">DSP experiments</h1>
+        <p class="labs-lede">Generate a signal, process it, and inspect the result.</p>
+    </header>
+
+    <section class="labs-selection" aria-label="Available experiments">
+        <article class="lab-choice" data-lab-choice="continuous-stream">
+            <div class="lab-choice-content">
+                <p class="lab-index">01 <span aria-hidden="true">/</span> SIGNAL GENERATION</p>
+                <h2>Continuous Signal Generation</h2>
+                <p class="lab-description">Generate a continuous sine wave; adjust its amplitude, frequency, and gain.</p>
+                <ul class="lab-topics" aria-label="Experiment topics">
+                    <li>Sine wave</li>
+                    <li>Amplitude</li>
+                    <li>Frequency</li>
+                    <li>Gain</li>
+                </ul>
+                <a class="lab-select-button" href="{% url 'core:laboratory' %}">
+                    Open experiment <span aria-hidden="true">→</span>
+                </a>
+            </div>
+
+            <div class="lab-visual" aria-hidden="true">
+                <svg viewBox="0 0 420 220" role="presentation">
+                    <path class="lab-grid" d="M20 35H400 M20 75H400 M20 115H400 M20 155H400 M20 195H400"/>
+                    <path class="lab-axis" d="M20 115H400 M210 18V202"/>
+                    <path class="lab-curve" d="M20 115 C43 24 67 24 90 115 S137 206 160 115 S207 24 230 115 S277 206 300 115 S347 24 370 115 S393 206 400 115"/>
+                    <path class="lab-curve lab-curve-secondary" d="M20 115 C43 70 67 70 90 115 S137 160 160 115 S207 70 230 115 S277 160 300 115 S347 70 370 115 S393 160 400 115"/>
+                </svg>
+                <span class="lab-visual-caption">SIGNAL / OUTPUT</span>
+            </div>
+        </article>
+        <article class="lab-choice" data-lab-choice="sampling-quantization">
+            <div class="lab-choice-content">
+                <p class="lab-index">02 <span aria-hidden="true">/</span> ANALOG-TO-DIGITAL CONVERSION</p>
+                <h2>Sampling and Quantization</h2>
+                <p class="lab-description">Sample a continuous signal, quantize its amplitude, and inspect quantization error.</p>
+                <ul class="lab-topics" aria-label="Experiment topics">
+                    <li>Sampling rate</li><li>Nyquist frequency</li><li>Bit depth</li><li>Quantization error</li>
+                </ul>
+                <a class="lab-select-button" href="{% url 'core:sampling' %}">Open experiment <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="lab-visual" aria-hidden="true">
+                <svg viewBox="0 0 420 220" role="presentation">
+                    <path class="lab-grid" d="M20 35H400 M20 75H400 M20 115H400 M20 155H400 M20 195H400"/>
+                    <path class="lab-axis" d="M20 115H400"/>
+                    <path class="lab-curve" d="M20 115 C43 24 67 24 90 115 S137 206 160 115 S207 24 230 115 S277 206 300 115 S347 24 370 115 S393 206 400 115"/>
+                    <path class="lab-curve lab-curve-secondary" d="M20 115V72H58V35H96V72H134V115H172V158H210V195H248V158H286V115H324V72H362V35H400V72"/>
+                    <path class="lab-axis" d="M58 35V195 M134 35V195 M210 35V195 M286 35V195 M362 35V195"/>
+                </svg>
+                <span class="lab-visual-caption">ANALOG / DIGITAL</span>
+            </div>
+        </article>
+        <article class="lab-choice" data-lab-choice="low-pass-filtering">
+            <div class="lab-choice-content">
+                <p class="lab-index">03 <span aria-hidden="true">/</span> DIGITAL FILTERING</p>
+                <h2>Digital Low-Pass Filtering</h2>
+                <p class="lab-description">Filter a sine or square wave with an FIR low-pass filter. Compare the output and frequency response.</p>
+                <ul class="lab-topics" aria-label="Experiment topics">
+                    <li>FIR filter</li><li>Cutoff frequency</li><li>Filter length</li><li>Frequency response</li>
+                </ul>
+                <a class="lab-select-button" href="{% url 'core:lowpass' %}">Open experiment <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="lab-visual" aria-hidden="true">
+                <svg viewBox="0 0 420 220" role="presentation">
+                    <path class="lab-grid" d="M20 35H400 M20 75H400 M20 115H400 M20 155H400 M20 195H400"/>
+                    <path class="lab-axis" d="M20 115H400"/>
+                    <path class="lab-curve" d="M20 115 C32 20 44 20 56 115 S80 210 92 115 S116 20 128 115 S152 210 164 115 S188 20 200 115 S224 210 236 115 S260 20 272 115 S296 210 308 115 S332 20 344 115 S368 210 380 115"/>
+                    <path class="lab-curve lab-curve-secondary" d="M20 115 C58 30 96 30 134 115 S210 200 248 115 S324 30 362 115 S400 200 400 115"/>
+                </svg>
+                <span class="lab-visual-caption">INPUT / FILTERED OUTPUT</span>
+            </div>
+        </article>
+    </section>
+
+
+    <footer class="labs-footnote">
+        <a href="{% url 'core:home' %}">Return to workspace <span aria-hidden="true">→</span></a>
+    </footer>
+</div>
+{% endblock %}

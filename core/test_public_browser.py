@@ -21,7 +21,7 @@ from urllib.parse import urlparse
 from urllib.request import urlopen
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
-from django.test import override_settings
+from django.test import override_settings, tag
 from docx import Document
 from PIL import Image
 from pypdf import PdfReader
@@ -122,6 +122,7 @@ class _DevTools:
         self.socket.close()
 
 
+@tag('browser')
 @override_settings(STORAGES=TEST_STORAGES)
 class PublicWebsiteBrowserTests(StaticLiveServerTestCase):
     @classmethod

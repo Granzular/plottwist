@@ -11,7 +11,7 @@
     const saveButton = document.querySelector('#workspace-save');
     if (!workspace || !panel || !invitation || !replay) return;
 
-    const storageKey = 'plottwist.workspaceTour.v1';
+    const storageKey = 'plottwist.workspaceTour.v2';
     let storage;
     // If storage is blocked, keep replay available without repeating invitations.
     try {
@@ -29,9 +29,19 @@
         [moreToggle, helpToggle].filter(Boolean).forEach(button => button.setAttribute('aria-expanded', 'false'));
     };
     const openActionsMenu = () => {
-        if (!actionsPanel || !actionsPanel.hidden) return;
-        const trigger = isMobile() ? moreToggle : helpToggle;
-        trigger?.click();
+        if (!actionsPanel) return;
+        if (actionsPanel.hidden) {
+            const trigger = isMobile() ? moreToggle : helpToggle;
+            trigger?.click();
+        }
+        // Keep the menu available to the tour even if the toggle handler has
+        // not opened it (for example, when another handler intercepts the click).
+        if (actionsPanel.hidden) {
+            actionsPanel.hidden = false;
+            [moreToggle, helpToggle].filter(Boolean).forEach(button => {
+                button.setAttribute('aria-expanded', 'true');
+            });
+        }
     };
     const prepareSaveStep = () => {
         if (isMobile()) openActionsMenu();
@@ -50,8 +60,16 @@
             prepare: () => { if (isMobile()) openActionsMenu(); else closeActionsMenu(); },
             selector: '.workspace-toolbar', title: 'Your workspace controls',
             text: () => isMobile()
-                ? 'Run stays visible here. Open More for less frequent actions such as saving, clearing the source, and getting help.'
+                ? 'Run stays visible here. More is expanded to show the other workspace actions. The menu stays open while the tour explains its options.'
                 : 'Run is the primary action. Save opens your saved workspaces, Clear removes the current source, and Help contains the user guide and tour replay.',
+        },
+        {
+            prepare: () => { if (isMobile()) openActionsMenu(); else closeActionsMenu(); },
+            selector: () => isMobile() ? actionsPanel : document.querySelector('#ai-assistant-toggle'),
+            title: 'More workspace actions',
+            text: () => isMobile()
+                ? 'More contains Save workspace, Assistant, Clear source, Labs, and Help. These actions are grouped here to keep the mobile toolbar compact.'
+                : 'Assistant opens the workspace assistant. Labs opens the interactive DSP experiments. On desktop, these actions are available directly in the toolbar.',
         },
         {
             prepare: prepareSaveStep,
@@ -64,10 +82,20 @@
                     : 'Use Save to name and store your current MATLAB source and generated results. Open the same dialog later to restore a saved workspace.',
         },
         {
+            prepare: () => { if (isMobile()) openActionsMenu(); else closeActionsMenu(); },
+            selector: () => isMobile()
+                ? document.querySelector('#workspace-labs-link')
+                : document.querySelector('#workspace-labs-toolbar-link'),
+            title: 'Explore DSP Labs',
+            text: () => isMobile()
+                ? 'Open Labs from More to explore the interactive DSP experiments alongside the MATLAB workspace.'
+                : 'Open Labs from the toolbar to explore the interactive DSP experiments.',
+        },
+        {
             prepare: prepareHelpStep,
             selector: () => guideLink || document.querySelector('#workspace-actions-panel'),
             title: 'Find help when you need it',
-            text: 'The Help menu contains the User guide and an option to replay this tour. On mobile, open it from More.',
+            text: 'The Help menu contains the User guide and an option to replay this tour. On mobile, the More menu expands to reveal these options.',
         },
         {
             selector: '#run-button', title: 'Run your code',
