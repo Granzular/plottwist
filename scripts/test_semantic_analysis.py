@@ -73,11 +73,16 @@ Z = ifft(X);
         "nonconjugate_transpose",
     } <= operator_meanings
 
-    adaptation_codes = {item.code for item in analysis.warnings}
-    assert "MATLAB_INDEX_BASE_ADJUSTMENT" in adaptation_codes
-    assert "MATLAB_RANGE_INCLUSIVE_ENDPOINT" in adaptation_codes
-    assert "MATLAB_OPERATOR_MATRIX_MULTIPLICATION" in adaptation_codes
-    assert "MATLAB_OPERATOR_CONJUGATE_TRANSPOSE" in adaptation_codes
+    # These are deterministic semantic adaptations, not user-facing warnings.
+    # Keep the semantic annotations above: only the routine warning policy changed.
+    warning_codes = {item.code for item in analysis.warnings}
+    routine_adaptation_codes = {
+        "MATLAB_INDEX_BASE_ADJUSTMENT",
+        "MATLAB_RANGE_INCLUSIVE_ENDPOINT",
+        "MATLAB_OPERATOR_MATRIX_MULTIPLICATION",
+        "MATLAB_OPERATOR_CONJUGATE_TRANSPOSE",
+    }
+    assert not (warning_codes & routine_adaptation_codes), warning_codes
     assert not analysis.errors, analysis.errors
 
     butter = next(item for item in analysis.references if item.function and item.function.matlab_name == "butter")
@@ -137,8 +142,7 @@ Z = ifft(X);
     print("PASS: DSP function registry maps butter/filter/freqz/fft/ifft")
     print("PASS: every semantically accepted function has a generator mapping")
     print("PASS: MATLAB matrix/element-wise operators retain distinct semantics")
-    print("PASS: transpose, 1-based indexing and inclusive ranges are annotated")
-    print("PASS: semantic adaptations and behavioural differences are source-located")
+    print("PASS: transpose, 1-based indexing and inclusive ranges are annotated without routine warnings")
     print("PASS: unknown functions fail closed with structured errors")
 
 
