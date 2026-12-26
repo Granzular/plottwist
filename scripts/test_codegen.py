@@ -93,7 +93,7 @@ is_stable = all(abs(p) < 1);
     assert np.array_equal(matlab_compat.all([[1, 1], [1, 0]]), [[True, False]])
     assert matlab_compat.nextpow2(9) == 4
     impulse, samples = matlab_compat.impz([1.0], [1.0, -0.5], 8)
-    assert np.array_equal(samples, np.arange(8).reshape(-1, 1))
+    assert np.array_equal(samples, np.arange(8).reshape(1, -1))
     assert np.allclose(impulse, (0.5 ** np.arange(8)).reshape(-1, 1))
     print("PASS: MATLAB compatibility helpers for colon, dimensions, powers and impulse response")
 
