@@ -176,14 +176,12 @@ this parser-only branch; it is unrelated to the native transpiler changes.
 
 ## Independent numerical reference acceptance
 
-A second-stage acceptance fixture now uses GNU Octave as an independent
-execution engine. The source program is stored in
-`scripts/octave_reference_source.m`. CI executes that exact source in Octave,
-saves its outputs to a temporary MAT-file, executes the same source after
-MISS_HIT adaptation and Python generation, and compares every named result
-with shape-preserving comparisons.
+Two independent GNU Octave fixtures now execute the original MATLAB-compatible
+source and compare its outputs against generated Python.
 
-The fixture currently covers:
+### Core language fixture
+
+`scripts/octave_reference_source.m` covers:
 - Row and column vector construction and transposition.
 - Matrix construction and transpose.
 - MATLAB column-major linear indexing with `A(:)`.
@@ -192,30 +190,50 @@ The fixture currently covers:
 - Element-wise multiplication and element-wise left division.
 - Logical masks and logical indexing.
 
-The runner is `scripts/test_octave_reference.py`. GNU Octave is installed
-only in the isolated POC GitHub Actions job; it is not a runtime dependency
-of Plottwist. The test compares numerical values and exact array shapes using
-a strict floating-point tolerance (`rtol=1e-12`, `atol=1e-12`).
+### DSP fixture
+
+`scripts/octave_dsp_reference_source.m` loads Octave's signal package and
+covers:
+- Butterworth numerator and denominator coefficients.
+- Filtering of both row and column signals.
+- Frequency response and frequency-axis outputs.
+- FFT/IFFT for row and column signals.
+- Impulse response and sample-index outputs.
+- Transfer-function zeros, poles and gain.
+- Peak-pole reduction and stability checks.
+
+The corresponding runtime wrappers now normalize SciPy's 1-D outputs to the
+observed MATLAB/Octave vector orientations. In particular, the `freqz`
+wrapper corrects SciPy's `(frequency, response)` return order to the MATLAB
+`[response, frequency]` contract. The filter and transform wrappers use the
+first nonsingleton dimension for their default operation.
+
+The runner is `scripts/test_octave_reference.py`. CI installs GNU Octave and
+the Octave signal package only inside the isolated POC job; neither is a
+Plottwist runtime dependency. Both fixtures compare exact output shapes.
+Ordinary numerical outputs use strict tolerances (`rtol=1e-9`,
+`atol=1e-11` for DSP, and `1e-12` for core operations). Repeated zeros at
+-1 are numerically ill-conditioned: tiny coefficient differences split a
+triple root into a nearby complex cluster. That root cluster uses a documented
+relaxed tolerance (`rtol=1e-5`, `atol=2e-5`); poles and all other DSP
+outputs retain strict comparisons.
 
 **Evidence boundary:** GNU Octave is an independent implementation of the
-MATLAB language, not MathWorks MATLAB. Passing this suite establishes
-agreement with GNU Octave for these explicit fixtures, not universal MATLAB
-compatibility. The current fixture also does not exercise the signal package,
-filter design, `filter`, `freqz`, `tf2zp`, plotting or Benchmark 4 end-to-end.
-Those require a separately scoped reference suite with Octave's signal package
-and explicit option/axis contracts.
-
+MATLAB language, not MathWorks MATLAB. Passing these fixtures establishes
+agreement with GNU Octave for the explicit cases above. It does not establish
+universal MATLAB compatibility, all argument variants, multidimensional
+signal-processing behaviour, plotting equivalence, or full Benchmark 4
+equivalence. No MathWorks MATLAB runtime has been used.
 
 ### Octave reference workflow result
 
 The expanded isolated workflow completed successfully on code commit
-`e31691f569f96c0a00db6809e1771069fb230ed6`:
-[GitHub Actions run 102](https://github.com/Granzular/plottwist/actions/runs/51929989425).
+`48ef09136429acded46178198dae697d55ef99f7`:
+[GitHub Actions run 126](https://github.com/Granzular/plottwist/actions/runs/51930728235).
 
-All parser, adapter, semantic, code-generation, GNU Octave reference parity
-and correctness regression steps completed successfully. GNU Octave was
-installed in the runner, the original MATLAB-compatible source fixture was
-executed, the generated Python was executed, and all 14 named outputs passed
-shape and numerical comparisons. This validates only the explicit fixture
-cases listed above; it does not close the remaining DSP/reference-coverage
-gaps.
+All parser, adapter, semantic, code-generation, Octave core-language, Octave
+signal-package and correctness-regression steps completed successfully.
+The two independent fixtures compared 14 core outputs and 17 DSP outputs
+(31 named outputs total), including exact shapes. This closes the initial
+reference gap for the bounded cases listed above, but not the broader MATLAB
+compatibility gaps described in the evidence boundary.
