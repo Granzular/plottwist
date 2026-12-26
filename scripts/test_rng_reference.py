@@ -1,7 +1,7 @@
-"""Probe seeded MT19937 normal streams against GNU Octave.
+"""Probe seeded MT19937 uniform and normal streams against GNU Octave.
 
-GNU Octave is used as an independent reference here. A match is evidence for
-that implementation/version only; MathWorks MATLAB parity still needs a
+GNU Octave is an independent reference. A match is evidence for that
+implementation/version only; MathWorks MATLAB parity still needs a
 MathWorks-produced fixture.
 """
 from __future__ import annotations
@@ -21,8 +21,10 @@ def main() -> None:
         output = Path(directory) / "rng.mat"
         escaped = str(output).replace("'", "''")
         expression = (
-            "rng(42, 'twister'); probe = randn(1, 16); "
-            f"save('-mat7-binary','{escaped}','probe');"
+            "rng(42, 'twister'); "
+            "uniform_probe = rand(1, 16); "
+            "probe = randn(1, 16); "
+            f"save('-mat7-binary','{escaped}','uniform_probe','probe');"
         )
         completed = subprocess.run(
             ["octave", "--quiet", "--eval", expression],
@@ -30,7 +32,9 @@ def main() -> None:
         )
         if completed.returncode:
             raise RuntimeError(completed.stdout + completed.stderr)
-        reference = loadmat(output)\n        expected_uniform = np.asarray(reference["uniform_probe"]).reshape(-1)\n        expected = np.asarray(reference["probe"]).reshape(-1)
+        reference = loadmat(output)
+        expected_uniform = np.asarray(reference["uniform_probe"]).reshape(-1)
+        expected = np.asarray(reference["probe"]).reshape(-1)
 
     legacy = np.random.RandomState(42)
     uniform_candidate = legacy.random_sample(16)
@@ -52,6 +56,7 @@ def main() -> None:
     )
     print("  candidate:", np.array2string(uniform_candidate[:5], precision=17))
     print("  Octave:   ", np.array2string(expected_uniform[:5], precision=17))
+
     candidates = {
         "NumPy RandomState legacy normal": normal_legacy,
         "NumPy Generator MT19937 normal": np.random.Generator(
