@@ -117,20 +117,20 @@ class SemanticAnalysis:
 # built-in coverage. Add a function only with a documented semantic contract.
 FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "butter": FunctionMapping(
-        "butter", "scipy.signal.butter", True,
+        "butter", "core.transpiler.matlab_compat.butter", True,
         ("MATLAB 's'/'low'/'high'/'stop' options need argument normalization.",),
     ),
     "filter": FunctionMapping(
-        "filter", "scipy.signal.lfilter", False,
+        "filter", "core.transpiler.matlab_compat.filter", False,
         ("Initial conditions and vector-orientation semantics require review.",),
     ),
-    "freqz": FunctionMapping("freqz", "scipy.signal.freqz", True),
+    "freqz": FunctionMapping("freqz", "core.transpiler.matlab_compat.freqz", True),
     "fft": FunctionMapping(
-        "fft", "numpy.fft.fft",
+        "fft", "core.transpiler.matlab_compat.fft",
         notes=("MATLAB's default first-nonsingleton dimension differs from NumPy's default axis.",),
     ),
     "ifft": FunctionMapping(
-        "ifft", "numpy.fft.ifft",
+        "ifft", "core.transpiler.matlab_compat.ifft",
         notes=("MATLAB's default first-nonsingleton dimension differs from NumPy's default axis.",),
     ),
     "sin": FunctionMapping("sin", "numpy.sin"),
@@ -140,11 +140,11 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "unwrap": FunctionMapping("unwrap", "numpy.unwrap"),
     "log10": FunctionMapping("log10", "numpy.log10"),
     "tf2zp": FunctionMapping(
-        "tf2zp", "scipy.signal.tf2zpk", True,
+        "tf2zp", "core.transpiler.matlab_compat.tf2zp", True,
         ("MATLAB and SciPy coefficient normalization must be checked for the selected filter form.",),
     ),
     "impz": FunctionMapping(
-        "impz", "plottwist_matlab.impz", True,
+        "impz", "core.transpiler.matlab_compat.impz", True,
         ("The initial implementation supports a finite requested sample count.",),
     ),
     "nextpow2": FunctionMapping("nextpow2", "plottwist_matlab.nextpow2"),
