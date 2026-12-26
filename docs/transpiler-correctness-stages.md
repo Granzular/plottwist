@@ -19,15 +19,19 @@ not being consulted, however. Code generation now honours that semantic
 annotation generically, and a regression fixture checks that
 `[2 4].\\[8 12]` produces `[4 3]`.
 
-### Compound assignment
+### MISS_HIT compound-assignment node
 
-The adapter previously converted `Compound_Assignment_Statement` into an
-ordinary assignment and discarded the compound operator. That could silently
-change read/modify/write semantics. The adapter now emits a structured
-unsupported-construct diagnostic and an `UnsupportedStatement` instead.
-This is a deliberate fail-closed decision. The pinned MISS_HIT node's exact
-operator token and MATLAB-compatible target-evaluation rules have not yet
-been established, so no compound operator is claimed as supported.
+The initial audit misread the parser node name. MISS_HIT 0.9.44 uses
+`Compound_Assignment_Statement` for multiple-output assignment such as
+`[b, a] = butter(...)`. The AST exposes the targets in `l_lhs` and the
+right-hand expression in `n_rhs`; it does not represent an augmented
+operator such as `+=`.
+
+The adapter now converts every `l_lhs` entry into an IR assignment target.
+The real parser fixture checks that both targets survive adaptation. This
+restores multiple-output assignment instead of incorrectly rejecting it.
+The node representation has been confirmed from the pinned parser's AST
+inspection output.
 
 ## Stage 2 — MATLAB array orientation
 
@@ -75,12 +79,13 @@ Still outstanding:
 ## Stage 4 — Adapter and IR completeness
 
 Implemented:
-- Compound assignments no longer lose their operator silently; they are
-  explicitly unsupported.
+- Confirmed the pinned MISS_HIT node fields: `l_lhs` contains multiple
+  assignment targets and `n_rhs` contains the expression. The adapter now
+  preserves all targets in the IR.
+- The adapter regression fixture checks the actual two-output AST conversion.
 
 Still outstanding:
-- Confirm the pinned MISS_HIT 0.9.44 AST fields for compound-assignment
-  operators using a live parser fixture.
+- Add adapter fixtures for every newly admitted syntax node.
 - Add adapter fixtures for every newly admitted syntax node.
 - Add IR nodes only when a target construct is selected for implementation.
   Unsupported syntax must continue to produce source-located diagnostics.
@@ -128,7 +133,7 @@ The workflow now runs `scripts/test_transpiler_stage1.py` and the expanded
 bounds regressions. The stage-1 test covers:
 - MATLAB element-wise left-division operand order.
 - Diagnostic preservation through code generation.
-- Fail-closed compound-assignment adaptation.
+- Multi-output assignment target preservation.
 - Element-wise and scalar logical operators.
 
 The branch push triggers the isolated workflow. Its latest run must be inspected
@@ -139,9 +144,10 @@ which predates these changes.
 
 ## Architectural decisions and unresolved items
 
-1. **Fail closed on compound assignment.** Do not infer the operator from
-   node names or rewrite it as plain assignment. Admit it only after the
-   pinned parser representation and target evaluation semantics are tested.
+1. **Interpret parser node names from their actual AST fields.** The
+   `Compound_Assignment_Statement` node in MISS_HIT 0.9.44 represents multiple
+   output targets, not an augmented assignment operator. Preserve its `l_lhs`
+   targets and `n_rhs` value; do not infer meaning from the class name alone.
 2. **Preserve MATLAB shape before expanding helper coverage.** Adopt a
    consistent row/column representation across literals, ranges, indexing,
    assignments and function boundaries; avoid isolated fixes.
