@@ -172,3 +172,35 @@ this parser-only branch; it is unrelated to the native transpiler changes.
    equivalence evidence.
 5. **Keep this work on the POC branch.** No production dependency, Groq-path,
    main-branch merge, or custom-lexer removal is part of this correctness pass.
+
+
+## Independent numerical reference acceptance
+
+A second-stage acceptance fixture now uses GNU Octave as an independent
+execution engine. The source program is stored in
+`scripts/octave_reference_source.m`. CI executes that exact source in Octave,
+saves its outputs to a temporary MAT-file, executes the same source after
+MISS_HIT adaptation and Python generation, and compares every named result
+with shape-preserving comparisons.
+
+The fixture currently covers:
+- Row and column vector construction and transposition.
+- Matrix construction and transpose.
+- MATLAB column-major linear indexing with `A(:)`.
+- Inclusive colon ranges and vector range indexing.
+- Indexed assignment.
+- Element-wise multiplication and element-wise left division.
+- Logical masks and logical indexing.
+
+The runner is `scripts/test_octave_reference.py`. GNU Octave is installed
+only in the isolated POC GitHub Actions job; it is not a runtime dependency
+of Plottwist. The test compares numerical values and exact array shapes using
+a strict floating-point tolerance (`rtol=1e-12`, `atol=1e-12`).
+
+**Evidence boundary:** GNU Octave is an independent implementation of the
+MATLAB language, not MathWorks MATLAB. Passing this suite establishes
+agreement with GNU Octave for these explicit fixtures, not universal MATLAB
+compatibility. The current fixture also does not exercise the signal package,
+filter design, `filter`, `freqz`, `tf2zp`, plotting or Benchmark 4 end-to-end.
+Those require a separately scoped reference suite with Octave's signal package
+and explicit option/axis contracts.
