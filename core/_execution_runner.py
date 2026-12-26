@@ -8,6 +8,11 @@ import traceback
 
 
 def main():
+    # Native-generated code imports one trusted compatibility package.
+    # Keep the child isolated while making that application-owned module importable.
+    app_root = str(Path(__file__).resolve().parents[1])
+    if app_root not in sys.path:
+        sys.path.insert(0, app_root)
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
     # The parent supplies fixed artifact limits; the worker imports no Django,
