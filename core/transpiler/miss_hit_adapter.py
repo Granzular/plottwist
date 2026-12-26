@@ -161,11 +161,18 @@ class MissHitAdapter:
                 location=location,
             )
         if kind == "Compound_Assignment_Statement":
-            # The pinned parser's compound-assignment node is not yet mapped
-            # to an explicit IR operator. Treating A += B as A = B would drop
-            # the read/modify/write semantics, so reject it until the exact
-            # operator token and target evaluation rules are modelled.
-            return self._unsupported(node, expression=False)
+            # MISS_HIT 0.9.44 uses this node for multiple assignment targets
+            # (for example, [b, a] = butter(...)). Its l_lhs list is the
+            # authoritative target sequence; this is not an augmented
+            # read/modify/write operator.
+            targets = getattr(node, "l_lhs", None)
+            if not isinstance(targets, (list, tuple)) or not targets:
+                return self._unsupported(node, expression=False)
+            return Assignment(
+                targets=tuple(self._expression(target) for target in targets),
+                value=self._expression(node.n_rhs),
+                location=location,
+            )
         if kind == "Naked_Expression_Statement":
             children = tuple(_iter_ast_children(node))
             if children:
