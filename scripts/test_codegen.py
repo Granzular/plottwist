@@ -49,7 +49,14 @@ z = ifft(X);
     assert np.asarray(namespace["f"]).shape == (256, 1)
     assert np.allclose(namespace["z"], namespace["x"], atol=1e-10)
     assert np.isfinite(namespace["y"]).all()
-    assert analysis.warnings, "Expected source-located semantic adaptation warnings."
+    routine_adaptation_codes = {
+        "MATLAB_INDEX_BASE_ADJUSTMENT",
+        "MATLAB_RANGE_INCLUSIVE_ENDPOINT",
+        "MATLAB_OPERATOR_MATRIX_MULTIPLICATION",
+        "MATLAB_OPERATOR_CONJUGATE_TRANSPOSE",
+    }
+    warning_codes = {item.code for item in analysis.warnings}
+    assert not (warning_codes & routine_adaptation_codes), warning_codes
     assert "scipy" in code and "_mt.colon" in code
     print("PASS: MATLAB DSP fixture generated valid executable Python")
     print("PASS: inclusive range, Butterworth design, filtering and frequency response")
@@ -78,7 +85,7 @@ is_stable = all(abs(p) < 1);
     assert np.asarray(benchmark_namespace["is_stable"]).item() is True
     assert np.isfinite(benchmark_namespace["magnitude"]).all()
     print("PASS: Benchmark 4 Butterworth, pole-zero, impulse and FFT numeric slice")
-    print("PASS: semantic warnings retained alongside generated code")
+    print("PASS: routine semantic adaptations remain warning-free alongside generated code")
 
     # Scalar and matrix multiplication/power helpers are tested independently.
     assert matlab_compat.mtimes(2, 3) == 6
