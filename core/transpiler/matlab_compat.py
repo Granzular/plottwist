@@ -302,11 +302,11 @@ _rng = np.random.RandomState()
 def rng(seed, generator="twister"):
     """Reset the bounded MT19937 random stream.
 
-    This is a reproducible MT19937-backed approximation, not a claim of
-    bit-for-bit MATLAB randn compatibility: MATLAB applies its own Ziggurat
-    normal transform and stream initialization. The transpiler acceptance
-    suite must compare this stream against a MathWorks reference before
-    treating seeded randn as MATLAB-equivalent.
+    This initializes Plottwist's pinned NumPy RandomState MT19937 stream.
+    Identical seeds and call sequences are reproducible within the same
+    Plottwist runtime. The generated sequence need not match a MATLAB release's
+    internal normal transform; the semantic contract is deterministic normal
+    pseudorandom sampling, not cross-implementation sequence identity.
     """
     if str(generator).lower() not in {"twister", "mt19937", "mt19937ar"}:
         raise ValueError(f"Unsupported MATLAB RNG generator: {generator}")
