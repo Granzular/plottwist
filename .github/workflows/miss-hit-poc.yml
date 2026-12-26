@@ -34,3 +34,5 @@ jobs:
         run: python scripts/test_semantic_analysis.py
       - name: Verify native Python code generation and numerical slice
         run: python scripts/test_codegen.py
+      - name: Verify transpiler correctness regressions
+        run: python scripts/test_transpiler_stage1.py
