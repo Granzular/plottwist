@@ -168,53 +168,70 @@ runtime has been used.
 
 ## Full Benchmark 4 acceptance assessment
 
-The complete existing source, `docs/benchmark4.m`, is now included in the
-POC CI pipeline through `scripts/test_benchmark4.py`.
+The complete source, `docs/benchmark4.m`, now passes through the native
+parser, IR adapter, semantic analysis and Python generator. The generated
+program is executed under Matplotlib's noninteractive Agg backend and is
+required to create all five figures.
 
-The test sends the unmodified benchmark source through:
-1. MISS_HIT parsing.
-2. AST-to-Plottwist-IR adaptation.
-3. Semantic analysis and structured diagnostics.
-4. Native Python code generation.
+### Implemented for this benchmark
 
-The test passed as an **acceptance-gate test**: the source parses, the
-translation stages identify unsupported constructs, and code generation
-rejects the benchmark rather than accepting a partial or misleading Python
-translation. This is an expected rejection, not a successful translation.
+- Analogue low-pass Butterworth design through `butter(n, Wn, 's')`.
+- Digital Butterworth low-pass design, including explicit `'low'` option.
+- Bilinear analog-to-digital transformation.
+- Zero-state filtering, frequency response, transfer-function roots/gain,
+  pole magnitude/stability reduction and finite impulse response.
+- MATLAB-shaped FFT/IFFT, first-nonsingleton-axis unwrap, and the complete
+  single-sided spectrum pipeline.
+- Contextual `end` in linear indexing and indexed assignment, including
+  `2:end-1`.
+- MATLAB command forms used by the benchmark: `clear`, `clc`, `close all`,
+  and `grid on`.
+- Formatted output for the conversion tokens used by the benchmark:
+  `%d`, `%s`, and floating-point formats.
+- The benchmark's plotting subset: `figure`, `subplot`, `plot`, `stem`,
+  `grid`, `title`, `xlabel`, `ylabel`, `xline`, `xlim`, and `zplane`.
 
-The full benchmark exercises capabilities outside the currently verified
-subset, including:
-- MATLAB RNG state and the `rng(..., 'twister')` sequence.
-- `randn` with array-shaped input.
-- Analogue Butterworth design (`butter(..., 's')`) and the `bilinear`
-  transformation.
-- Additional Butterworth option forms such as explicit `'low'` design.
-- Formatted console output through `fprintf`, including continuation lines
-  and MATLAB string conversion.
-- Plotting and graphics state: `figure`, `subplot`, `plot`, `stem`,
-  `grid`, labels/titles, `xline`, `xlim`, and `zplane`.
-- The complete single-sided FFT pipeline and its plot presentation.
+These wrappers are intentionally scoped to the argument forms and graphics
+properties used by this source. They are not a general MATLAB graphics or
+format-string implementation.
 
-Some numeric operations in the benchmark overlap with the tested DSP slice,
-but the full program cannot be considered supported merely because individual
-operations such as digital Butterworth design, filtering, `freqz`, `tf2zp`,
-`impz`, FFT/IFFT or reductions have bounded fixtures. In particular, matching
-the benchmark's seeded random input requires MATLAB-compatible RNG behaviour;
-using NumPy's random generator would not be equivalent.
+### Remaining numerical compatibility gap: seeded `randn`
 
-CI run 132 passed on commit
-`6200d8266d112c9983f3bc7d52e15e285d310c61`:
-[GitHub Actions run 132](https://github.com/Granzular/plottwist/actions/runs/51949847854).
-The final step confirms the full benchmark remains explicitly blocked by
-unsupported language/runtime features. No generated Python from this full
-benchmark was executed or numerically compared with Octave.
+The `rng(seed, 'twister')` and `randn(size)` calls execute through a
+reproducible NumPy MT19937-backed approximation. The normal transformation is
+NumPy's, not MATLAB's. The CI probe confirms that neither NumPy's legacy
+`RandomState.standard_normal` nor `Generator(MT19937).standard_normal`
+matches GNU Octave's `rng(42,'twister'); randn(...)` sequence.
 
-**Acceptance decision:** Benchmark 4 is not yet a supported end-to-end
-transpiler input. The next meaningful gate is to implement the missing
-non-graphics numerical/runtime contracts in small, independently tested
-increments, then compare intermediate numeric outputs against GNU Octave.
-Graphics can remain a separately scoped capability; it must not be silently
-dropped while claiming full benchmark equivalence.
+MathWorks documents the CPU `mt19937ar` stream's default normal transform as
+Ziggurat. Matching that exact stream cannot be inferred from the name
+"MT19937" alone; the normal transformation and state consumption matter.
+No proprietary MathWorks implementation has been copied or reverse-engineered.
+A MathWorks-produced reference vector is still required to validate exact
+seeded `randn` equivalence. Until that is available, generated noise and any
+downstream result dependent on that noise must not be described as bit-for-bit
+MATLAB-equivalent.
+
+### Numerical acceptance
+
+`scripts/test_benchmark4.py` executes the full generated benchmark and checks
+its output shapes, finite values, stability result and five generated figures.
+It then supplies the exact same generated input vector `x` to GNU Octave and
+compares the deterministic DSP pipeline: analogue/digital coefficients,
+bilinear transform, roots/poles/gain, filtering, frequency response, impulse
+response, FFTs, single-sided spectra and frequency axis. This isolates DSP
+translation correctness from the independent random-number sequence.
+
+`scripts/octave_benchmark4_reference.m` is the independent reference source.
+`scripts/test_rng_reference.py` records the RNG comparison against Octave.
+GNU Octave is an independent implementation, not MathWorks MATLAB.
+
+**Acceptance decision:** the benchmark's listed DSP, formatting and graphics
+operations are implemented and executable. Full numerical equivalence remains
+blocked only by exact seeded `randn` compatibility. Do not claim complete
+Benchmark 4 equivalence until a MathWorks reference vector has been compared.
+The custom lexer and Groq translation path remain untouched; this work remains
+isolated on `feat/miss-hit-parser-poc`.
 
 ## Verification
 
