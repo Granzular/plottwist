@@ -130,7 +130,9 @@ const path = require('node:path');
         const identity = await evaluate(`(() => {
             const style = selector => getComputedStyle(document.querySelector(selector));
             return {
-                background: style('body').backgroundColor, text: style('body').color,
+                paper: style('body').getPropertyValue('--color-paper').trim(),
+                bodyUsesPaper: document.body.classList.contains('bg-paper'),
+                text: style('body').color,
                 sans: style('body').fontFamily,
                 mono: style('#matlab-code').fontFamily,
                 headingSize: style('#source-heading').fontSize,
@@ -142,7 +144,8 @@ const path = require('node:path');
                 runHeight: document.querySelector('#run-button').getBoundingClientRect().height
             };
         })()`);
-        assert.equal(identity.background, 'rgb(250, 250, 248)');
+        assert.equal(identity.paper, '#fafaf8');
+        assert.equal(identity.bodyUsesPaper, true);
         assert.equal(identity.text, 'rgb(34, 42, 36)');
         assert.ok(identity.sans.includes('Segoe UI'));
         assert.ok(identity.headingFamily.includes('Segoe UI'));
