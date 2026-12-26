@@ -393,11 +393,6 @@ class SemanticAnalyzer:
                         ReferenceResolution(expression, ReferenceKind.ARRAY_INDEX)
                     )
                     self._indexes.append(IndexResolution(expression))
-                    self._diagnostic(
-                        "MATLAB_INDEX_BASE_ADJUSTMENT",
-                        "MATLAB indexing is 1-based; generated Python indexing must adjust indices to 0-based semantics.",
-                        expression.location,
-                    )
                 elif name in FUNCTION_MAPPINGS:
                     mapping = FUNCTION_MAPPINGS[name]
                     self._references.append(
@@ -405,14 +400,6 @@ class SemanticAnalyzer:
                             expression, ReferenceKind.FUNCTION_CALL, mapping
                         )
                     )
-                    if mapping.notes:
-                        self._diagnostic(
-                            "MATLAB_FUNCTION_SEMANTICS_REVIEW",
-                            f"{name}: " + " ".join(mapping.notes),
-                            expression.location,
-                            severity=DiagnosticSeverity.WARNING,
-                            category=DiagnosticCategory.BEHAVIOURAL_DIFFERENCE,
-                        )
                 else:
                     self._references.append(
                         ReferenceResolution(expression, ReferenceKind.FUNCTION_CALL)
@@ -444,13 +431,6 @@ class SemanticAnalyzer:
                 )
             else:
                 self._operators.append(OperatorResolution(expression, mapping))
-                message = _ADAPTATION_MESSAGES.get(mapping.meaning)
-                if message:
-                    self._diagnostic(
-                        f"MATLAB_OPERATOR_{mapping.meaning.upper()}",
-                        message,
-                        expression.location,
-                    )
             self._analyze_expression(expression.operand)
         elif isinstance(expression, BinaryExpression):
             mapping = _BINARY_OPERATORS.get(expression.operator)
@@ -475,12 +455,6 @@ class SemanticAnalyzer:
             self._analyze_expression(expression.right)
         elif isinstance(expression, RangeExpression):
             self._ranges.append(RangeResolution(expression))
-            self._diagnostic(
-                "MATLAB_RANGE_INCLUSIVE_ENDPOINT",
-                "MATLAB colon ranges include the endpoint when reached; Python range/slicing endpoints are exclusive and require explicit handling.",
-                expression.location,
-                category=DiagnosticCategory.BEHAVIOURAL_DIFFERENCE,
-            )
             self._analyze_expression(expression.start)
             if expression.step is not None:
                 self._analyze_expression(expression.step)
