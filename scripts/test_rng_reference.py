@@ -30,13 +30,34 @@ def main() -> None:
         )
         if completed.returncode:
             raise RuntimeError(completed.stdout + completed.stderr)
-        expected = np.asarray(loadmat(output)["probe"]).reshape(-1)
+        reference = loadmat(output)\n        expected_uniform = np.asarray(reference["uniform_probe"]).reshape(-1)\n        expected = np.asarray(reference["probe"]).reshape(-1)
 
+    legacy = np.random.RandomState(42)
+    uniform_candidate = legacy.random_sample(16)
+    normal_legacy = np.random.RandomState(42).standard_normal(16)
+
+    # Reuse the exact legacy MT19937 state with NumPy's newer Ziggurat-based
+    # Generator normal transform to separate seeding from normal conversion.
+    state_source = np.random.RandomState(42).get_state()
+    bit_generator = np.random.MT19937()
+    bit_generator.state = {
+        "bit_generator": "MT19937",
+        "state": {"key": state_source[1], "pos": state_source[2]},
+    }
+    normal_from_legacy_state = np.random.Generator(bit_generator).standard_normal(16)
+
+    print(
+        "NumPy RandomState uniform: "
+        f"max_abs_error={np.max(np.abs(uniform_candidate - expected_uniform)):.17g}"
+    )
+    print("  candidate:", np.array2string(uniform_candidate[:5], precision=17))
+    print("  Octave:   ", np.array2string(expected_uniform[:5], precision=17))
     candidates = {
-        "NumPy RandomState legacy normal": np.random.RandomState(42).standard_normal(16),
+        "NumPy RandomState legacy normal": normal_legacy,
         "NumPy Generator MT19937 normal": np.random.Generator(
             np.random.MT19937(42)
         ).standard_normal(16),
+        "NumPy Generator normal from legacy MT state": normal_from_legacy_state,
     }
     for label, candidate in candidates.items():
         print(f"{label}: max_abs_error={np.max(np.abs(candidate - expected)):.17g}")
