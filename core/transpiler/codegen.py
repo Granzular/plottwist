@@ -219,6 +219,10 @@ class PythonGenerator:
             except (ValueError, SyntaxError):
                 if expression.kind == "number":
                     raise ValueError(f"Invalid MATLAB numeric literal: {expression.raw}")
+                if expression.kind in {"char_array", "string"}:
+                    # MISS_HIT token text is not consistently quote-preserving
+                    # for command-form string arguments (for example: clear all).
+                    return repr(expression.raw)
                 raise ValueError(f"Unsupported MATLAB literal: {expression.raw}")
             return repr(value)
         if isinstance(expression, MatrixExpression):
