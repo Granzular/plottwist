@@ -21,6 +21,7 @@ from core.transpiler.ir import (
     UnaryExpression,
 )
 from core.transpiler.miss_hit_adapter import MissHitAdapter
+from core.transpiler.codegen import _FUNCTIONS
 from core.transpiler.semantic import (
     FUNCTION_MAPPINGS,
     ReferenceKind,
@@ -92,6 +93,7 @@ Z = ifft(X);
         if item.mapping.meaning == "conjugate_transpose"
     ) == "plottwist_matlab.ctranspose"
     assert FUNCTION_MAPPINGS["freqz"].python_target == "scipy.signal.freqz"
+    assert set(FUNCTION_MAPPINGS) == set(_FUNCTIONS), (set(FUNCTION_MAPPINGS) - set(_FUNCTIONS), set(_FUNCTIONS) - set(FUNCTION_MAPPINGS))
 
     # A name assigned in the script is an array/scalar variable, not a call.
     ambiguous_source = "candidate = 2; result = candidate(1);"
@@ -133,6 +135,7 @@ Z = ifft(X);
     print("PASS: script symbols and nested control-flow traversal")
     print("PASS: function-vs-index resolution uses explicit symbols and registry")
     print("PASS: DSP function registry maps butter/filter/freqz/fft/ifft")
+    print("PASS: every semantically accepted function has a generator mapping")
     print("PASS: MATLAB matrix/element-wise operators retain distinct semantics")
     print("PASS: transpose, 1-based indexing and inclusive ranges are annotated")
     print("PASS: semantic adaptations and behavioural differences are source-located")
