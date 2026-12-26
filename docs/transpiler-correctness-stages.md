@@ -98,8 +98,8 @@ Implemented and exercised for bounded cases:
 - MATLAB-style default reduction dimension for the exercised `max` and
   `all` cases.
 - `size` and `length` for scalars and the tested 1-D/2-D forms.
-- Shape-aware wrappers for `butter`, `filter`, `freqz`, `fft`, `ifft`,
-  `tf2zp` and `impz`.
+- Shape-aware wrappers for `butter`, `bilinear`, `filter`, `freqz`, `fft`,
+  `ifft`, `tf2zp` and `impz`.
 - Filter and transform defaults use the first nonsingleton dimension for the
   tested row and column vector cases.
 - `freqz` corrects SciPy's `(frequency, response)` return order to the
@@ -109,7 +109,7 @@ Implemented and exercised for bounded cases:
 
 Outstanding:
 - Filter initial conditions and non-default dimensions.
-- Full MATLAB `butter` option forms, analogue designs and all filter types.
+- Butterworth forms outside the implemented analogue low-pass `s` and digital low/high/bandpass/bandstop subset.
 - All `freqz` argument forms and multidimensional axis rules.
 - Full N-D `size`, reductions with dimension arguments, two-input `max`,
   complete indexing semantics and assignment expansion.
@@ -117,22 +117,25 @@ Outstanding:
 
 ## Stage 6 — DSP coverage expansion
 
-No additional MATLAB function family was admitted in this pass. Existing
-DSP mappings were made more faithful at the compatibility boundary and
-verified against Octave for selected cases:
-- Butterworth coefficient generation.
-- Row- and column-vector filtering.
+Benchmark 4 support was expanded across the existing DSP family and its
+script-level output/graphics operations:
+- Analogue low-pass and digital Butterworth coefficient generation.
+- Bilinear analog-to-digital transformation.
+- Row- and column-vector zero-state filtering.
 - Frequency response and frequency-axis outputs.
-- Row- and column-vector FFT/IFFT.
+- Row- and column-vector FFT/IFFT, including the single-sided spectrum path.
 - Impulse response and sample-index outputs.
 - Transfer-function zeros, poles, gain, peak-pole reduction and stability.
+- The benchmark's `fprintf` formats and five-figure Matplotlib graphics subset.
 
-Plotting/graphics state, `fprintf`, MATLAB-compatible random streams,
-analogue filter options and complete Benchmark 4 execution remain unsupported.
-The semantic registry was tightened earlier to remove mappings without
-executable generator contracts, including `bilinear`, `conv`, `plot`,
-`stem`, `randn` and function-form `eps`. The `eps` constant remains
-available.
+The remaining random-number limitation is exact MATLAB `randn` sequence
+compatibility. The compatibility wrapper currently uses NumPy's seeded
+MT19937-backed normal generator and emits a semantic warning; it does not
+claim the same sample sequence as MATLAB's default Ziggurat transformation.
+Graphics and formatted output support remains bounded to the calls and options
+used by Benchmark 4. The semantic registry was tightened earlier to remove
+mappings without executable generator contracts, including `conv` and
+function-form `eps`. The `eps` constant remains available.
 
 ## Stage 7 — Numerical acceptance
 
