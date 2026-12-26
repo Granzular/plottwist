@@ -184,4 +184,3 @@ class Script:
     statements: tuple[Statement, ...]
     source_name: str
     diagnostics: tuple[TranslationDiagnostic, ...] = ()
-)
