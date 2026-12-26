@@ -34,7 +34,7 @@ def main() -> None:
     )
     namespace = {}
     exec(compile(result.python_code, "<left-division>", "exec"), namespace)
-    assert np.array_equal(namespace["C"], [4, 3]), namespace["C"]
+    assert np.array_equal(namespace["C"], [[4, 3]]), namespace["C"]
     assert result.diagnostics == analysis.diagnostics
     print("PASS: element-wise left division reverses operands")
     print("PASS: code-generation result preserves semantic diagnostics")
@@ -58,8 +58,8 @@ def main() -> None:
     )
     namespace = {}
     exec(compile(result.python_code, "<logical-operators>", "exec"), namespace)
-    assert np.array_equal(namespace["c"], [False, False])
-    assert np.array_equal(namespace["d"], [True, True])
+    assert np.array_equal(namespace["c"], [[False, False]])
+    assert np.array_equal(namespace["d"], [[True, True]])
     assert namespace["e"] is False
     assert namespace["f"] is True
     print("PASS: element-wise and scalar short-circuit logical operators")
