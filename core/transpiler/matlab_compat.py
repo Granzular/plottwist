@@ -447,11 +447,10 @@ def close(*args):
 
 def figure(*args, **kwargs):
     import matplotlib.pyplot as plt
-    name = None
-    if args and isinstance(args[0], str):
-        name = args[0]
-    elif "Name" in kwargs:
-        name = kwargs["Name"]
+    name = kwargs.get("Name")
+    for index in range(0, len(args) - 1, 2):
+        if str(args[index]).lower() == "name":
+            name = args[index + 1]
     fig = plt.figure()
     if name:
         fig.canvas.manager.set_window_title(str(name))
