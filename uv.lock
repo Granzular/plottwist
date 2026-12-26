@@ -929,6 +929,14 @@ wheels = [
 ]
 
 [[package]]
+name = "miss-hit-core"
+version = "0.9.44"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/40/3c/31a30eeccc78f0c6bc56889d2a790bcae705a733c0f4ca03f8b680c450d2/miss_hit_core-0.9.44-py3-none-any.whl", hash = "sha256:899f0b1a7d6d7a11d5435ffd5c528aa2fb9483c881cdf5ede3fcd9ea20fb8f9c" },
+]
+
+[[package]]
 name = "plottwist"
 version = "1.0.0"
 source = { editable = "." }
@@ -949,6 +957,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "miss-hit-core" },
     { name = "pypdf" },
 ]
 
@@ -969,7 +978,10 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pypdf", specifier = ">=7.1.1" }]
+dev = [
+    { name = "miss-hit-core", specifier = "==0.9.44" },
+    { name = "pypdf", specifier = ">=7.1.1" },
+]
 
 [[package]]
 name = "psycopg2-binary"
