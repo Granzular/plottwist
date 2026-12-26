@@ -34,12 +34,12 @@ jobs:
         run: python scripts/test_semantic_analysis.py
       - name: Verify native Python code generation and numerical slice
         run: python scripts/test_codegen.py
+      - name: Verify Plottwist RNG reproducibility and statistical behaviour
+        run: python scripts/test_rng_semantics.py
       - name: Install GNU Octave reference runtime
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y octave octave-signal
-      - name: Verify Plottwist RNG reproducibility and statistical behaviour
-        run: python scripts/test_rng_semantics.py
       - name: Compare generated Python against GNU Octave
         run: python scripts/test_octave_reference.py
       - name: Verify transpiler correctness regressions
