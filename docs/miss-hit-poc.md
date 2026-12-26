@@ -554,7 +554,7 @@ These are separate semantic/code-generation tasks. They must not be treated as s
 
 The isolated Python 3.13 workflow now runs the expanded `scripts/test_codegen.py` after parser, adapter and semantic tests. The new numeric fixture is the Phase 6 verification gate. A passing result verifies this fixture and its helper contracts, not the entire Benchmark 4 file.
 
-Next work should address the remaining Benchmark 4 constructs in dependency order: first MATLAB indexing and indexed assignment (including contextual `end`), then analogue Butterworth/bilinear argument semantics and deterministic-randomness caveats, then plotting/graphics and formatted output. Preserve source-located warnings for real behavioural differences and errors for unsupported constructs. Do not connect this experimental translator to the production request path, add MISS_HIT to production dependencies, merge branches, or remove the custom lexer as part of this phase.
+The native engine is now connected to the workspace on this branch as a selectable alternative to Groq. It uses the existing translation-to-execution workflow and fails closed for unsupported constructs. The selector is temporary page state; Groq remains the default and no automatic fallback occurs. MISS_HIT remains a pinned development dependency only because its GPL-3-or-later license needs review against Plottwist's MIT license. Do not merge this branch or enable the native engine in production until the integration tests, local branch testing, and dependency/licensing decision are complete.
 
 
 ### Phase 6 indexing increment
