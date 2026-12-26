@@ -96,7 +96,7 @@ def main() -> None:
         names = (
             "ba", "aa", "bz", "az", "b_ref", "a_ref",
             "coefficient_error_b", "coefficient_error_a",
-            "z", "p", "k", "pole_magnitudes", "is_stable", "peak_pole",
+            "z", "p", "k", "pole_magnitudes", "is_stable",
             "y", "H", "f", "magnitude_db", "phase_response",
             "impulse_response", "impulse_samples",
             "nfft", "X", "Y", "P2_x", "P2_y", "P1_x", "P1_y", "f_fft",
