@@ -104,9 +104,9 @@ x(2) = 99;
     index_namespace = {}
     exec(compile(index_code, "<matlab-indexing>", "exec"), index_namespace)
     assert index_namespace["first"] == 10
-    assert np.array_equal(index_namespace["middle"], [20, 30])
-    assert np.array_equal(index_namespace["whole"], [10, 20, 30, 40])
-    assert np.array_equal(index_namespace["x"], [10, 99, 30, 40])
+    assert np.array_equal(index_namespace["middle"], [[20, 30]])
+    assert np.array_equal(index_namespace["whole"], [[10], [20], [30], [40]])
+    assert np.array_equal(index_namespace["x"], [[10, 99, 30, 40]])
     print("PASS: 1-based scalar, range and colon indexing plus indexed assignment")
 
     unsupported = """
