@@ -143,7 +143,7 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "close": FunctionMapping("close", "core.transpiler.matlab_compat.close"),
     "butter": FunctionMapping(
         "butter", "core.transpiler.matlab_compat.butter", True,
-        ("MATLAB 's'/'low'/'high'/'stop' options need argument normalization.",),
+        ("Implements analogue low-pass 's' and digital low/high/bandpass/bandstop forms used by this bounded subset.",),
     ),
     "filter": FunctionMapping(
         "filter", "core.transpiler.matlab_compat.filter", False,
