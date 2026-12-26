@@ -97,9 +97,10 @@ class PythonGenerator:
                         raise ValueError("Indexed assignment target has no array-index resolution.")
                     if not isinstance(target.base, Name):
                         raise ValueError("Only named arrays can be assigned through an index.")
-                    if any(self._contains_end(arg) for arg in target.arguments):
-                        raise ValueError("Contextual MATLAB end indexing is not implemented yet.")
-                    indices = ", ".join(self._index_argument(arg) for arg in target.arguments)
+                    indices = ", ".join(
+                        self._index_argument(arg, target.base.value, position, len(target.arguments))
+                        for position, arg in enumerate(target.arguments)
+                    )
                     output.append(
                         f"{pad}{target.base.value} = _mt.set_index({target.base.value}, ({indices}), {self._expr(statement.value)})"
                     )
@@ -145,18 +146,47 @@ class PythonGenerator:
             return self._contains_end(expression.operand)
         return False
 
-    def _index_argument(self, expression: Expression) -> str:
+    def _index_argument(
+        self, expression: Expression, base: str, position: int, count: int
+    ) -> str:
         if isinstance(expression, ColonExpression):
             return "slice(None)"
         if isinstance(expression, RangeExpression):
-            if self._contains_end(expression):
-                raise ValueError("Contextual MATLAB end indexing is not implemented yet.")
-            start = self._expr(expression.start)
-            stop = self._expr(expression.end)
-            step = self._expr(expression.step) if expression.step is not None else "1"
+            start = self._index_expr(expression.start, base, position, count)
+            stop = self._index_expr(expression.end, base, position, count)
+            step = (
+                self._index_expr(expression.step, base, position, count)
+                if expression.step is not None else "1"
+            )
             return f"_mt.index_range({start}, {step}, {stop})"
+        return self._index_expr(expression, base, position, count)
+
+    def _index_expr(
+        self, expression: Expression, base: str, position: int, count: int
+    ) -> str:
         if isinstance(expression, Name) and expression.value == "end":
-            raise ValueError("Contextual MATLAB end indexing is not implemented yet.")
+            return f"_mt.end_index({base}, {position + 1}, {count})"
+        if isinstance(expression, BinaryExpression):
+            mapping = self._operators.get(id(expression))
+            if mapping is None:
+                raise ValueError(f"Unresolved index operator: {expression.operator}")
+            left = self._index_expr(expression.left, base, position, count)
+            right = self._index_expr(expression.right, base, position, count)
+            if mapping.reverse_operands:
+                return f"({right} {mapping.python_operator} {left})"
+            if mapping.meaning == "elementwise_logical_and":
+                return f"np.logical_and({left}, {right})"
+            if mapping.meaning == "elementwise_logical_or":
+                return f"np.logical_or({left}, {right})"
+            return f"({left} {mapping.python_operator} {right})"
+        if isinstance(expression, UnaryExpression):
+            mapping = self._operators.get(id(expression))
+            if mapping is None:
+                raise ValueError(f"Unresolved index unary operator: {expression.operator}")
+            operand = self._index_expr(expression.operand, base, position, count)
+            if mapping.meaning == "logical_not":
+                return f"np.logical_not({operand})"
+            return f"({mapping.python_operator}{operand})"
         return self._expr(expression)
 
     def _expr(self, expression: Expression) -> str:
@@ -230,9 +260,10 @@ class PythonGenerator:
             if resolution.kind == ReferenceKind.ARRAY_INDEX:
                 if not isinstance(expression.base, Name):
                     raise ValueError("Only named arrays can be indexed.")
-                if any(self._contains_end(arg) for arg in expression.arguments):
-                    raise ValueError("Contextual MATLAB end indexing is not implemented yet.")
-                indices = ", ".join(self._index_argument(arg) for arg in expression.arguments)
+                indices = ", ".join(
+                    self._index_argument(arg, expression.base.value, position, len(expression.arguments))
+                    for position, arg in enumerate(expression.arguments)
+                )
                 return f"_mt.index({expression.base.value}, ({indices}))"
             name = expression.base.value if isinstance(expression.base, Name) else ""
             target = _FUNCTIONS.get(name)
