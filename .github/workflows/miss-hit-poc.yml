@@ -42,3 +42,5 @@ jobs:
         run: python scripts/test_octave_reference.py
       - name: Verify transpiler correctness regressions
         run: python scripts/test_transpiler_stage1.py
+      - name: Assess complete Benchmark 4 translation
+        run: python scripts/test_benchmark4.py
