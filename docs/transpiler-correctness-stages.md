@@ -1,7 +1,7 @@
 # Transpiler correctness work — stages 1–7
 
 **Branch:** `feat/miss-hit-parser-poc`  
-**Status:** Bounded POC improvements implemented and independently tested; selectable workspace integration added on this branch, pending integration CI and local verification; not production-ready.  
+**Status:** Experimental native transpiler; bounded POC improvements implemented and independently tested; selectable workspace integration added on this branch, pending integration CI and local verification; not production-ready.  
 **Baseline:** `40cfc9fc5d156a1d22d71a62238438fe4fa449c9`
 
 This record separates implementation, test evidence, known limitations and
