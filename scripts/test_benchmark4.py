@@ -148,6 +148,12 @@ def main() -> None:
                 np.sort_complex(expected.ravel()),
                 rtol=1e-8, atol=1e-10, err_msg=name,
             )
+        elif name == "magnitude_db":
+            # Deep stopband bins are near the floating-point floor; compare
+            # them with an absolute dB tolerance rather than relative error.
+            np.testing.assert_allclose(
+                actual, expected, rtol=1e-7, atol=2e-5, err_msg=name,
+            )
         else:
             np.testing.assert_allclose(
                 actual, expected, rtol=1e-9, atol=1e-11, err_msg=name,
