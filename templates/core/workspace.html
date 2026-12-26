@@ -164,6 +164,11 @@
                 <h2 id="source-heading" class="text-base font-semibold"><label for="matlab-code">MATLAB source</label></h2>
                 <div class="flex flex-wrap items-center gap-x-4">
                     <span class="font-mono text-xs text-muted">Editable</span>
+                    <div class="translation-engine-selector" role="group" aria-label="Translation engine">
+                        <span class="translation-engine-label">Engine</span>
+                        <button type="button" class="translation-engine-choice" data-translation-engine="groq" aria-pressed="true">Groq</button>
+                        <button type="button" class="translation-engine-choice" data-translation-engine="native" aria-pressed="false">Native</button>
+                    </div>
                     <button id="copy-matlab" type="button" data-copy-target="matlab" hidden aria-label="Copy MATLAB source" aria-describedby="matlab-copy-status" class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-accent disabled:cursor-default disabled:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                         <svg viewBox="0 0 24 24" aria-hidden="true" class="size-3.5"><use href="{% static 'vendor/lucide/sprite.svg' %}#copy"></use></svg>
                         <span data-copy-label>Copy</span>
@@ -196,6 +201,7 @@ grid on;{% endif %}</textarea>
 
 {% block scripts %}
 <script src="{% static 'js/dist/workspace.js' %}" defer></script>
+<script src="{% static 'js/workspace-engine.js' %}" defer></script>
 <script src="{% static 'js/workspace-actions.js' %}" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/matlab.min.js" defer></script>
