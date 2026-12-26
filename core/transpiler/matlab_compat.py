@@ -192,7 +192,7 @@ def impz(numerator, denominator, sample_count=64):
         np.asarray(denominator).reshape(-1),
         impulse,
     )
-    return np.asarray(response).reshape(-1, 1), np.arange(count).reshape(-1, 1)
+    return np.asarray(response).reshape(-1, 1), np.arange(count).reshape(1, -1)
 
 
 def all(value):
