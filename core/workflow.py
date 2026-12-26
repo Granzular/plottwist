@@ -10,6 +10,9 @@ from .execution import MAX_SOURCE_BYTES, execute_python
 from .translation import translate_matlab
 
 
+TRANSLATION_ENGINES = frozenset({'groq', 'native'})
+
+
 logger = logging.getLogger(__name__)
 _PRIVATE_DIAGNOSTIC = re.compile(
     r'Traceback|File "|[A-Za-z]:[\\/]|(?<!\w)/[^\s/]+/|'
@@ -48,27 +51,33 @@ def validate_source(source):
     return None
 
 
-def run_matlab(source):
+def run_matlab(source, *, engine='groq'):
     invalid = validate_source(source)
     if invalid:
         return invalid
+    if engine not in TRANSLATION_ENGINES:
+        return empty_result(error='Select a supported translation engine.', error_code='invalid_request')
 
     correlation_id = uuid4()
     started = perf_counter()
-    result = _run_services(source, correlation_id)
+    result = _run_services(source, correlation_id, engine=engine)
     log_event(
         logger, logging.INFO if result['success'] else logging.WARNING, 'workflow.completed',
         correlation_id, stage=result['stage'], success=result['success'], error_code=result['error_code'],
         elapsed_ms=elapsed_ms(started), execution_seconds=result['execution_time'],
-        figure_count=len(result['figures']),
+        figure_count=len(result['figures']), translation_engine=engine,
     )
     return result
 
 
-def _run_services(source, correlation_id):
+def _run_services(source, correlation_id, *, engine='groq'):
     result = empty_result('translation')
     try:
-        translation = translate_matlab(source, correlation_id=correlation_id)
+        if engine == 'native':
+            from .transpiler.engine import translate_matlab_native
+            translation = translate_matlab_native(source)
+        else:
+            translation = translate_matlab(source, correlation_id=correlation_id)
     except Exception as exc:
         log_event(
             logger, logging.ERROR, 'workflow.service_error', correlation_id,
