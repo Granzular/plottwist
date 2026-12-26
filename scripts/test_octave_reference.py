@@ -108,8 +108,9 @@ def main() -> None:
     dsp_namespace: dict[str, object] = {}
     exec(compile(dsp_generated, "<octave-dsp-reference>", "exec"), dsp_namespace)
     dsp_variables = (
-        "b", "a", "filtered_signal", "frequency_response",
+        "b", "a", "filtered_signal", "filtered_column_signal", "frequency_response",
         "frequency_axis", "spectrum", "reconstructed_signal",
+        "column_spectrum", "column_reconstructed_signal",
         "impulse_response", "impulse_samples", "z_roots", "p_roots",
         "gain", "peak_pole", "is_stable",
     )
