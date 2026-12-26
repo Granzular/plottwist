@@ -9,7 +9,7 @@ import ast
 from dataclasses import dataclass
 
 from .ir import (
-    Assignment, BinaryExpression, ColonExpression, Expression,
+    Assignment, BinaryExpression, ColonExpression, CommandCallExpression, Expression,
     ExpressionStatement, ForStatement, IfStatement, Literal, MatrixExpression,
     Name, RangeExpression, ReferenceExpression, Script, UnaryExpression,
     UnsupportedExpression, UnsupportedStatement, TranslationDiagnostic,
@@ -28,6 +28,25 @@ class CodeGenerationResult:
 
 
 _FUNCTIONS = {
+    "bilinear": "_mt.bilinear",
+    "rng": "_mt.rng",
+    "randn": "_mt.randn",
+    "fprintf": "_mt.fprintf",
+    "string": "_mt.string",
+    "figure": "_mt.figure",
+    "subplot": "_mt.subplot",
+    "plot": "_mt.plot",
+    "stem": "_mt.stem",
+    "grid": "_mt.grid",
+    "title": "_mt.title",
+    "xlabel": "_mt.xlabel",
+    "ylabel": "_mt.ylabel",
+    "xline": "_mt.xline",
+    "xlim": "_mt.xlim",
+    "zplane": "_mt.zplane",
+    "clear": "_mt.clear",
+    "clc": "_mt.clc",
+    "close": "_mt.close",
     "butter": "_mt.butter",
     "filter": "_mt.filter",
     "freqz": "_mt.freqz",
