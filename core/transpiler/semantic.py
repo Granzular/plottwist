@@ -230,51 +230,6 @@ _UNARY_OPERATORS: dict[str, OperatorMapping] = {
     ),
 }
 
-_ADAPTATION_MESSAGES = {
-    "matrix_multiplication": (
-        "MATLAB * semantics require a compatibility helper for scalar and matrix operands."
-    ),
-    "elementwise_multiplication": (
-        "MATLAB element-wise multiplication was mapped to Python's * operator."
-    ),
-    "matrix_power": (
-        "MATLAB ^ semantics require a compatibility helper for scalar and matrix operands."
-    ),
-    "elementwise_power": (
-        "MATLAB element-wise power was mapped to Python's ** operator."
-    ),
-    "conjugate_transpose": (
-        "MATLAB conjugate transpose was mapped to an explicit conjugate transpose."
-    ),
-    "nonconjugate_transpose": (
-        "MATLAB nonconjugate transpose was mapped to an explicit transpose."
-    ),
-    "matrix_right_division": (
-        "MATLAB right matrix division requires a dedicated linear-algebra mapping."
-    ),
-    "matrix_left_division": (
-        "MATLAB left matrix division requires a dedicated linear-algebra mapping."
-    ),
-    "elementwise_left_division": (
-        "MATLAB element-wise left division reverses operands before Python division."
-    ),
-    "elementwise_logical_and": (
-        "MATLAB element-wise logical AND was mapped to NumPy logical_and."
-    ),
-    "elementwise_logical_or": (
-        "MATLAB element-wise logical OR was mapped to NumPy logical_or."
-    ),
-    "logical_not": (
-        "MATLAB logical negation was mapped to NumPy logical_not."
-    ),
-    "short_circuit_and": (
-        "MATLAB scalar short-circuit AND requires an explicit scalar helper."
-    ),
-    "short_circuit_or": (
-        "MATLAB scalar short-circuit OR requires an explicit scalar helper."
-    ),
-}
-
 
 def _walk_expression(expression: Expression) -> Iterable[Expression]:
     yield expression
@@ -444,13 +399,6 @@ class SemanticAnalyzer:
                 )
             else:
                 self._operators.append(OperatorResolution(expression, mapping))
-                message = _ADAPTATION_MESSAGES.get(mapping.meaning)
-                if message:
-                    self._diagnostic(
-                        f"MATLAB_OPERATOR_{mapping.meaning.upper()}",
-                        message,
-                        expression.location,
-                    )
             self._analyze_expression(expression.left)
             self._analyze_expression(expression.right)
         elif isinstance(expression, RangeExpression):
