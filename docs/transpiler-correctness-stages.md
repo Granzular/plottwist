@@ -118,8 +118,9 @@ Benchmark 4 constructs remain unsupported.
 
 **Not completed.**
 
-The existing workflow checks internal numerical fixtures (including FFT/IFFT
-round-trip and the current DSP numeric slice). No MATLAB-generated reference
+The passing workflow checks internal numerical fixtures (including FFT/IFFT
+round-trip, analytically expected element-wise division, orientation,
+transpose, indexing and DSP numeric slices). No MATLAB-generated reference
 fixture has been added in this pass. Therefore no MATLAB/Python numerical
 equivalence claim is made. A meaningful acceptance suite needs versioned
 reference inputs and outputs produced by MATLAB or an independently trusted
@@ -136,11 +137,23 @@ bounds regressions. The stage-1 test covers:
 - Multi-output assignment target preservation.
 - Element-wise and scalar logical operators.
 
-The branch push triggers the isolated workflow. Its latest run must be inspected
-before this work can be called verified; commits alone are not test evidence.
-The last known successful POC workflow remains the baseline run at
-[run 66](https://github.com/Granzular/plottwist/actions/runs/48535031418),
-which predates these changes.
+The isolated Python 3.13 / MISS_HIT 0.9.44 workflow passed on
+commit `4360f4ed1f079f3f0998683a0fc92e0f3717406a`:
+[workflow run 96](https://github.com/Granzular/plottwist/actions/runs/51928453791).
+
+Verified steps:
+- MISS_HIT parser compatibility proof.
+- AST inspection and AST-to-IR adapter fixtures.
+- Semantic analysis, including function-registry parity.
+- Python generation and executable DSP regression fixtures.
+- Row/column orientation, transpose, colon iteration, one-based indexing,
+  logical selection and bounds checks.
+- Element-wise left division, multi-output assignment, logical operators and
+  diagnostic propagation.
+
+This is a passing isolated POC suite, not a full MATLAB conformance suite.
+The Django application test workflow was not used as a correctness gate for
+this parser-only branch; it is unrelated to the native transpiler changes.
 
 ## Architectural decisions and unresolved items
 
