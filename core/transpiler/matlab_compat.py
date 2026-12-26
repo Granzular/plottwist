@@ -172,7 +172,11 @@ def tf2zp(numerator, denominator):
         np.asarray(numerator).reshape(-1),
         np.asarray(denominator).reshape(-1),
     )
-    return np.asarray(zeros).reshape(-1, 1), np.asarray(poles).reshape(-1, 1), gain
+    return (
+        np.asarray(zeros).reshape(-1, 1),
+        np.asarray(poles).reshape(-1, 1),
+        np.asarray(gain).reshape(1, 1),
+    )
 
 
 def impz(numerator, denominator, sample_count=64):
