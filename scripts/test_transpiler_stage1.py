@@ -43,11 +43,10 @@ def main() -> None:
     # its exact operator token and MATLAB read/modify/write semantics are
     # represented in the IR. It must never be rewritten as plain assignment.
     adapter = MissHitAdapter()
-    fake_compound = SimpleNamespace(
-        n_lhs=SimpleNamespace(),
-        n_rhs=SimpleNamespace(),
-    )
-    fake_compound.__class__ = type("Compound_Assignment_Statement", (), {})
+    compound_type = type("Compound_Assignment_Statement", (), {})
+    fake_compound = compound_type()
+    fake_compound.n_lhs = SimpleNamespace()
+    fake_compound.n_rhs = SimpleNamespace()
     statement = adapter._statement(fake_compound)
     assert isinstance(statement, UnsupportedStatement)
     assert adapter.diagnostics
