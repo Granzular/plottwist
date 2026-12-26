@@ -222,7 +222,7 @@ bilinear transform, roots/poles/gain, filtering, frequency response, impulse
 response, FFTs, single-sided spectra and frequency axis. This isolates DSP
 translation correctness from the independent random-number sequence.
 
-`scripts/octave_benchmark4_reference.m` is the independent reference source.
+`scripts/octave_benchmark4_reference.m` is the independent reference source. GNU Octave's `bilinear` API accepts the sample period `T`, unlike MATLAB's sample-rate `fs`; the reference therefore passes `1/fs` to preserve the same transform. The generated Python wrapper follows MATLAB's `fs` contract.
 `scripts/test_rng_reference.py` records the RNG comparison against Octave.
 GNU Octave is an independent implementation, not MathWorks MATLAB.
 
