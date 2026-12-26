@@ -174,10 +174,10 @@ class PythonGenerator:
         if isinstance(expression, MatrixExpression):
             rows = ["[" + ", ".join(self._expr(item) for item in row) + "]" for row in expression.rows]
             if not rows:
-                return "np.array([])"
+                return "np.empty((0, 0))"
             if len(rows) == 1:
-                return "np.array(" + rows[0] + ")"
-            return "np.array([" + ", ".join(rows) + "])"
+                return "np.array(" + rows[0] + ", ndmin=2)"
+            return "np.array([" + ", ".join(rows) + "], ndmin=2)"
         if isinstance(expression, RangeExpression):
             start = self._expr(expression.start)
             end = self._expr(expression.end)
