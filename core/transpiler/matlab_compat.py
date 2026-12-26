@@ -298,3 +298,272 @@ def set_index(value, indices, replacement):
     )
     array[converted] = replacement
     return array
+
+
+# ---- Benchmark 4 compatibility extensions ---------------------------------
+
+_rng = np.random.RandomState()
+
+
+def rng(seed, generator="twister"):
+    """Reset the bounded MT19937 random stream.
+
+    This is a reproducible MT19937-backed approximation, not a claim of
+    bit-for-bit MATLAB randn compatibility: MATLAB applies its own Ziggurat
+    normal transform and stream initialization. The transpiler acceptance
+    suite must compare this stream against a MathWorks reference before
+    treating seeded randn as MATLAB-equivalent.
+    """
+    if str(generator).lower() not in {"twister", "mt19937", "mt19937ar"}:
+        raise ValueError(f"Unsupported MATLAB RNG generator: {generator}")
+    global _rng
+    _rng = np.random.RandomState(int(seed))
+    return None
+
+
+def randn(*shape):
+    """Generate normal samples with MATLAB-style requested output shape."""
+    if len(shape) == 1 and np.asarray(shape[0]).ndim > 0:
+        dimensions = tuple(int(item) for item in np.asarray(shape[0]).ravel())
+    else:
+        dimensions = tuple(int(item) for item in shape)
+    if not dimensions:
+        return _rng.standard_normal()
+    if any(item < 0 for item in dimensions):
+        raise ValueError("randn dimensions must be non-negative.")
+    return _rng.standard_normal(dimensions)
+
+
+def bilinear(numerator, denominator, sample_rate):
+    """MATLAB bilinear transform using SciPy's analog-to-digital transform."""
+    b, a = signal.bilinear(
+        np.asarray(numerator).reshape(-1),
+        np.asarray(denominator).reshape(-1),
+        fs=float(sample_rate),
+    )
+    return np.asarray(b).reshape(1, -1), np.asarray(a).reshape(1, -1)
+
+
+def butter(order, cutoff, *options):
+    """MATLAB butter subset: digital low-pass and analog ('s') designs."""
+    option = str(options[0]).lower() if options else "low"
+    analog = option == "s"
+    if analog:
+        btype = "lowpass"
+    elif option in {"low", "lowpass"}:
+        btype = "lowpass"
+    elif option in {"high", "highpass"}:
+        btype = "highpass"
+    elif option in {"stop", "bandstop"}:
+        btype = "bandstop"
+    elif option in {"bandpass", "pass"}:
+        btype = "bandpass"
+    else:
+        raise ValueError(f"Unsupported MATLAB butter option: {option}")
+    numerator, denominator = signal.butter(
+        int(order), np.asarray(cutoff).squeeze(), btype=btype,
+        analog=analog, output="ba",
+    )
+    return np.asarray(numerator).reshape(1, -1), np.asarray(denominator).reshape(1, -1)
+
+
+def fprintf(format_string, *values):
+    """MATLAB-like formatted output for the conversion tokens used in scripts."""
+    import re
+    import sys
+
+    if isinstance(format_string, np.ndarray):
+        format_string = str(format_string.squeeze())
+    fmt = str(format_string)
+    if not values:
+        sys.stdout.write(fmt)
+        return 0
+    # MATLAB cycles the format specification over column-major input values.
+    flattened = []
+    for value in values:
+        array = np.asarray(value)
+        flattened.extend(array.ravel(order="F").tolist() if array.ndim else [array.item()])
+    spec = re.compile(r"%(?:[-+0 #]*\d*(?:\.\d+)?)?[diuoxXfFeEgGcs]")
+    matches = list(spec.finditer(fmt))
+    if not matches:
+        sys.stdout.write(fmt)
+        return len(fmt)
+    output = []
+    cursor = 0
+    value_index = 0
+    while value_index < len(flattened):
+        for match in matches:
+            if value_index >= len(flattened):
+                break
+            output.append(fmt[cursor:match.start()])
+            token = match.group(0)
+            value = flattened[value_index]
+            conversion = token[-1]
+            if conversion in "diuoxX":
+                rendered = token % int(value)
+            elif conversion in "fFeEgG":
+                rendered = token % float(value)
+            elif conversion == "c":
+                rendered = token % (chr(int(value)) if isinstance(value, (int, np.integer)) else str(value)[0])
+            else:
+                rendered = token % str(value)
+            output.append(rendered)
+            cursor = match.end()
+            value_index += 1
+        if value_index < len(flattened):
+            output.append(fmt[cursor:])
+            cursor = 0
+    output.append(fmt[cursor:])
+    rendered = "".join(output)
+    sys.stdout.write(rendered)
+    return len(rendered)
+
+
+def matlab_string(value):
+    """Convert scalar logical/numeric values to MATLAB-like display strings."""
+    array = np.asarray(value)
+    if array.size == 1 and array.dtype.kind == "b":
+        return "1" if bool(array.item()) else "0"
+    if array.size == 1:
+        return str(array.item())
+    return str(value)
+
+
+def clear(*_args):
+    return None
+
+
+def clc(*_args):
+    return None
+
+
+def close(*args):
+    import matplotlib.pyplot as plt
+    if not args or str(args[0]).lower() == "all":
+        plt.close("all")
+    else:
+        plt.close(args[0])
+
+
+def figure(*args, **kwargs):
+    import matplotlib.pyplot as plt
+    name = None
+    if args and isinstance(args[0], str):
+        name = args[0]
+    elif "Name" in kwargs:
+        name = kwargs["Name"]
+    fig = plt.figure()
+    if name:
+        fig.canvas.manager.set_window_title(str(name))
+    return fig
+
+
+def subplot(*args):
+    import matplotlib.pyplot as plt
+    return plt.subplot(*[int(np.asarray(item).item()) for item in args])
+
+
+def _plot_kwargs(args):
+    kwargs = {}
+    values = list(args)
+    if values and isinstance(values[0], str) and not values[0].startswith("LineWidth"):
+        style = values.pop(0)
+        if style:
+            for color in "bgrcmykw":
+                if color in style:
+                    kwargs["color"] = color
+                    break
+            for line_style in ("--", "-.", ":", "-"):
+                if line_style in style:
+                    kwargs["linestyle"] = line_style
+                    break
+            for marker in ("o", "s", "^", "v", "x", "+", "*", "."):
+                if marker in style:
+                    kwargs["marker"] = marker
+                    break
+    while values:
+        key = str(values.pop(0))
+        if not values:
+            raise ValueError(f"Missing value for MATLAB graphics property {key!r}.")
+        value = values.pop(0)
+        if key.lower() == "linewidth":
+            kwargs["linewidth"] = float(value)
+        elif key.lower() == "markersize":
+            kwargs["markersize"] = float(value)
+    return kwargs
+
+
+def plot(x, y, *properties):
+    import matplotlib.pyplot as plt
+    return plt.plot(np.asarray(x).squeeze(), np.asarray(y).squeeze(), **_plot_kwargs(properties))
+
+
+def stem(x, y, *properties):
+    import matplotlib.pyplot as plt
+    return plt.stem(np.asarray(x).squeeze(), np.asarray(y).squeeze(), **_plot_kwargs(properties))
+
+
+def grid(state="on"):
+    import matplotlib.pyplot as plt
+    plt.grid(str(state).lower() not in {"off", "false", "0"})
+
+
+def title(value, *args):
+    import matplotlib.pyplot as plt
+    return plt.title(str(value))
+
+
+def xlabel(value, *args):
+    import matplotlib.pyplot as plt
+    return plt.xlabel(str(value))
+
+
+def ylabel(value, *args):
+    import matplotlib.pyplot as plt
+    return plt.ylabel(str(value))
+
+
+def xline(value, *args):
+    import matplotlib.pyplot as plt
+    style = str(args[0]) if args else "-"
+    label = str(args[1]) if len(args) > 1 else None
+    kwargs = _plot_kwargs((style,))
+    line = plt.axvline(float(value), **kwargs)
+    if label:
+        axis = plt.gca()
+        low, high = axis.get_ylim()
+        axis.text(float(value), high, label, rotation=90, va="top", ha="right")
+    return line
+
+
+def xlim(limits):
+    import matplotlib.pyplot as plt
+    values = np.asarray(limits).ravel()
+    if values.size != 2:
+        raise ValueError("MATLAB xlim expects a two-element limits vector.")
+    return plt.xlim(float(values[0]), float(values[1]))
+
+
+def zplane(numerator, denominator):
+    """Draw a pole-zero diagram with a unit circle."""
+    import matplotlib.pyplot as plt
+    zeros, poles, _gain = signal.tf2zpk(
+        np.asarray(numerator).ravel(), np.asarray(denominator).ravel()
+    )
+    angles = np.linspace(0, 2 * np.pi, 512)
+    axis = plt.gca()
+    axis.plot(np.cos(angles), np.sin(angles), "k--", linewidth=0.8)
+    if zeros.size:
+        axis.plot(zeros.real, zeros.imag, "ob", markerfacecolor="none")
+    if poles.size:
+        axis.plot(poles.real, poles.imag, "xr")
+    axis.axhline(0, color="black", linewidth=0.5)
+    axis.axvline(0, color="black", linewidth=0.5)
+    axis.set_aspect("equal", adjustable="box")
+    axis.set_xlabel("Real")
+    axis.set_ylabel("Imaginary")
+    return axis
+
+
+def string(value):
+    return matlab_string(value)
