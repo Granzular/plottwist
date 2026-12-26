@@ -240,11 +240,16 @@ class MissHitAdapter:
         if kind == "Function_Call":
             name_node = getattr(node, "n_name", None)
             name = _token_text(name_node, "t_ident") if name_node is not None else ""
-            return CommandCallExpression(
-                name,
-                tuple(self._expression(arg) for arg in getattr(node, "l_args", ())),
-                location,
-            )
+            command_arguments = []
+            for argument in getattr(node, "l_args", ()):
+                if _node_type(argument) == "Identifier":
+                    # In MATLAB command syntax, a bare token is an argument
+                    # value (for example: grid on, close all), not a variable.
+                    raw = _token_text(argument, "t_ident")
+                    command_arguments.append(Literal(repr(raw), "string", _token_location(argument)))
+                else:
+                    command_arguments.append(self._expression(argument))
+            return CommandCallExpression(name, tuple(command_arguments), location)
         if kind == "Matrix_Expression":
             content = getattr(node, "n_content", None)
             rows = tuple(
