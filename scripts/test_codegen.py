@@ -87,6 +87,10 @@ is_stable = all(abs(p) < 1);
     assert np.allclose(matlab_compat.colon(0, 0.1, 0.3), [[0, 0.1, 0.2, 0.3]])
     assert matlab_compat.length(np.zeros((3, 5))) == 5
     assert matlab_compat.size(np.zeros((3, 5)), 2) == 5
+    assert matlab_compat.size(np.zeros(5)) == (1, 5)
+    assert matlab_compat.size(3) == (1, 1)
+    assert np.array_equal(matlab_compat.max([[1, 8], [4, 2]]), [[4, 8]])
+    assert np.array_equal(matlab_compat.all([[1, 1], [1, 0]]), [[True, False]])
     assert matlab_compat.nextpow2(9) == 4
     impulse, samples = matlab_compat.impz([1.0], [1.0, -0.5], 8)
     assert np.array_equal(samples, np.arange(8))
