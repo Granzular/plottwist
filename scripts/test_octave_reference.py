@@ -144,10 +144,24 @@ def main() -> None:
             raise AssertionError(
                 f"DSP {name}: shape mismatch; Octave={expected.shape}, Python={actual.shape}"
             )
-        np.testing.assert_allclose(
-            actual, expected, rtol=1e-9, atol=1e-11, equal_nan=True,
-            err_msg=f"DSP {name}",
-        )
+        if name == "z_roots":
+            # Repeated zeros at -1 are ill-conditioned: tiny coefficient
+            # round-off can split a triple root into a nearby complex cluster.
+            # Compare the root cluster with a tolerance appropriate to that
+            # conditioning; all other DSP outputs retain the strict tolerance.
+            np.testing.assert_allclose(
+                np.sort_complex(actual.ravel()),
+                np.sort_complex(expected.ravel()),
+                rtol=1e-5,
+                atol=2e-5,
+                equal_nan=True,
+                err_msg=f"DSP {name} (repeated-root cluster)",
+            )
+        else:
+            np.testing.assert_allclose(
+                actual, expected, rtol=1e-9, atol=1e-11, equal_nan=True,
+                err_msg=f"DSP {name}",
+            )
         print(f"PASS: Octave DSP reference parity — {name} {expected.shape}")
 
     print(
