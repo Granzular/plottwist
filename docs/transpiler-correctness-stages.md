@@ -169,7 +169,9 @@ uses `rtol=1e-9` and `atol=1e-11`, except its repeated zero cluster at -1,
 which uses `rtol=1e-5` and `atol=2e-5`. Benchmark 4's fifth-order zero
 cluster is more ill-conditioned: individual roots use `rtol=5e-4` and
 `atol=5e-4`, while the polynomial reconstructed from those roots is also
-compared at `rtol=1e-8` and `atol=1e-10`. Pole roots and other numeric
+compared at `rtol=1e-8` and `atol=1e-10`. Deep stopband
+`magnitude_db` bins use `rtol=1e-7` and `atol=2e-5` dB because the
+response is close to the floating-point floor. Pole roots and other numeric
 outputs retain strict comparisons.
 
 **Evidence boundary:** GNU Octave is an independent implementation of MATLAB,
