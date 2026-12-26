@@ -147,7 +147,7 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     ),
     "filter": FunctionMapping(
         "filter", "core.transpiler.matlab_compat.filter", False,
-        ("Initial conditions and vector-orientation semantics require review.",),
+        ("Zero-state row/column vector cases are covered; nonzero initial conditions and non-default dimensions are not implemented.",),
     ),
     "freqz": FunctionMapping("freqz", "core.transpiler.matlab_compat.freqz", True),
     "fft": FunctionMapping(
