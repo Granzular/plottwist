@@ -566,3 +566,27 @@ def zplane(numerator, denominator):
 
 def string(value):
     return matlab_string(value)
+
+
+def end_index(value, dimension, subscript_count):
+    """Resolve MATLAB contextual end for a specific subscript position."""
+    shape = np.asarray(value).shape
+    dimension = int(dimension) - 1
+    subscript_count = int(subscript_count)
+    if subscript_count == 1:
+        return int(np.asarray(value).size)
+    if dimension < 0:
+        raise ValueError("MATLAB end dimension must be positive.")
+    if dimension >= len(shape):
+        return 1
+    if dimension == subscript_count - 1:
+        return int(np.prod(shape[dimension:], dtype=int))
+    return int(shape[dimension])
+
+
+def unwrap(value):
+    """MATLAB unwrap along the first nonsingleton dimension."""
+    array = np.asarray(value)
+    if array.ndim == 0:
+        return array
+    return np.unwrap(array, axis=_first_nonsingleton_axis(array))
