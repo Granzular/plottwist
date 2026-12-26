@@ -1,3 +1,5 @@
+import ast
+
 from django.test import SimpleTestCase
 
 from .execution import _check_source
@@ -28,13 +30,14 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertIn("not supported", result["error"].lower())
 
     def test_only_the_native_compatibility_package_is_allowed(self):
-        self.assertIsNone(_check_source(
+        allowed_source = ast.parse(
             "from core.transpiler import matlab_compat as _mt\n"
             "x = _mt.length([1, 2])\n"
-        ))
-        self.assertIn("not allowed", _check_source(
-            "from core.accounts import User\n"
-        ))
+        )
+        blocked_source = ast.parse("from core.accounts import User\n")
+
+        self.assertIsNone(_check_source(allowed_source))
+        self.assertIn("not allowed", _check_source(blocked_source))
 
     def test_unknown_engine_is_rejected(self):
         result = run_matlab("x = 1;", engine="other")
