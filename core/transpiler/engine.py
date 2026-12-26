@@ -40,7 +40,7 @@ def translate_matlab_native(source: str) -> dict:
         language = MATLAB_Latest_Language()
         config = Config()
         config.language = language
-        handler = Message_Handler("error")
+        handler = Message_Handler("debug")
         handler.register_file(filename)
         lexer = MATLAB_Lexer(language, handler, source, filename)
         parser = MATLAB_Parser(handler, lexer, config)
