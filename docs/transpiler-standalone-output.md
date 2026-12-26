@@ -21,6 +21,8 @@ This work covers four related changes:
 
 ### Implemented on this branch
 
+- Native code generation now omits the Plottwist compatibility import when the emitted statements do not reference compatibility helpers. This makes helper-free native translations (for example, a scalar assignment) independent of the application package.
+- Added an integration assertion that a helper-free native translation contains no Plottwist import or compatibility call and still completes through the shared execution pipeline.
 - Redesigned the workspace method selector as two distinct selectable surfaces.
 - Added a clear selected state, hover, active, keyboard-focus, disabled, dark-theme, narrow-screen, and reduced-motion styling.
 - Changed the method group label to “Translation method”.
