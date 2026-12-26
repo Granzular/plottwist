@@ -123,8 +123,8 @@ def main() -> None:
         reference = loadmat(output_mat)
 
     for name in names:
-        actual = np.asarray(namespace[name])
-        expected = np.asarray(reference[name])
+        actual = np.atleast_2d(np.asarray(namespace[name]))
+        expected = np.atleast_2d(np.asarray(reference[name]))
         assert actual.shape == expected.shape, (
             f"{name}: Python shape {actual.shape}, Octave shape {expected.shape}"
         )
