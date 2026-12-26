@@ -90,12 +90,15 @@ class PythonGenerator:
                 False, "", "No executable statements were generated.",
                 analysis.diagnostics,
             )
-        code = (
-            "import numpy as np\n"
-            "from scipy import signal\n"
-            "from core.transpiler import matlab_compat as _mt\n\n"
-            + "\n".join(body) + "\n"
-        )
+        imports = [
+            "import numpy as np",
+            "from scipy import signal",
+        ]
+        # Keep output independent of Plottwist when no compatibility helpers
+        # are required by the translated program.
+        if any("_mt." in line for line in body):
+            imports.append("from core.transpiler import matlab_compat as _mt")
+        code = "\n".join(imports) + "\n\n" + "\n".join(body) + "\n"
         try:
             ast.parse(code)
         except SyntaxError as exc:
