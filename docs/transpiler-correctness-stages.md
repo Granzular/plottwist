@@ -151,7 +151,7 @@ Two earlier MATLAB-compatible source fixtures remain in the repository:
   Butterworth design, filtering, frequency response, FFT/IFFT, impulse
   response, roots/gain and stability for selected row/column cases.
 
-The full Benchmark 4 harness adds 29 deterministic DSP outputs. It executes
+The full Benchmark 4 harness adds 28 deterministic DSP outputs. It executes
 the generated program, checks its intermediate arrays and five figure objects,
 then sends the exact same generated input vector `x` to GNU Octave and compares
 the DSP/FFT results. This deliberately separates DSP equivalence from the
