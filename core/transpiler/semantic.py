@@ -120,7 +120,6 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
         "butter", "scipy.signal.butter", True,
         ("MATLAB 's'/'low'/'high'/'stop' options need argument normalization.",),
     ),
-    "bilinear": FunctionMapping("bilinear", "scipy.signal.bilinear", True),
     "filter": FunctionMapping(
         "filter", "scipy.signal.lfilter", False,
         ("Initial conditions and vector-orientation semantics require review.",),
@@ -134,12 +133,6 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
         "ifft", "numpy.fft.ifft",
         notes=("MATLAB's default first-nonsingleton dimension differs from NumPy's default axis.",),
     ),
-    "conv": FunctionMapping(
-        "conv", "numpy.convolve", False,
-        ("MATLAB output shape and convolution-shape options need normalization.",),
-    ),
-    "plot": FunctionMapping("plot", "matplotlib.pyplot.plot"),
-    "stem": FunctionMapping("stem", "matplotlib.pyplot.stem"),
     "sin": FunctionMapping("sin", "numpy.sin"),
     "cos": FunctionMapping("cos", "numpy.cos"),
     "abs": FunctionMapping("abs", "numpy.abs"),
@@ -155,11 +148,6 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
         ("The initial implementation supports a finite requested sample count.",),
     ),
     "nextpow2": FunctionMapping("nextpow2", "plottwist_matlab.nextpow2"),
-    "eps": FunctionMapping("eps", "numpy.finfo(float).eps"),
-    "randn": FunctionMapping(
-        "randn", "numpy.random.randn",
-        notes=("MATLAB and NumPy seeded random streams are not sequence-compatible.",),
-    ),
     "length": FunctionMapping(
         "length", "plottwist_matlab.length",
         notes=("MATLAB returns the largest array dimension.",),
