@@ -104,32 +104,100 @@ def nextpow2(value):
     return int(np.ceil(np.log2(magnitude)))
 
 
+def _first_nonsingleton_axis(array):
+    """MATLAB's default dimension: the first dimension whose size is not one."""
+    if array.ndim == 0:
+        return None
+    if array.ndim == 1:
+        return 0
+    return next((axis for axis, length in enumerate(array.shape) if length != 1), 0)
+
+
+def butter(*args, **kwargs):
+    """Design a SciPy Butterworth filter and retain MATLAB row coefficients."""
+    numerator, denominator = signal.butter(*args, **kwargs)
+    return np.asarray(numerator).reshape(1, -1), np.asarray(denominator).reshape(1, -1)
+
+
+def filter(numerator, denominator, value):
+    """MATLAB filter for the supported zero-state, first-nonsingleton cases."""
+    array = np.asarray(value)
+    if array.ndim == 0:
+        array = array.reshape(1, 1)
+    elif array.ndim == 1:
+        array = array.reshape(1, -1)
+    axis = _first_nonsingleton_axis(array)
+    return signal.lfilter(
+        np.asarray(numerator).reshape(-1),
+        np.asarray(denominator).reshape(-1),
+        array,
+        axis=axis,
+    )
+
+
+def freqz(numerator, denominator, worN=512, fs=2 * np.pi):
+    """MATLAB-style column outputs for the supported freqz argument forms."""
+    response, frequency = signal.freqz(
+        np.asarray(numerator).reshape(-1),
+        np.asarray(denominator).reshape(-1),
+        worN=worN,
+        fs=fs,
+    )
+    return np.asarray(response).reshape(-1, 1), np.asarray(frequency).reshape(-1, 1)
+
+
+def fft(value, n=None):
+    """MATLAB FFT along the first nonsingleton dimension."""
+    array = np.asarray(value)
+    if array.ndim == 0:
+        array = array.reshape(1, 1)
+    elif array.ndim == 1:
+        array = array.reshape(1, -1)
+    return np.fft.fft(array, n=n, axis=_first_nonsingleton_axis(array))
+
+
+def ifft(value, n=None):
+    """MATLAB inverse FFT along the first nonsingleton dimension."""
+    array = np.asarray(value)
+    if array.ndim == 0:
+        array = array.reshape(1, 1)
+    elif array.ndim == 1:
+        array = array.reshape(1, -1)
+    return np.fft.ifft(array, n=n, axis=_first_nonsingleton_axis(array))
+
+
 def impz(numerator, denominator, sample_count=64):
-    """Finite causal IIR impulse response and zero-based sample indices."""
+    """Finite causal IIR impulse response and MATLAB column sample indices."""
     count = int(sample_count)
     if count < 0:
         raise ValueError("Impulse-response sample count cannot be negative.")
     impulse = np.zeros(count, dtype=float)
     if count:
         impulse[0] = 1.0
-    response = np.asarray(signal.lfilter(numerator, denominator, impulse))
-    return response, np.arange(count)
+    response = signal.lfilter(
+        np.asarray(numerator).reshape(-1),
+        np.asarray(denominator).reshape(-1),
+        impulse,
+    )
+    return np.asarray(response).reshape(-1, 1), np.arange(count).reshape(-1, 1)
 
 
 def all(value):
     """MATLAB all for the 1-D and 2-D cases used by the DSP examples."""
     array = np.asarray(value)
-    if array.ndim <= 1:
-        return bool(np.all(array))
-    return np.all(array, axis=0, keepdims=True)
+    if array.ndim == 0:
+        return bool(array)
+    axis = _first_nonsingleton_axis(array)
+    return np.all(array, axis=axis, keepdims=True)
 
 
 def max(value):
     """MATLAB one-input max for scalar and vector DSP results."""
     array = np.asarray(value)
-    if array.ndim <= 1:
-        return np.max(array)
-    return np.max(array, axis=0, keepdims=True)
+    if array.ndim == 0:
+        return array
+    axis = _first_nonsingleton_axis(array)
+    return np.max(array, axis=axis, keepdims=True)
 
 
 def _checked_index(value, dimension_size):
