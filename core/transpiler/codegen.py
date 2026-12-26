@@ -239,6 +239,11 @@ class PythonGenerator:
             if target is None:
                 raise ValueError(f"Function '{name}' has no implemented code-generation mapping.")
             return f"{target}(" + ", ".join(self._expr(arg) for arg in expression.arguments) + ")"
+        if isinstance(expression, CommandCallExpression):
+            target = _FUNCTIONS.get(expression.name)
+            if target is None:
+                raise ValueError(f"Command-form function '{expression.name}' has no implemented mapping.")
+            return f"{target}(" + ", ".join(self._expr(arg) for arg in expression.arguments) + ")"
         if isinstance(expression, UnsupportedExpression):
             raise ValueError(f"Unsupported MATLAB expression: {expression.node_type}")
         raise ValueError(f"Unsupported expression type: {type(expression).__name__}")
