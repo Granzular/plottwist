@@ -53,6 +53,7 @@ _FUNCTIONS = {
     "fft": "_mt.fft",
     "ifft": "_mt.ifft",
     "sin": "np.sin",
+    "tan": "np.tan",
     "cos": "np.cos",
     "abs": "np.abs",
     "angle": "np.angle",
