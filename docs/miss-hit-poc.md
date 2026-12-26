@@ -579,3 +579,10 @@ next steps.
 The isolated POC workflow passed on
 [run 96](https://github.com/Granzular/plottwist/actions/runs/51928453791).
 This does not establish complete MATLAB equivalence or production readiness.
+
+The independent GNU Octave numerical reference fixture is now part of the
+isolated workflow. The expanded suite passed on
+[run 102](https://github.com/Granzular/plottwist/actions/runs/51929989425),
+including all 14 output comparisons. See
+[transpiler-correctness-stages.md](transpiler-correctness-stages.md) for the
+fixture scope and explicit evidence limitations.
