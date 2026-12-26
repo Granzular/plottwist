@@ -110,7 +110,8 @@ def main() -> None:
     dsp_variables = (
         "b", "a", "filtered_signal", "frequency_response",
         "frequency_axis", "spectrum", "reconstructed_signal",
-        "impulse_response", "impulse_samples",
+        "impulse_response", "impulse_samples", "z_roots", "p_roots",
+        "gain", "peak_pole", "is_stable",
     )
     with tempfile.TemporaryDirectory(prefix="plottwist-octave-dsp-") as directory:
         dsp_mat_path = Path(directory) / "octave-dsp-reference.mat"
