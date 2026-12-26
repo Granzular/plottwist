@@ -1,7 +1,6 @@
 """Regression checks for correctness fixes in transpiler stages 1-3."""
 from __future__ import annotations
 
-from types import SimpleNamespace
 from pathlib import Path
 import sys
 
@@ -12,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
 
 from miss_hit_poc import assert_parses
-from core.transpiler.ir import UnsupportedStatement
+from core.transpiler.ir import Assignment
 from core.transpiler.miss_hit_adapter import MissHitAdapter
 from core.transpiler.semantic import analyze_script
 from core.transpiler.codegen import generate_python
@@ -39,19 +38,15 @@ def main() -> None:
     print("PASS: element-wise left division reverses operands")
     print("PASS: code-generation result preserves semantic diagnostics")
 
-    # The parser's compound-assignment node is intentionally rejected until
-    # its exact operator token and MATLAB read/modify/write semantics are
-    # represented in the IR. It must never be rewritten as plain assignment.
-    adapter = MissHitAdapter()
-    compound_type = type("Compound_Assignment_Statement", (), {})
-    fake_compound = compound_type()
-    fake_compound.n_lhs = SimpleNamespace()
-    fake_compound.n_rhs = SimpleNamespace()
-    statement = adapter._statement(fake_compound)
-    assert isinstance(statement, UnsupportedStatement)
-    assert adapter.diagnostics
-    assert adapter.diagnostics[0].code == "UNSUPPORTED_AST_COMPOUND_ASSIGNMENT_STATEMENT"
-    print("PASS: compound assignment fails closed instead of losing its operator")
+    # MISS_HIT 0.9.44 names its multi-output assignment node
+    # Compound_Assignment_Statement. Preserve every LHS target.
+    multi_tree, _ = assert_parses("[left, right] = butter(2, 0.2);", "multi_output.m")
+    multi_script = MissHitAdapter().adapt(multi_tree, "multi_output.m")
+    multi_assignment = multi_script.statements[0]
+    assert isinstance(multi_assignment, Assignment)
+    assert len(multi_assignment.targets) == 2
+    assert [target.value for target in multi_assignment.targets] == ["left", "right"]
+    print("PASS: MISS_HIT compound-assignment node preserves multiple output targets")
 
     result, _ = compile_source(
         "a = [1 0];\nb = [0 1];\nc = a & b;\nd = a | b;\ne = 1 && 0;\nf = 1 || 0;\n"
