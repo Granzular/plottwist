@@ -147,21 +147,21 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
         "impz", "core.transpiler.matlab_compat.impz", True,
         ("The initial implementation supports a finite requested sample count.",),
     ),
-    "nextpow2": FunctionMapping("nextpow2", "plottwist_matlab.nextpow2"),
+    "nextpow2": FunctionMapping("nextpow2", "core.transpiler.matlab_compat.nextpow2"),
     "length": FunctionMapping(
-        "length", "plottwist_matlab.length",
+        "length", "core.transpiler.matlab_compat.length",
         notes=("MATLAB returns the largest array dimension.",),
     ),
     "size": FunctionMapping(
-        "size", "plottwist_matlab.size",
+        "size", "core.transpiler.matlab_compat.size",
         notes=("MATLAB size(A, dim) and trailing singleton dimensions need MATLAB-compatible handling.",),
     ),
     "all": FunctionMapping(
-        "all", "plottwist_matlab.all",
+        "all", "core.transpiler.matlab_compat.all",
         notes=("MATLAB's default reduction dimension differs from NumPy's flattening default.",),
     ),
     "max": FunctionMapping(
-        "max", "plottwist_matlab.max",
+        "max", "core.transpiler.matlab_compat.max",
         notes=("MATLAB's default reduction dimension and two-input elementwise form need handling.",),
     ),
 }
@@ -171,16 +171,16 @@ _BINARY_OPERATORS: dict[str, OperatorMapping] = {
     "-": OperatorMapping("-", "-", "subtraction"),
     "*": OperatorMapping(
         "*", "matlab_mtimes", "matrix_multiplication",
-        helper="plottwist_matlab.mtimes",
+        helper="core.transpiler.matlab_compat.mtimes",
     ),
     ".*": OperatorMapping(".*", "*", "elementwise_multiplication"),
-    "/": OperatorMapping("/", "/", "matrix_right_division", helper="matlab_mrdivide"),
+    "/": OperatorMapping("/", "/", "matrix_right_division", helper="core.transpiler.matlab_compat.mrdivide"),
     "./": OperatorMapping("./", "/", "elementwise_right_division"),
-    "\\": OperatorMapping("\\", "/", "matrix_left_division", helper="matlab_mldivide"),
+    "\\": OperatorMapping("\\", "/", "matrix_left_division", helper="core.transpiler.matlab_compat.mldivide"),
     ".\\": OperatorMapping(".\\", "/", "elementwise_left_division", reverse_operands=True),
     "^": OperatorMapping(
         "^", "matlab_mpower", "matrix_power",
-        helper="plottwist_matlab.mpower",
+        helper="core.transpiler.matlab_compat.mpower",
     ),
     ".^": OperatorMapping(".^", "**", "elementwise_power"),
     "==": OperatorMapping("==", "==", "equality"),
@@ -202,11 +202,11 @@ _UNARY_OPERATORS: dict[str, OperatorMapping] = {
     "!": OperatorMapping("!", "logical_not", "logical_not", helper="numpy.logical_not"),
     "'": OperatorMapping(
         "'", "conjugate_transpose", "conjugate_transpose",
-        helper="plottwist_matlab.ctranspose",
+        helper="core.transpiler.matlab_compat.ctranspose",
     ),
     ".'": OperatorMapping(
         ".'", "transpose", "nonconjugate_transpose",
-        helper="plottwist_matlab.transpose",
+        helper="core.transpiler.matlab_compat.transpose",
     ),
 }
 
