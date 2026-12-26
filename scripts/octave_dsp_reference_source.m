@@ -7,3 +7,6 @@ filtered_signal = filter(b, a, input_signal);
 spectrum = fft(input_signal);
 reconstructed_signal = ifft(spectrum);
 [impulse_response, impulse_samples] = impz(b, a, 16);
+ [z_roots, p_roots, gain] = tf2zp(b, a);
+peak_pole = max(abs(p_roots));
+is_stable = all(abs(p_roots) < 1);
