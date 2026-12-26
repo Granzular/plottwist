@@ -166,6 +166,56 @@ compatibility, all numerical edge cases, full multidimensional behaviour,
 plotting equivalence or complete Benchmark 4 equivalence. No MathWorks MATLAB
 runtime has been used.
 
+## Full Benchmark 4 acceptance assessment
+
+The complete existing source, `docs/benchmark4.m`, is now included in the
+POC CI pipeline through `scripts/test_benchmark4.py`.
+
+The test sends the unmodified benchmark source through:
+1. MISS_HIT parsing.
+2. AST-to-Plottwist-IR adaptation.
+3. Semantic analysis and structured diagnostics.
+4. Native Python code generation.
+
+The test passed as an **acceptance-gate test**: the source parses, the
+translation stages identify unsupported constructs, and code generation
+rejects the benchmark rather than accepting a partial or misleading Python
+translation. This is an expected rejection, not a successful translation.
+
+The full benchmark exercises capabilities outside the currently verified
+subset, including:
+- MATLAB RNG state and the `rng(..., 'twister')` sequence.
+- `randn` with array-shaped input.
+- Analogue Butterworth design (`butter(..., 's')`) and the `bilinear`
+  transformation.
+- Additional Butterworth option forms such as explicit `'low'` design.
+- Formatted console output through `fprintf`, including continuation lines
+  and MATLAB string conversion.
+- Plotting and graphics state: `figure`, `subplot`, `plot`, `stem`,
+  `grid`, labels/titles, `xline`, `xlim`, and `zplane`.
+- The complete single-sided FFT pipeline and its plot presentation.
+
+Some numeric operations in the benchmark overlap with the tested DSP slice,
+but the full program cannot be considered supported merely because individual
+operations such as digital Butterworth design, filtering, `freqz`, `tf2zp`,
+`impz`, FFT/IFFT or reductions have bounded fixtures. In particular, matching
+the benchmark's seeded random input requires MATLAB-compatible RNG behaviour;
+using NumPy's random generator would not be equivalent.
+
+CI run 132 passed on commit
+`6200d8266d112c9983f3bc7d52e15e285d310c61`:
+[GitHub Actions run 132](https://github.com/Granzular/plottwist/actions/runs/51949847854).
+The final step confirms the full benchmark remains explicitly blocked by
+unsupported language/runtime features. No generated Python from this full
+benchmark was executed or numerically compared with Octave.
+
+**Acceptance decision:** Benchmark 4 is not yet a supported end-to-end
+transpiler input. The next meaningful gate is to implement the missing
+non-graphics numerical/runtime contracts in small, independently tested
+increments, then compare intermediate numeric outputs against GNU Octave.
+Graphics can remain a separately scoped capability; it must not be silently
+dropped while claiming full benchmark equivalence.
+
 ## Verification
 
 The isolated Python 3.13 / MISS_HIT 0.9.44 workflow passed on code commit
