@@ -586,3 +586,13 @@ isolated workflow. The expanded suite passed on
 including all 14 output comparisons. See
 [transpiler-correctness-stages.md](transpiler-correctness-stages.md) for the
 fixture scope and explicit evidence limitations.
+
+The Octave reference suite now includes both core-language and DSP fixtures.
+The successful
+[workflow run 126](https://github.com/Granzular/plottwist/actions/runs/51930728235)
+compared 31 named outputs: 14 core-language outputs and 17 DSP outputs.
+The tested DSP slice includes Butterworth design, row/column filtering,
+frequency response, FFT/IFFT, impulse response, transfer-function roots and
+stability reductions. See
+[transpiler-correctness-stages.md](transpiler-correctness-stages.md) for
+tolerances, scope and the GNU Octave versus MATLAB evidence boundary.
