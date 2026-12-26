@@ -117,14 +117,8 @@ class SemanticAnalysis:
 # built-in coverage. Add a function only with a documented semantic contract.
 FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "bilinear": FunctionMapping("bilinear", "core.transpiler.matlab_compat.bilinear", True),
-    "rng": FunctionMapping(
-        "rng", "core.transpiler.matlab_compat.rng",
-        notes=("Supports explicit integer-seed reset with the twister generator.",),
-    ),
-    "randn": FunctionMapping(
-        "randn", "core.transpiler.matlab_compat.randn",
-        notes=("Supports the size-vector form used by Benchmark 4; MATLAB randn(n) square semantics are outside this bounded slice.",),
-    ),
+    "rng": FunctionMapping("rng", "core.transpiler.matlab_compat.rng"),
+    "randn": FunctionMapping("randn", "core.transpiler.matlab_compat.randn"),
     "fprintf": FunctionMapping("fprintf", "core.transpiler.matlab_compat.fprintf"),
     "string": FunctionMapping("string", "core.transpiler.matlab_compat.string"),
     "figure": FunctionMapping("figure", "core.transpiler.matlab_compat.figure"),
