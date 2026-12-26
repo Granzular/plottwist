@@ -31,5 +31,6 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "miss-hit-core==0.9.44",
     "pypdf>=7.1.1",
 ]

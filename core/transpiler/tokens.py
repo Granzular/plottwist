@@ -1,6 +1,6 @@
 """Token definitions for the coursework MATLAB subset."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 
@@ -65,12 +65,15 @@ class Token:
     Literal lexemes include their delimiters and doubled quote escapes. No
     unescaping, numeric conversion, or whitespace normalization occurs here.
     EOF has an empty lexeme and points immediately after the physical source.
+    Offsets are zero-based Python string indices; end_offset is exclusive.
     """
 
     type: TokenType
     lexeme: str
     line: int
     column: int
+    start_offset: int = field(default=0, compare=False)
+    end_offset: int = field(default=0, compare=False)
 
 
 KEYWORDS = {

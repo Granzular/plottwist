@@ -285,3 +285,53 @@ html[data-theme="dark"] .workspace-actions-panel { box-shadow:0 14px 36px rgb(0 
 #workspace-name:focus {
     border-color: var(--color-accent, #31543f);
 }
+
+
+/* Temporary translation-engine selector in the MATLAB source header. */
+.translation-engine-selector {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--color-rule, #d9ddd8);
+    border-radius: 4px;
+    background: var(--color-surface, #f5f6f4);
+}
+.translation-engine-label {
+    padding: 0 6px;
+    color: var(--color-muted, #68716a);
+    font-size: 11px;
+}
+.translation-engine-choice {
+    min-height: 28px;
+    padding: 3px 9px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    color: var(--color-muted, #68716a);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.translation-engine-choice:hover {
+    color: var(--color-ink, #202820);
+    background: rgba(0, 0, 0, 0.04);
+}
+.translation-engine-choice[aria-pressed="true"] {
+    border-color: var(--color-rule, #d9ddd8);
+    background: #fff;
+    color: var(--color-ink, #202820);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.translation-engine-choice:focus-visible {
+    outline: 2px solid var(--color-accent, #31543f);
+    outline-offset: 2px;
+}
+.translation-engine-choice:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+@media (max-width: 480px) {
+    .translation-engine-selector { gap: 0; }
+    .translation-engine-label { padding-inline: 4px; }
+    .translation-engine-choice { padding-inline: 7px; }
+}

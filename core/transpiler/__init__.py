@@ -1,10 +1,8 @@
-"""Independent native MATLAB transpiler components.
+"""Independent components for the native MATLAB transpiler.
 
-Milestone 1 exposes lexical analysis only. ``tokenize(source)`` returns a
-``LexResult`` containing ordered tokens (including EOF) and diagnostics.
-Consumers must check ``result.has_errors`` before using the token stream.
-The future translation entry point will retain the application's result
-contract; lexical results do not contain generated Python or invoke services.
+The parser adapter and native translation engine use the pinned MISS_HIT API.
+MISS_HIT is installed as a development dependency for this branch integration;
+it is not part of the production dependency set while licensing is reviewed.
 """
 
 from .diagnostics import Diagnostic, Severity

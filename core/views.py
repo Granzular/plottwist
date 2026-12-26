@@ -120,11 +120,17 @@ def run(request):
     if invalid:
         return _result_response(request, invalid, source if isinstance(source, str) else '')
 
+    engine = request.GET.get('engine', 'groq')
+    if engine not in workflow.TRANSLATION_ENGINES:
+        return _result_response(request, workflow.empty_result(
+            error='Select a supported translation engine.', error_code='invalid_request',
+        ), source)
+
     owner = _owner(request)
     result = workflow.empty_result()
     try:
         with artifacts.run_lock(owner):
-            result = workflow.run_matlab(source)
+            result = workflow.run_matlab(source, engine=engine)
             if result['python_code']:
                 result = artifacts.save_result(result, source, owner)
                 request.session['plottwist_last_run'] = result['execution_id']
