@@ -242,6 +242,12 @@ z = tf2zp([1, 0], [1, -0.5]);
         pass
     else:
         raise AssertionError("Unsupported N-D indexing must be rejected.")
+    try:
+        matlab_compat.index(matrix, (np.array([[1, 2], [3, 4]]), slice(None)))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Matrix-valued subscripts must be rejected.")
 
     # MATLAB constants, escaped quotes, char arrays and contextual end.
     literals_code, _ = compile_source("""
