@@ -210,12 +210,24 @@ class PythonGenerator:
                 raise ValueError(f"Unresolved index operator: {expression.operator}")
             left = self._index_raw(expression.left, base, position, count)
             right = self._index_raw(expression.right, base, position, count)
+            if mapping.meaning == "matrix_multiplication":
+                return f"({left} * {right})"
+            if mapping.meaning == "matrix_power":
+                return f"({left} ** {right})"
+            if mapping.meaning == "matrix_left_division":
+                return f"({right} / {left})"
+            if mapping.meaning == "matrix_right_division":
+                return f"({left} / {right})"
             if mapping.reverse_operands:
                 return f"({right} {mapping.python_operator} {left})"
             if mapping.meaning == "elementwise_logical_and":
                 return f"np.logical_and({left}, {right})"
             if mapping.meaning == "elementwise_logical_or":
                 return f"np.logical_or({left}, {right})"
+            if mapping.meaning == "short_circuit_and":
+                return f"(bool({left}) and bool({right}))"
+            if mapping.meaning == "short_circuit_or":
+                return f"(bool({left}) or bool({right}))"
             return f"({left} {mapping.python_operator} {right})"
         if isinstance(expression, UnaryExpression):
             mapping = self._operators.get(id(expression))
@@ -230,32 +242,13 @@ class PythonGenerator:
     def _index_expr(
         self, expression: Expression, base: str, position: int, count: int
     ) -> str:
-        if self._contains_end(expression):
-            return f"({self._index_raw(expression, base, position, count)} - 1)"
-        if isinstance(expression, BinaryExpression):
-            mapping = self._operators.get(id(expression))
-            if mapping is None:
-                raise ValueError(f"Unresolved index operator: {expression.operator}")
-            left = self._index_expr(expression.left, base, position, count)
-            right = self._index_expr(expression.right, base, position, count)
-            if mapping.reverse_operands:
-                return f"({right} {mapping.python_operator} {left})"
-            if mapping.meaning == "elementwise_logical_and":
-                return f"np.logical_and({left}, {right})"
-            if mapping.meaning == "elementwise_logical_or":
-                return f"np.logical_or({left}, {right})"
-            return f"({left} {mapping.python_operator} {right})"
-        if isinstance(expression, UnaryExpression):
-            mapping = self._operators.get(id(expression))
-            if mapping is None:
-                raise ValueError(f"Unresolved index unary operator: {expression.operator}")
-            operand = self._index_expr(expression.operand, base, position, count)
-            if mapping.meaning == "logical_not":
-                return f"np.logical_not({operand})"
-            return f"({mapping.python_operator}{operand})"
-        value = self._expr(expression)
-        logical = f"(np.asarray({value}).ravel(order='F') if {count} == 1 else np.asarray({value}))"
-        return f"({logical} if np.asarray({value}).dtype == bool else np.asarray({value}, dtype=int) - 1)"
+        raw = self._index_raw(expression, base, position, count)
+        array = f"np.asarray({raw})"
+        if count == 1:
+            logical = f"{array}.ravel(order='F')"
+        else:
+            logical = array
+        return f"({logical} if {array}.dtype == bool else np.asarray({raw}, dtype=int) - 1)"
 
     def _function_call(self, name: str, arguments: tuple[Expression, ...]) -> str:
         args = [self._expr(arg) for arg in arguments]
