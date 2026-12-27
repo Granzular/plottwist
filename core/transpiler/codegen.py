@@ -194,7 +194,7 @@ class PythonGenerator:
             dimension_size = f"np.size({base})"
         else:
             dimension_size = f"({shape}[{position}] if {position} < {count - 1} and {position} < len({shape}) else int(np.prod({shape}[{position}:])) if {position} == {count - 1} and {position} < len({shape}) else 1)"
-        return f"(lambda __i, __n: (__i if ((__i.dtype == bool and __i.size == __n) or (__i.dtype != bool and np.all((__i >= 0) & (__i < __n)))) else (_ for _ in ()).throw(IndexError('MATLAB index exceeds array bounds.')))(np.asarray({index_value}), int({dimension_size})))"
+        return f"(np.asarray({index_value}) if np.asarray({index_value}).dtype == bool and np.asarray({index_value}).size == int({dimension_size}) else np.where((np.asarray({index_value}) >= 0) & (np.asarray({index_value}) < int({dimension_size})), np.asarray({index_value}), int({dimension_size})))"
 
     def _index_raw(
         self, expression: Expression, base: str, position: int, count: int
