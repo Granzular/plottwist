@@ -1,7 +1,7 @@
 # Native MATLAB semantic lowering
 
 **Branch:** `feat/transpiler-native-semantic-lowering`  
-**Status:** Implemented for the bounded operation set below; validation in progress.  
+**Status:** Implemented for the bounded operation set below; focused validation and full Benchmark 4 execution pass.  
 **Runtime dependencies:** Python, NumPy, SciPy and Matplotlib.
 
 ## Architectural decision
@@ -85,8 +85,9 @@ The branch's GitHub Actions workflow runs:
 - Executed DSP fixtures for Butterworth design, filtering, frequency response, FFT/IFFT, transfer-function roots and impulse response.
 - Executed native matrix, transpose, dimension, reduction, indexing, logical-mask, random, graphics, bilinear-transform and formatted-output fixtures.
 - Generated-source assertions that reject `_mt.` calls and `_pt_compat_*` definitions.
+- Full `docs/benchmark4.m` parse, semantic analysis, standalone generation, execution, numerical shape checks and five-figure creation. The CI run skips only the independent GNU Octave comparison; that comparison remains available when GNU Octave and its signal package are installed.
 
-A passing fixture establishes behaviour only for the exercised input forms. It does not establish universal MATLAB compatibility. The focused workflow is the required acceptance gate; the full Django test workflow is checked separately.
+A passing fixture establishes behaviour only for the exercised input forms. It does not establish universal MATLAB compatibility. The focused workflow and complete Benchmark 4 execution are the acceptance gates; the full Django test workflow is checked separately.
 
 ## Future directions
 
