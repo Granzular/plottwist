@@ -11,6 +11,9 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 from miss_hit_poc import assert_parses
 from core.transpiler.miss_hit_adapter import MissHitAdapter
 from core.transpiler.codegen import generate_python
