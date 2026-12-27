@@ -286,7 +286,7 @@ class PythonGenerator:
         if name in {"plot", "stem"} and len(args) >= 2:
             style = None
             property_start = 2
-            if len(args) > 2 and args[2].startswith(("'", '"')):
+            if len(args) > 2 and args[2].startswith(("'", '"')) and args[2].strip("'\\\"").lower() not in {"linewidth", "markersize", "color"}:
                 style = args[2]
                 property_start = 3
             properties = args[property_start:]
