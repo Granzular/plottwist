@@ -33,9 +33,10 @@ def mpower(base, exponent):
     value = np.asarray(base)
     if value.ndim == 0:
         return value ** exponent
-    if not float(exponent).is_integer():
-        raise ValueError("Matrix powers currently require an integer exponent.")
-    return np.linalg.matrix_power(value, int(exponent))
+    if float(exponent).is_integer():
+        return np.linalg.matrix_power(value, int(exponent))
+    from scipy.linalg import fractional_matrix_power
+    return fractional_matrix_power(value, exponent)
 
 
 def ctranspose(value):
@@ -64,8 +65,8 @@ def mrdivide(left, right):
     if b.ndim == 0:
         return a / b
     if a.ndim == 0:
-        return a * np.linalg.inv(b)
-    return np.linalg.solve(b.T, a.T).T
+        return a * np.linalg.pinv(b)
+    return np.linalg.lstsq(b.T, a.T, rcond=None)[0].T
 
 
 def mldivide(left, right):
@@ -74,13 +75,15 @@ def mldivide(left, right):
     if a.ndim == 0:
         return b / a
     if b.ndim == 0:
-        return np.linalg.inv(a) * b
-    return np.linalg.solve(a, b)
+        return np.linalg.pinv(a) * b
+    return np.linalg.lstsq(a, b, rcond=None)[0]
 
 
 def length(value):
     """MATLAB length: largest dimension (scalar length is one)."""
     array = np.asarray(value)
+    if array.size == 0:
+        return 0
     return int(np.max(array.shape)) if array.ndim else 1
 
 
@@ -89,7 +92,7 @@ def size(value, dimension=None):
     array = np.asarray(value)
     shape = (1, 1) if array.ndim == 0 else ((1, array.size) if array.ndim == 1 else array.shape)
     if dimension is None:
-        return shape
+        return np.asarray(shape, dtype=int).reshape(1, -1)
     dimension = int(dimension)
     if dimension < 1:
         raise ValueError("MATLAB size dimension must be positive.")
@@ -198,13 +201,15 @@ def all(value):
     return np.all(array, axis=axis, keepdims=True)
 
 
-def max(value):
-    """MATLAB one-input max for scalar and vector DSP results."""
+def max(value, other=None):
+    """MATLAB max for bounded one-input reductions and two-input elementwise use."""
     array = np.asarray(value)
+    if other is not None:
+        return np.fmax(array, np.asarray(other))
     if array.ndim == 0:
         return array
     axis = _first_nonsingleton_axis(array)
-    return np.max(array, axis=axis, keepdims=True)
+    return np.nanmax(array, axis=axis, keepdims=True)
 
 
 def _checked_index(value, dimension_size):
@@ -213,45 +218,69 @@ def _checked_index(value, dimension_size):
         if numeric.size != dimension_size:
             raise IndexError("Logical index has a different size from its dimension.")
         return numeric
-    numeric = np.asarray(numeric, dtype=int)
+    if not np.issubdtype(numeric.dtype, np.number) or np.iscomplexobj(numeric):
+        raise IndexError("MATLAB numeric indices must be real integers.")
+    if not np.all(np.isfinite(numeric)) or not np.all(numeric == np.floor(numeric)):
+        raise IndexError("MATLAB numeric indices must be integers; fractional indices are invalid.")
     if np.any(numeric < 1) or np.any(numeric > dimension_size):
         raise IndexError("MATLAB index exceeds array bounds.")
+    numeric = numeric.astype(int)
     return int(numeric) - 1 if numeric.ndim == 0 else numeric - 1
 
 
 def index(value, indices):
-    """MATLAB 1-based indexing for scalar, vector and full-colon cases."""
+    """MATLAB 1-based linear and subscript indexing with vector orientation."""
     array = np.asarray(value)
     if not isinstance(indices, tuple):
         indices = (indices,)
     if len(indices) == 1:
         index_value = indices[0]
         flat = array.ravel(order="F")
+        source_shape = array.shape if array.ndim >= 2 else (1, array.size)
+        source_is_vector = array.ndim <= 1 or (array.ndim == 2 and 1 in array.shape)
         if isinstance(index_value, slice):
-            return flat[index_value].reshape(-1, 1)
-        if np.isscalar(index_value):
-            position = int(index_value)
-            if position < 1 or position > flat.size:
-                raise IndexError("MATLAB index exceeds array bounds.")
-            return flat[position - 1]
-        raw_indices = np.asarray(index_value)
-        if raw_indices.dtype == bool:
-            if raw_indices.size != flat.size:
+            selected = flat[index_value]
+            return selected.reshape(source_shape) if source_is_vector else selected.reshape(-1, 1)
+        raw = np.asarray(index_value)
+        if raw.ndim == 0:
+            position = _checked_index(raw, flat.size)
+            return flat[position]
+        if raw.dtype == bool:
+            if raw.size != flat.size:
                 raise IndexError("Logical index has a different number of elements.")
-            selected = flat[raw_indices.reshape(-1, order="F")]
-        else:
-            numeric = np.asarray(raw_indices, dtype=int)
-            if np.any(numeric < 1) or np.any(numeric > flat.size):
-                raise IndexError("MATLAB index exceeds array bounds.")
-            selected = flat[numeric - 1]
-        return selected.reshape(1, -1)
-    converted = tuple(
-        slice(None) if isinstance(item, slice)
-        else _checked_index(item, array.shape[position])
-        for position, item in enumerate(indices)
-    )
-    return array[converted]
+            selected = flat[raw.reshape(-1, order="F")]
+            if source_is_vector:
+                return selected.reshape(source_shape)
+            return selected.reshape(-1, 1)
+        positions = _checked_index(raw, flat.size)
+        selected = flat[np.asarray(positions).reshape(-1)]
+        if source_is_vector:
+            return selected.reshape(source_shape)
+        index_shape = raw.shape if raw.ndim > 1 else (1, raw.size)
+        return selected.reshape(index_shape, order="F")
 
+    if len(indices) < array.ndim:
+        collapsed_shape = array.shape[:len(indices) - 1] + (
+            int(np.prod(array.shape[len(indices) - 1:], dtype=int)),
+        )
+        array = array.reshape(collapsed_shape, order="F")
+    if len(indices) > array.ndim:
+        array = array.reshape(array.shape + (1,) * (len(indices) - array.ndim))
+    vectors = []
+    for position, item in enumerate(indices):
+        dimension_size = array.shape[position]
+        if isinstance(item, slice):
+            vectors.append(np.arange(dimension_size)[item])
+            continue
+        raw = np.asarray(item)
+        if raw.dtype == bool:
+            if raw.size != dimension_size:
+                raise IndexError("Logical index has a different size from its dimension.")
+            vectors.append(np.flatnonzero(raw.reshape(-1, order="F")))
+            continue
+        checked = _checked_index(raw, dimension_size)
+        vectors.append(np.asarray(checked).reshape(-1))
+    return array[np.ix_(*vectors)]
 
 def index_range(start, step, stop):
     """Convert an inclusive MATLAB numeric index range to zero-based indices."""
@@ -259,38 +288,99 @@ def index_range(start, step, stop):
 
 
 def set_index(value, indices, replacement):
-    """Return a copied array after a supported MATLAB indexed assignment."""
+    """Apply supported MATLAB indexed assignment while preserving array shape."""
     array = np.array(value, copy=True)
     if not isinstance(indices, tuple):
         indices = (indices,)
+    replacement_array = np.asarray(replacement)
+
     if len(indices) == 1:
         flat = array.ravel(order="F")
-        index_value = indices[0]
-        if isinstance(index_value, slice):
-            flat[index_value] = replacement
-        elif np.isscalar(index_value):
-            position = int(index_value)
-            if position < 1 or position > flat.size:
-                raise IndexError("MATLAB index exceeds array bounds.")
-            flat[position - 1] = replacement
+        item = indices[0]
+        if isinstance(item, slice):
+            positions = np.arange(flat.size)[item]
+            is_scalar = False
         else:
-            raw_indices = np.asarray(index_value)
-            if raw_indices.dtype == bool:
-                if raw_indices.size != flat.size:
+            raw = np.asarray(item)
+            if raw.dtype == bool:
+                if raw.size != flat.size:
                     raise IndexError("Logical index has a different number of elements.")
-                flat[raw_indices.reshape(-1, order="F")] = replacement
+                positions = np.flatnonzero(raw.reshape(-1, order="F"))
             else:
-                numeric = np.asarray(raw_indices, dtype=int)
-                if np.any(numeric < 1) or np.any(numeric > flat.size):
-                    raise IndexError("MATLAB index exceeds array bounds.")
-                flat[numeric - 1] = replacement
+                checked = _checked_index(raw, flat.size)
+                positions = np.asarray(checked).reshape(-1)
+            is_scalar = raw.ndim == 0
+
+        if replacement_array.size == 0:
+            flat = np.delete(flat, positions)
+            if array.ndim == 2 and array.shape[0] == 1:
+                return flat.reshape(1, -1)
+            if array.ndim == 2 and array.shape[1] == 1:
+                return flat.reshape(-1, 1)
+            if array.ndim <= 1:
+                return flat
+            if positions.size == flat.size:
+                return np.empty((0, 0), dtype=array.dtype)
+            raise ValueError("Linear deletion from a non-vector MATLAB array is unsupported.")
+
+        if is_scalar:
+            if positions.size != 1:
+                raise IndexError("MATLAB scalar index is invalid.")
+            flat[positions[0]] = replacement_array.reshape(-1, order="F")[0]
+        else:
+            values = replacement_array.reshape(-1, order="F")
+            if values.size == 1:
+                flat[positions] = values[0]
+            elif values.size == positions.size:
+                flat[positions] = values
+            else:
+                raise ValueError("MATLAB indexed assignment requires a scalar or matching number of elements.")
         return flat.reshape(array.shape, order="F")
-    converted = tuple(
-        slice(None) if isinstance(item, slice)
-        else _checked_index(item, array.shape[position])
-        for position, item in enumerate(indices)
-    )
-    array[converted] = replacement
+
+    if len(indices) < array.ndim:
+        collapsed_shape = array.shape[:len(indices) - 1] + (
+            int(np.prod(array.shape[len(indices) - 1:], dtype=int)),
+        )
+        array = array.reshape(collapsed_shape, order="F")
+    if len(indices) > array.ndim:
+        array = array.reshape(array.shape + (1,) * (len(indices) - array.ndim))
+
+    vectors = []
+    for position, item in enumerate(indices):
+        dimension_size = array.shape[position]
+        if isinstance(item, slice):
+            vectors.append(np.arange(dimension_size)[item])
+        else:
+            raw = np.asarray(item)
+            if raw.dtype == bool:
+                if raw.size != dimension_size:
+                    raise IndexError("Logical index has a different size from its dimension.")
+                vectors.append(np.flatnonzero(raw.reshape(-1, order="F")))
+            else:
+                vectors.append(np.asarray(_checked_index(raw, dimension_size)).reshape(-1))
+    selection = np.ix_(*vectors)
+    target_shape = array[selection].shape
+
+    if replacement_array.size == 0:
+        full_axes = [
+            axis for axis, (selected, dimension) in enumerate(zip(vectors, array.shape))
+            if selected.size == 1 and all(
+                other.size == array.shape[index]
+                for index, other in enumerate(vectors) if index != axis
+            )
+        ]
+        if len(full_axes) != 1:
+            raise ValueError("MATLAB deletion must remove a complete row, column, or linear vector selection.")
+        return np.delete(array, int(vectors[full_axes[0]][0]), axis=full_axes[0])
+
+    target_size = int(np.prod(target_shape, dtype=int))
+    if replacement_array.size == 1:
+        replacement_value = replacement_array.reshape(-1)[0]
+    elif replacement_array.size == target_size:
+        replacement_value = replacement_array.reshape(target_shape, order="F")
+    else:
+        raise ValueError("MATLAB indexed assignment requires a scalar or matching replacement shape.")
+    array[selection] = replacement_value
     return array
 
 
@@ -340,11 +430,13 @@ def bilinear(numerator, denominator, sample_rate):
 
 def butter(order, cutoff, *options):
     """MATLAB butter subset: digital low-pass and analog ('s') designs."""
-    option = str(options[0]).lower() if options else "low"
-    analog = option == "s"
-    if analog:
-        btype = "lowpass"
-    elif option in {"low", "lowpass"}:
+    option_values = [str(item).lower() for item in options]
+    analog = "s" in option_values
+    filter_options = [item for item in option_values if item != "s"]
+    if len(filter_options) > 1:
+        raise ValueError("MATLAB butter accepts only one filter type option.")
+    option = filter_options[0] if filter_options else "low"
+    if option in {"low", "lowpass"}:
         btype = "lowpass"
     elif option in {"high", "highpass"}:
         btype = "highpass"
@@ -376,8 +468,8 @@ def fprintf(format_string, *values):
     for value in values:
         array = np.asarray(value)
         flattened.extend(array.ravel(order="F").tolist() if array.ndim else [array.item()])
-    spec = re.compile(r"%(?:[-+0 #]*\d*(?:\.\d+)?)?[diuoxXfFeEgGcs]")
-    matches = list(spec.finditer(fmt))
+    pattern = r"%(?:[-+0 #]*\d*(?:\.\d+)?)?[diuoxXfFeEgGcs]"
+    matches = list(re.finditer(pattern, fmt))
     if not matches:
         print(fmt, end="")
         return len(fmt)
@@ -422,14 +514,6 @@ def matlab_string(value):
     return str(value)
 
 
-def clear(*_args):
-    return None
-
-
-def clc(*_args):
-    return None
-
-
 def close(*args):
     import matplotlib.pyplot as plt
     if not args or str(args[0]).lower() == "all":
@@ -458,7 +542,10 @@ def subplot(*args):
 def _plot_kwargs(args):
     kwargs = {}
     values = list(args)
-    if values and isinstance(values[0], str) and not values[0].startswith("LineWidth"):
+    if values and isinstance(values[0], str) and values[0].lower() not in {
+        "color", "linewidth", "markersize", "linestyle", "marker", "displayname",
+        "fontsize", "fontweight", "fontstyle",
+    }:
         style = values.pop(0)
         if style:
             for color in "bgrcmykw":
@@ -478,20 +565,51 @@ def _plot_kwargs(args):
         if not values:
             raise ValueError(f"Missing value for MATLAB graphics property {key!r}.")
         value = values.pop(0)
-        if key.lower() == "linewidth":
+        property_name = key.lower()
+        if property_name == "linewidth":
             kwargs["linewidth"] = float(value)
-        elif key.lower() == "markersize":
+        elif property_name == "markersize":
             kwargs["markersize"] = float(value)
+        elif property_name == "color":
+            kwargs["color"] = value
+        elif property_name == "linestyle":
+            kwargs["linestyle"] = value
+        elif property_name == "marker":
+            kwargs["marker"] = value
+        elif property_name == "displayname":
+            kwargs["label"] = str(value)
+        elif property_name == "fontsize":
+            kwargs["fontsize"] = float(value)
+        elif property_name == "fontweight":
+            kwargs["fontweight"] = str(value)
+        elif property_name == "fontstyle":
+            kwargs["fontstyle"] = str(value)
+        else:
+            raise ValueError(f"Unsupported MATLAB graphics property {key!r}.")
     return kwargs
 
 
-def plot(x, y, *properties):
+def plot(x, *args):
     import matplotlib.pyplot as plt
+    if args:
+        y, properties = args[0], args[1:]
+    else:
+        y = x
+        y_array = np.asarray(y).squeeze()
+        x = np.arange(1, y_array.size + 1)
+        properties = ()
     return plt.plot(np.asarray(x).squeeze(), np.asarray(y).squeeze(), **_plot_kwargs(properties))
 
 
-def stem(x, y, *properties):
+def stem(x, *args):
     import matplotlib.pyplot as plt
+    if args:
+        y, properties = args[0], args[1:]
+    else:
+        y = x
+        y_array = np.asarray(y).squeeze()
+        x = np.arange(1, y_array.size + 1)
+        properties = ()
     return plt.stem(np.asarray(x).squeeze(), np.asarray(y).squeeze(), **_plot_kwargs(properties))
 
 
@@ -502,17 +620,17 @@ def grid(state="on"):
 
 def title(value, *args):
     import matplotlib.pyplot as plt
-    return plt.title(str(value))
+    return plt.title(str(value), **_plot_kwargs(args))
 
 
 def xlabel(value, *args):
     import matplotlib.pyplot as plt
-    return plt.xlabel(str(value))
+    return plt.xlabel(str(value), **_plot_kwargs(args))
 
 
 def ylabel(value, *args):
     import matplotlib.pyplot as plt
-    return plt.ylabel(str(value))
+    return plt.ylabel(str(value), **_plot_kwargs(args))
 
 
 def xline(value, *args):
