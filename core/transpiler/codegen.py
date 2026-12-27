@@ -220,6 +220,19 @@ class PythonGenerator:
         if name == "filter" and len(args) == 3:
             axis = f"next((i for i, n in enumerate(np.shape({args[2]})) if n != 1), 0)"
             return f"signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={axis})"
+        if name == "freqz" and len(args) >= 2:
+            count = args[2] if len(args) > 2 else "512"
+            sample_rate = args[3] if len(args) > 3 else "2 * np.pi"
+            return f"(signal.freqz(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), worN={count}, fs={sample_rate})[1].reshape(-1, 1), signal.freqz(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), worN={count}, fs={sample_rate})[0].reshape(-1, 1))"
+        if name == "tf2zp" and len(args) == 2:
+            return f"(signal.tf2zpk(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel())[0].reshape(-1, 1), signal.tf2zpk(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel())[1].reshape(-1, 1), np.asarray(signal.tf2zpk(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel())[2]).reshape(1, 1))"
+        if name == "impz" and len(args) >= 2:
+            count = args[2] if len(args) > 2 else "64"
+            return f"(signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), np.r_[1.0, np.zeros(int({count}) - 1)]).reshape(-1, 1), np.arange(int({count})).reshape(1, -1))"
+        if name == "bilinear" and len(args) == 3:
+            return f"(signal.bilinear(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), fs={args[2]})[0].reshape(1, -1), signal.bilinear(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), fs={args[2]})[1].reshape(1, -1))"
+        if name == "rng" and args:
+            return f"np.random.seed({args[0]})"
         if name == "length" and args:
             return f"(max(np.shape({args[0]})) if np.ndim({args[0]}) else 1)"
         if name == "nextpow2" and args:
