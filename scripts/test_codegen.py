@@ -178,7 +178,7 @@ mixed = [a 5 6];
     concat_namespace = {}
     exec(compile(concat_code, "<matlab-concatenation>", "exec"), concat_namespace)
     assert np.array_equal(concat_namespace["horizontal"], [[1, 2, 3, 4]])
-    assert np.array_equal(concat_namespace["vertical"], [[1, 2], [1, 2]])
+    assert np.array_equal(concat_namespace["vertical"], [[1, 2], [3, 4]])
     assert np.array_equal(concat_namespace["mixed"], [[1, 2, 5, 6]])
 
     # Single-output assignment receives MATLAB's first output, not a tuple.
