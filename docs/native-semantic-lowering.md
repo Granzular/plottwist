@@ -1,0 +1,96 @@
+# Native MATLAB semantic lowering
+
+**Branch:** `feat/transpiler-native-semantic-lowering`  
+**Status:** Implemented for the bounded operation set below; validation in progress.  
+**Runtime dependencies:** Python, NumPy, SciPy and Matplotlib.
+
+## Architectural decision
+
+There is one transpiler pipeline:
+
+```text
+MATLAB source
+  -> MISS_HIT parser and Plottwist IR
+  -> semantic analysis and lowering
+       + direct function mappings
+       + MATLAB-specific semantic decisions
+  -> Python code generation
+  -> standalone Python program
+```
+
+Direct mappings and semantic lowering are rule categories in the same semantic/code-generation layer. They are not separate transpilers.
+
+The generated program uses native Python, NumPy, SciPy and Matplotlib. It does not import `core.transpiler`, `matlab_compat.py`, or copied `_pt_compat_*` helper definitions. The old compatibility module remains in the repository for legacy internal callers and historical tests; the current generator does not use it.
+
+## Direct function candidates
+
+The following 30 function candidates are handled by native lowering:
+
+- Matrix and transpose operations: `mtimes`, `mpower`, `ctranspose`, `transpose`.
+- Array and reduction operations: `length`, `size`, `nextpow2`, `all`, `max`.
+- DSP operations: `filter`, `freqz`, `fft`, `ifft`, `tf2zp`, `impz`, `bilinear`, `butter`.
+- Random operations: `randn`, `rng`.
+- Graphics operations: `subplot`, `close`, `figure`, `plot`, `stem`, `grid`, `title`, `xlabel`, `ylabel`, `xline`, `xlim`.
+
+## MATLAB-specific operations
+
+The following 13 operations are lowered as semantic rules rather than runtime compatibility calls:
+
+- `colon`: inclusive range generation with MATLAB row-vector orientation.
+- `mrdivide` and `mldivide`: scalar handling and matrix least-squares solutions.
+- `index`, `index_range`, `set_index`, and `end_index`: 1-based indexing, contextual `end`, column-major linear indexing, and indexed assignment.
+- `fprintf`: native Python formatted output for the supported scalar format forms.
+- `string`: native string conversion for supported scalar values.
+- `zplane`: a Matplotlib pole-zero diagram composition.
+- `filter`, `fft`, and `ifft`: native SciPy/NumPy operations with MATLAB's first-nonsingleton default axis.
+
+`matlab_string` is a Plottwist helper, not a MATLAB built-in, and is not counted. `clear` and `clc` are discarded environment commands, not direct translation candidates.
+
+## Semantic contracts
+
+- MATLAB `*` dispatches to scalar multiplication or matrix multiplication; `.*` remains element-wise.
+- MATLAB `^` uses scalar exponentiation or integer matrix power; `.^` remains element-wise.
+- `'` is conjugate transpose; `.'` is nonconjugate transpose.
+- Matrix division uses NumPy least-squares operations for the general matrix case, with scalar cases handled separately. Singular and ill-conditioned systems remain subject to NumPy's numerical behaviour.
+- Colon ranges include the endpoint when it is reached within floating-point tolerance.
+- Linear indexing uses Fortran/column-major order. Numeric subscripts are translated from 1-based to 0-based indices; generated code checks numeric bounds and logical-mask dimensions.
+- `filter`, `fft`, `ifft`, `all`, and one-input `max` explicitly select MATLAB's first nonsingleton dimension when no dimension is supplied.
+- `freqz`, `tf2zp`, `impz`, `bilinear`, and `butter` adapt SciPy's argument and return conventions to the bounded MATLAB forms.
+- `rng` and `randn` provide deterministic replay for the same seed and call sequence within the Plottwist runtime. Exact sample-for-sample identity with MATLAB's internal random stream is not a compatibility requirement.
+- Plotting calls emit Matplotlib operations. The supported style/property subset includes common line formats and property pairs such as `LineWidth`.
+
+## Explicit limitations
+
+This is not a general MATLAB compiler. The following remain outside the verified contract:
+
+- General MATLAB functions, scripts with local functions, classes, and unsupported control-flow or language constructs.
+- Full N-dimensional indexing, indexed growth, all trailing-singleton shape rules, and every MATLAB array orientation rule.
+- Nonzero filter initial conditions and arbitrary filter dimensions.
+- Every `freqz` and `impz` calling convention, and all possible Butterworth options.
+- Full MATLAB graphics state, handles, axes semantics, property names, and every `plot`/`stem` option.
+- Full `fprintf` format cycling and all array/file-output forms.
+- Full MATLAB string-array conversion.
+- Exact MATLAB random-number sequences.
+- Exact numerical equivalence for singular or ill-conditioned matrix-division cases.
+- Compile-time evaluation and constant folding; these remain a later compiler phase.
+
+Unsupported constructs must continue to fail closed rather than silently generate plausible but semantically incorrect Python.
+
+## Verification
+
+The branch's GitHub Actions workflow runs:
+
+- Parser/IR and semantic-analysis regressions.
+- Code-generation and standalone-output checks.
+- Executed DSP fixtures for Butterworth design, filtering, frequency response, FFT/IFFT, transfer-function roots and impulse response.
+- Executed native matrix, transpose, dimension, reduction, indexing, logical-mask, random, graphics, bilinear-transform and formatted-output fixtures.
+- Generated-source assertions that reject `_mt.` calls and `_pt_compat_*` definitions.
+
+A passing fixture establishes behaviour only for the exercised input forms. It does not establish universal MATLAB compatibility. The focused workflow is the required acceptance gate; the full Django test workflow is checked separately.
+
+## Future directions
+
+1. Expand executable reference fixtures for N-D indexing, matrix-division edge cases, `fprintf` format cycling, and additional DSP calling conventions.
+2. Extend graphics property translation only when backed by explicit MATLAB-to-Matplotlib behaviour tests.
+3. Add compile-time evaluation and constant folding after semantic lowering is stable.
+4. Improve source-location propagation through generated statements and diagnostics.
