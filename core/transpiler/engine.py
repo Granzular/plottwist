@@ -54,6 +54,14 @@ def translate_matlab_native(source: str) -> dict:
                 "success": False, "python_code": "", "warnings": [],
                 "error": "The native transpiler could not parse this MATLAB source. Check its syntax.",
             }
+        if type(tree).__name__ != "Script_File":
+            return {
+                "success": False, "python_code": "", "warnings": [],
+                "error": (
+                    "MATLAB function files are not supported by the native transpiler; "
+                    "only script files are currently supported."
+                ),
+            }
 
         script = MissHitAdapter().adapt(tree, filename)
         analysis, generated = translate_script(script)
