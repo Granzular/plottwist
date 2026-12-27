@@ -200,11 +200,11 @@ _BINARY_OPERATORS: dict[str, OperatorMapping] = {
     ".*": OperatorMapping(".*", "*", "elementwise_multiplication"),
     "/": OperatorMapping("/", "/", "matrix_right_division", lowering="numpy.linalg.lstsq on conjugate-transposed operands with scalar dispatch"),
     "./": OperatorMapping("./", "/", "elementwise_right_division"),
-    "\\": OperatorMapping("\\", "/", "matrix_left_division", helper="numpy.linalg.solve"),
+    "\\": OperatorMapping("\\", "/", "matrix_left_division", lowering="numpy.linalg.solve"),
     ".\\": OperatorMapping(".\\", "/", "elementwise_left_division", reverse_operands=True),
     "^": OperatorMapping(
         "^", "matlab_mpower", "matrix_power",
-        helper="numpy.linalg.matrix_power with scalar dispatch",
+        lowering="numpy.linalg.matrix_power with scalar dispatch",
     ),
     ".^": OperatorMapping(".^", "**", "elementwise_power"),
     "==": OperatorMapping("==", "==", "equality"),
@@ -213,24 +213,24 @@ _BINARY_OPERATORS: dict[str, OperatorMapping] = {
     "<=": OperatorMapping("<=", "<=", "less_equal"),
     ">": OperatorMapping(">", ">", "greater_than"),
     ">=": OperatorMapping(">=", ">=", "greater_equal"),
-    "&": OperatorMapping("&", "logical_and", "elementwise_logical_and", helper="numpy.logical_and"),
-    "|": OperatorMapping("|", "logical_or", "elementwise_logical_or", helper="numpy.logical_or"),
-    "&&": OperatorMapping("&&", "logical_and", "short_circuit_and", helper="matlab_short_circuit_and"),
-    "||": OperatorMapping("||", "logical_or", "short_circuit_or", helper="matlab_short_circuit_or"),
+    "&": OperatorMapping("&", "logical_and", "elementwise_logical_and", lowering="numpy.logical_and"),
+    "|": OperatorMapping("|", "logical_or", "elementwise_logical_or", lowering="numpy.logical_or"),
+    "&&": OperatorMapping("&&", "logical_and", "short_circuit_and", lowering="matlab_short_circuit_and"),
+    "||": OperatorMapping("||", "logical_or", "short_circuit_or", lowering="matlab_short_circuit_or"),
 }
 
 _UNARY_OPERATORS: dict[str, OperatorMapping] = {
     "+": OperatorMapping("+", "+", "unary_plus"),
     "-": OperatorMapping("-", "-", "unary_minus"),
-    "~": OperatorMapping("~", "logical_not", "logical_not", helper="numpy.logical_not"),
-    "!": OperatorMapping("!", "logical_not", "logical_not", helper="numpy.logical_not"),
+    "~": OperatorMapping("~", "logical_not", "logical_not", lowering="numpy.logical_not"),
+    "!": OperatorMapping("!", "logical_not", "logical_not", lowering="numpy.logical_not"),
     "'": OperatorMapping(
         "'", "conjugate_transpose", "conjugate_transpose",
-        helper="numpy.conjugate plus transpose",
+        lowering="numpy.conjugate plus transpose",
     ),
     ".'": OperatorMapping(
         ".'", "transpose", "nonconjugate_transpose",
-        helper="numpy.transpose",
+        lowering="numpy.transpose",
     ),
 }
 
