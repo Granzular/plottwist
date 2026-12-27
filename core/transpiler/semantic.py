@@ -195,16 +195,16 @@ _BINARY_OPERATORS: dict[str, OperatorMapping] = {
     "-": OperatorMapping("-", "-", "subtraction"),
     "*": OperatorMapping(
         "*", "matlab_mtimes", "matrix_multiplication",
-        helper="core.transpiler.matlab_compat.mtimes",
+        helper="numpy.matmul with scalar dispatch",
     ),
     ".*": OperatorMapping(".*", "*", "elementwise_multiplication"),
-    "/": OperatorMapping("/", "/", "matrix_right_division", helper="core.transpiler.matlab_compat.mrdivide"),
+    "/": OperatorMapping("/", "/", "matrix_right_division", helper="numpy.linalg.solve on transposed operands"),
     "./": OperatorMapping("./", "/", "elementwise_right_division"),
-    "\\": OperatorMapping("\\", "/", "matrix_left_division", helper="core.transpiler.matlab_compat.mldivide"),
+    "\\": OperatorMapping("\\", "/", "matrix_left_division", helper="numpy.linalg.solve"),
     ".\\": OperatorMapping(".\\", "/", "elementwise_left_division", reverse_operands=True),
     "^": OperatorMapping(
         "^", "matlab_mpower", "matrix_power",
-        helper="core.transpiler.matlab_compat.mpower",
+        helper="numpy.linalg.matrix_power with scalar dispatch",
     ),
     ".^": OperatorMapping(".^", "**", "elementwise_power"),
     "==": OperatorMapping("==", "==", "equality"),
@@ -226,11 +226,11 @@ _UNARY_OPERATORS: dict[str, OperatorMapping] = {
     "!": OperatorMapping("!", "logical_not", "logical_not", helper="numpy.logical_not"),
     "'": OperatorMapping(
         "'", "conjugate_transpose", "conjugate_transpose",
-        helper="core.transpiler.matlab_compat.ctranspose",
+        helper="numpy.conjugate plus transpose",
     ),
     ".'": OperatorMapping(
         ".'", "transpose", "nonconjugate_transpose",
-        helper="core.transpiler.matlab_compat.transpose",
+        helper="numpy.transpose",
     ),
 }
 
