@@ -403,7 +403,7 @@ def rng(seed, generator="twister"):
     internal normal transform; the semantic contract is deterministic normal
     pseudorandom sampling, not cross-implementation sequence identity.
     """
-    if str(generator).lower() not in {"twister", "mt19937", "mt19937ar"}:
+    if string(generator).lower() not in {"twister", "mt19937", "mt19937ar"}:
         raise ValueError(f"Unsupported MATLAB RNG generator: {generator}")
     global _rng
     _rng = np.random.RandomState(int(seed))
@@ -435,7 +435,7 @@ def bilinear(numerator, denominator, sample_rate):
 
 def butter(order, cutoff, *options):
     """MATLAB butter subset: digital low-pass and analog ('s') designs."""
-    option_values = [str(item).lower() for item in options]
+    option_values = [string(item).lower() for item in options]
     analog = "s" in option_values
     filter_options = [item for item in option_values if item != "s"]
     if len(filter_options) > 1:
@@ -462,9 +462,7 @@ def fprintf(format_string, *values):
     """MATLAB-like formatted output for the conversion tokens used in scripts."""
     import re
 
-    if isinstance(format_string, np.ndarray):
-        format_string = str(format_string.squeeze())
-    fmt = str(format_string)
+    fmt = string(format_string)
     if not values:
         print(fmt, end="")
         return 0
@@ -513,11 +511,11 @@ def figure(*args, **kwargs):
     import matplotlib.pyplot as plt
     name = kwargs.get("Name")
     for index in range(0, len(args) - 1, 2):
-        if str(args[index]).lower() == "name":
+        if string(args[index]).lower() == "name":
             name = args[index + 1]
     fig = plt.figure()
     if name:
-        fig.canvas.manager.set_window_title(str(name))
+        fig.canvas.manager.set_window_title(string(name))
     return fig
 
 
@@ -528,7 +526,7 @@ def _plot_kwargs(args):
         "color", "linewidth", "markersize", "linestyle", "marker", "displayname",
         "fontsize", "fontweight", "fontstyle",
     }:
-        style = values.pop(0)
+        style = string(values.pop(0))
         if style:
             for color in "bgrcmykw":
                 if color in style:
@@ -543,7 +541,7 @@ def _plot_kwargs(args):
                     kwargs["marker"] = marker
                     break
     while values:
-        key = str(values.pop(0))
+        key = string(values.pop(0))
         if not values:
             raise ValueError(f"Missing value for MATLAB graphics property {key!r}.")
         value = values.pop(0)
@@ -553,13 +551,13 @@ def _plot_kwargs(args):
         elif property_name == "markersize":
             kwargs["markersize"] = float(value)
         elif property_name == "color":
-            kwargs["color"] = value
+            kwargs["color"] = string(value)
         elif property_name == "linestyle":
-            kwargs["linestyle"] = value
+            kwargs["linestyle"] = string(value)
         elif property_name == "marker":
-            kwargs["marker"] = value
+            kwargs["marker"] = string(value)
         elif property_name == "displayname":
-            kwargs["label"] = str(value)
+            kwargs["label"] = string(value)
         elif property_name == "fontsize":
             kwargs["fontsize"] = float(value)
         elif property_name == "fontweight":
@@ -597,23 +595,23 @@ def stem(x, *args):
 
 def title(value, *args):
     import matplotlib.pyplot as plt
-    return plt.title(str(value), **_plot_kwargs(args))
+    return plt.title(string(value), **_plot_kwargs(args))
 
 
 def xlabel(value, *args):
     import matplotlib.pyplot as plt
-    return plt.xlabel(str(value), **_plot_kwargs(args))
+    return plt.xlabel(string(value), **_plot_kwargs(args))
 
 
 def ylabel(value, *args):
     import matplotlib.pyplot as plt
-    return plt.ylabel(str(value), **_plot_kwargs(args))
+    return plt.ylabel(string(value), **_plot_kwargs(args))
 
 
 def xline(value, *args):
     import matplotlib.pyplot as plt
-    style = str(args[0]) if args else "-"
-    label = str(args[1]) if len(args) > 1 else None
+    style = string(args[0]) if args else "-"
+    label = string(args[1]) if len(args) > 1 else None
     kwargs = _plot_kwargs((style,))
     line = plt.axvline(float(value), **kwargs)
     if label:
@@ -646,6 +644,8 @@ def zplane(numerator, denominator):
 
 def string(value):
     array = np.asarray(value)
+    if array.dtype.kind in {"U", "S"}:
+        return "".join(array.ravel(order="F").tolist())
     if array.size == 1 and array.dtype.kind == "b":
         return "1" if bool(array.item()) else "0"
     if array.size == 1:
