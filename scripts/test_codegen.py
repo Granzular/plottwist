@@ -214,7 +214,7 @@ label = string(5);
     graphics_source = """
 figure();
 subplot(2, 1, 1);
-plot([0 1 2], [0 1 0]);
+plot([0 1 2], [0 1 0], 'r-', 'LineWidth', 2);
 grid('on');
 title('Native plot');
 xlabel('Time');
