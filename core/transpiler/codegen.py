@@ -352,7 +352,7 @@ class PythonGenerator:
 
     def _expr(self, expression: Expression) -> str:
         if isinstance(expression, Name):
-            constants = {"pi": "np.pi", "eps": "np.finfo(float).eps"}
+            constants = {"pi": "np.pi", "eps": "np.finfo(float).eps", "true": "True", "false": "False"}
             return constants.get(expression.value, expression.value)
         if isinstance(expression, Literal):
             try:
