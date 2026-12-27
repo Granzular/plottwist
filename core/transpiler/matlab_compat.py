@@ -358,23 +358,28 @@ def set_index(value, indices, replacement):
 
     if replacement_array.size == 0:
         full_axes = [
-            axis for axis, (selected, dimension) in enumerate(zip(vectors, array.shape))
-            if selected.size == 1 and sum(
-                other.size == array.shape[index]
-                for index, other in enumerate(vectors) if index != axis
-            ) == len(vectors) - 1
+            axis for axis, item in enumerate(indices)
+            if not isinstance(item, slice) and all(
+                isinstance(other_item, slice)
+                and vectors[other_axis].size == array.shape[other_axis]
+                for other_axis, other_item in enumerate(indices)
+                if other_axis != axis
+            )
         ]
         if len(full_axes) != 1:
-            raise ValueError("MATLAB deletion must remove a complete row, column, or linear vector selection.")
-        return np.delete(array, int(vectors[full_axes[0]][0]), axis=full_axes[0])
+            raise ValueError("MATLAB deletion must remove complete rows or columns.")
+        return np.delete(array, vectors[full_axes[0]], axis=full_axes[0])
 
     target_size = int(np.prod(target_shape, dtype=int))
     if replacement_array.size == 1:
         replacement_value = replacement_array.reshape(-1)[0]
-    elif replacement_array.size == target_size:
-        replacement_value = replacement_array.reshape(target_shape, order="F")
+    elif replacement_array.shape == target_shape:
+        replacement_value = replacement_array
     else:
-        raise ValueError("MATLAB indexed assignment requires a scalar or matching replacement shape.")
+        raise ValueError(
+            f"MATLAB indexed assignment replacement shape {replacement_array.shape} "
+            f"does not match selected shape {target_shape}."
+        )
     array[selection] = replacement_value
     return array
 
