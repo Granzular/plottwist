@@ -77,20 +77,58 @@ class _CompatibilityTransformer(ast.NodeTransformer):
             converted = ast.Call(func=ast.Name(id="str", ctx=ast.Load()), args=args, keywords=[])
             return ast.copy_location(self._call(self._attribute(name), [converted]), node)
 
-        if name == "grid" and not args:
-            self.needs_pyplot = True
-            return ast.copy_location(self._call(self._attribute("grid"), [ast.Constant(value=True)]), node)
-
-        if name == "grid" and len(args) == 1 and isinstance(args[0], ast.Constant):
-            state = str(args[0].value).lower()
-            if state in {"on", "true", "1"}:
+        if name == "grid" and len(args) <= 1:
+            if not args:
                 enabled = ast.Constant(value=True)
-            elif state in {"off", "false", "0"}:
-                enabled = ast.Constant(value=False)
+            elif isinstance(args[0], ast.Constant):
+                state = str(args[0].value).lower()
+                if state in {"on", "true", "1"}:
+                    enabled = ast.Constant(value=True)
+                elif state in {"off", "false", "0"}:
+                    enabled = ast.Constant(value=False)
+                else:
+                    return node
             else:
-                return node
+                state = ast.Call(
+                    func=ast.Attribute(
+                        value=ast.Call(func=ast.Name(id="str", ctx=ast.Load()), args=[args[0]], keywords=[]),
+                        attr="lower",
+                        ctx=ast.Load(),
+                    ),
+                    args=[],
+                    keywords=[],
+                )
+                enabled = ast.Compare(
+                    left=state,
+                    ops=[ast.NotIn()],
+                    comparators=[ast.Set(elts=[ast.Constant(value="off"), ast.Constant(value="false"), ast.Constant(value="0")])],
+                )
             self.needs_pyplot = True
             return ast.copy_location(self._call(self._attribute("grid"), [enabled]), node)
+
+        if name == "xlim" and len(args) == 1:
+            self.needs_pyplot = True
+            values = ast.Call(
+                func=ast.Attribute(
+                    value=ast.Call(
+                        func=ast.Attribute(
+                            value=ast.Name(id=self.aliases["np"], ctx=ast.Load()),
+                            attr="asarray",
+                            ctx=ast.Load(),
+                        ),
+                        args=args,
+                        keywords=[],
+                    ),
+                    attr="ravel",
+                    ctx=ast.Load(),
+                ),
+                args=[],
+                keywords=[],
+            )
+            return ast.copy_location(
+                self._call(self._attribute("xlim"), [ast.Starred(value=values, ctx=ast.Load())]),
+                node,
+            )
 
         if name == "figure" and not args:
             self.needs_pyplot = True
