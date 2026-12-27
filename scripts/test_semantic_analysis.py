@@ -159,6 +159,18 @@ Z = ifft(X);
         for item in invalid_arity.errors
     )
 
+    multi_output_tree, _ = assert_parses(
+        "[values, indices] = max([1 2]);",
+        "unsupported_max_outputs.m",
+    )
+    multi_output = analyze_script(
+        MissHitAdapter().adapt(multi_output_tree, "unsupported_max_outputs.m")
+    )
+    assert any(
+        item.code == "UNSUPPORTED_FUNCTION_OUTPUT_ARITY"
+        for item in multi_output.errors
+    )
+
     print("PASS: script symbols and nested control-flow traversal")
     print("PASS: function-vs-index resolution uses explicit symbols and registry")
     print("PASS: DSP function registry maps butter/filter/freqz/fft/ifft")
