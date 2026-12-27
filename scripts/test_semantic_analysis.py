@@ -51,7 +51,7 @@ Z = ifft(X);
 
     assert {"fs", "t", "M", "A", "B", "P", "Q", "R", "S", "b", "a", "y", "H", "f", "X", "Z"} <= analysis.symbols
     assert len(analysis.ranges) == 1
-    assert analysis.ranges[0].strategy == "matlab_colon"
+    assert analysis.ranges[0].strategy == "numpy_arange_inclusive"
     assert analysis.ranges[0].endpoint == "inclusive"
 
     # Use direct structural assertions rather than relying on ordering.
@@ -90,7 +90,7 @@ Z = ifft(X);
     assert butter.function.returns_multiple_values
     assert FUNCTION_MAPPINGS["filter"].python_target == "scipy.signal.lfilter"
     assert next(
-        item.mapping.helper for item in analysis.operators
+        item.mapping.lowering for item in analysis.operators
         if item.mapping.meaning == "matrix_multiplication"
     ) == "numpy.matmul with scalar dispatch"
     assert next(
