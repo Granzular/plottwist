@@ -94,7 +94,7 @@ Z = ifft(X);
         if item.mapping.meaning == "matrix_multiplication"
     ) == "numpy.matmul with scalar dispatch"
     assert next(
-        item.mapping.helper for item in analysis.operators
+        item.mapping.lowering for item in analysis.operators
         if item.mapping.meaning == "conjugate_transpose"
     ) == "numpy.conjugate plus transpose"
     assert FUNCTION_MAPPINGS["freqz"].python_target == "scipy.signal.freqz"
