@@ -45,7 +45,7 @@ def _check_source(tree):
             if isinstance(node, ast.ImportFrom) and node.level:
                 return 'Relative imports are not allowed during execution.'
             for module in modules:
-                allowed_module = module.split('.')[0] in ALLOWED_IMPORTS or module == 'core.transpiler'
+                allowed_module = module.split('.')[0] in ALLOWED_IMPORTS
                 if not allowed_module or any(
                     part.startswith('_') or part in FORBIDDEN_ATTRIBUTES
                     for part in module.split('.')
