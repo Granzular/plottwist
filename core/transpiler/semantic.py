@@ -116,6 +116,10 @@ class SemanticAnalysis:
 # This is an intentionally explicit subset, not a claim of general MATLAB
 # built-in coverage. Add a function only with a documented semantic contract.
 FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
+    "mtimes": FunctionMapping("mtimes", "core.transpiler.matlab_compat.mtimes"),
+    "mpower": FunctionMapping("mpower", "core.transpiler.matlab_compat.mpower"),
+    "ctranspose": FunctionMapping("ctranspose", "core.transpiler.matlab_compat.ctranspose"),
+    "transpose": FunctionMapping("transpose", "core.transpiler.matlab_compat.transpose"),
     "bilinear": FunctionMapping("bilinear", "core.transpiler.matlab_compat.bilinear", True),
     "rng": FunctionMapping("rng", "core.transpiler.matlab_compat.rng"),
     "randn": FunctionMapping("randn", "core.transpiler.matlab_compat.randn"),
