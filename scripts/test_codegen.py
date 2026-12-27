@@ -358,8 +358,8 @@ last = x(end*1);
     benchmark4_namespace = {}
     exec(compile(benchmark4_code, "<benchmark4-native>", "exec"), benchmark4_namespace)
     assert benchmark4_namespace["t"].shape == (1, 4000)
-    assert benchmark4_namespace["signal"].shape == (1, 4000)
-    assert benchmark4_namespace["filtered_signal"].shape == (1, 4000)
+    assert benchmark4_namespace["x"].shape == (1, 4000)
+    assert benchmark4_namespace["y"].shape == (1, 4000)
     assert benchmark4_namespace["impulse_response"].shape == (64, 1)
     assert benchmark4_namespace["impulse_samples"].shape == (64, 1)
     assert benchmark4_namespace["H"].shape == (2048, 1)
@@ -369,8 +369,8 @@ last = x(end*1);
     assert bool(benchmark4_namespace["is_stable"].item())
     assert len(plt.get_fignums()) == 5
     for variable in (
-        "signal", "noisy_signal", "filtered_signal", "impulse_response",
-        "H", "f", "P1_x", "P1_y",
+        "x", "y", "x_signal", "x_noise1", "x_noise2", "noise",
+        "impulse_response", "H", "f", "P1_x", "P1_y",
     ):
         assert np.isfinite(benchmark4_namespace[variable]).all(), variable
     plt.close("all")
