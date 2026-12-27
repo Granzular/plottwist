@@ -99,9 +99,9 @@ class PythonGenerator:
         try:
             code = make_standalone(code)
             ast.parse(code)
-        except SyntaxError as exc:
+        except (SyntaxError, TypeError, ValueError) as exc:
             return CodeGenerationResult(
-                False, "", f"Generated invalid Python: {exc}",
+                False, "", f"Generated invalid or unresolved standalone Python: {exc}",
                 analysis.diagnostics,
             )
         return CodeGenerationResult(True, code, diagnostics=analysis.diagnostics)
