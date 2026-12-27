@@ -284,7 +284,18 @@ class PythonGenerator:
             enabled = f"(str({args[0]}).lower() not in ('off', 'false', '0'))"
             return f"plt.grid({enabled})"
         if name in {"plot", "stem"} and len(args) >= 2:
-            return f"plt.{name}(np.asarray({args[0]}).squeeze(), np.asarray({args[1]}).squeeze())"
+            style = None
+            property_start = 2
+            if len(args) > 2 and args[2].startswith(("'", '"')):
+                style = args[2]
+                property_start = 3
+            properties = args[property_start:]
+            kwargs = "{" + ", ".join(
+                f"str({properties[index]}).lower(): {properties[index + 1]}"
+                for index in range(0, len(properties) - 1, 2)
+            ) + "}"
+            style_arg = f", {style}" if style is not None else ""
+            return f"plt.{name}(np.asarray({args[0]}).squeeze(), np.asarray({args[1]}).squeeze(){style_arg}, **{kwargs})"
         if name == "xline" and args:
             return f"plt.axvline(float({args[0]}))"
         if name == "xlim" and args:
