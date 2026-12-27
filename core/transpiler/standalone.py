@@ -87,7 +87,7 @@ class _CompatibilityTransformer(ast.NodeTransformer):
                 elif state in {"off", "false", "0"}:
                     enabled = ast.Constant(value=False)
                 else:
-                    return node
+                    raise ValueError(f"Unsupported MATLAB grid state: {args[0].value!r}.")
             else:
                 state = ast.Call(
                     func=ast.Attribute(
