@@ -38,7 +38,8 @@ class _ExecutionPolicyVisitor(ast.NodeVisitor):
     def __init__(self, tree):
         self.error = None
         self.module_aliases = {name: name for name in ('numpy', 'matplotlib', 'scipy', 'math', 'cmath', 'statistics', 'time', 'warnings', 're')}
-        self.bound_names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Param))}
+        self.bound_names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)}
+        self.bound_names.update(node.arg for node in ast.walk(tree) if isinstance(node, ast.arg))
         self.bound_names.update(node.name for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
