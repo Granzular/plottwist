@@ -107,10 +107,26 @@ No Benchmark 5 file or tests were created. No changes were made to the LLM engin
 
 ## Verification status and next direction
 
-GitHub Actions is the execution environment for the committed tests because a local project checkout/runtime is not available in this work session. The current feature-branch run must pass before this work is considered complete. The completion status below is updated after CI finishes.
+A local project checkout/runtime is not available in this work session. Verification was performed through GitHub Actions.
+
+**Focused transpiler verification: passed**
+- `scripts/test_semantic_analysis.py`
+- `scripts/test_codegen.py`
+- `manage.py test core.test_transpiler_integration` — all 17 integration tests passed.
+- The complete `docs/benchmark4.m` translated through the native engine, generated standalone Python, and executed both directly and through `run_matlab(..., engine="native")`.
+- Benchmark 4 produced the expected array shapes and five figures. The bilinear-transformed coefficients agreed with the direct digital Butterworth design within the regression tolerance.
+- Character-array text arguments, named figures, plotting, `fprintf`, and command-form `close`/`grid` are covered by passing integration tests.
+
+**Full Django suite: unrelated browser failure**
+- The full suite ran 268 tests. The transpiler tests passed.
+- The only remaining failure is `core.test_browser.WorkspaceBrowserTests.test_workspace_selection_downloads_and_responsive_layout`: headless browser computed an empty background color where the test expects `#fafaf8`. Browser-profile temporary-directory cleanup also reported a non-empty directory.
+- This is outside the transpiler scope. No browser tests or browser implementation were changed. The workflow job is therefore red despite the dedicated transpiler regression step passing.
+
+**Not verified**
+- MATLAB/Octave reference-runtime equivalence. Benchmark 4 was checked against internal DSP identities and expected shapes, not against MATLAB/Octave execution.
+- Exact MATLAB random-stream identity. The generated code uses NumPy's legacy MT19937 state, but identical normal samples are not claimed.
 
 Next:
-1. Resolve any focused transpiler or full Benchmark 4 failures.
-2. Compare Benchmark 4 numerical outputs with MATLAB/Octave when a reference runtime is available.
-3. Extend the documented MATLAB subset only when the semantic contract and regression tests are explicit.
-4. Re-audit the compatibility layer whenever a new mapping is introduced; direct idiomatic Python remains the default.
+1. Compare Benchmark 4 outputs against MATLAB/Octave when a reference runtime is available.
+2. Extend the documented MATLAB subset only when the semantic contract and regression tests are explicit.
+3. Re-audit the compatibility layer whenever a new mapping is introduced; direct idiomatic Python remains the default.
