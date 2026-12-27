@@ -134,7 +134,7 @@ class PythonGenerator:
                     rhs = self._expr(statement.value)
                     resolution = self._references.get(id(statement.value)) if isinstance(statement.value, ReferenceExpression) else None
                     if resolution and resolution.function and resolution.function.returns_multiple_values:
-                        rhs = f"({rhs})[:{len(statement.targets)}]"
+                        rhs = f"({rhs})[0]" if len(statement.targets) == 1 else f"({rhs})[:{len(statement.targets)}]"
                     output.append(f"{pad}{lhs} = {rhs}")
                 else:
                     raise ValueError("This indexed/destructuring assignment form is not supported.")
