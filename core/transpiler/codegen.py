@@ -277,19 +277,23 @@ class PythonGenerator:
         if name == "mtimes" and len(args) == 2:
             return f"(({args[0]}) * ({args[1]}) if np.ndim({args[0]}) == 0 or np.ndim({args[1]}) == 0 else np.matmul({args[0]}, {args[1]}))"
         if name == "mpower" and len(args) == 2:
-            return f"(({args[0]}) ** ({args[1]}) if np.ndim({args[0]}) == 0 else np.linalg.matrix_power({args[0]}, int({args[1]})))"
+            return f"(({args[0]}) ** ({args[1]}) if np.ndim({args[0]}) == 0 else np.linalg.matrix_power({args[0]}, {args[1]}))"
         if name == "all" and args:
-            axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            axis = f"({args[1]} - 1)" if len(args) > 1 else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             return f"np.all({args[0]}, axis={axis}, keepdims=True)"
         if name == "max" and len(args) == 1:
             axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             return f"np.max({args[0]}, axis={axis}, keepdims=True)"
+        if name == "max" and len(args) == 2:
+            return f"np.maximum({args[0]}, {args[1]})"
         if name == "size" and args:
             if len(args) == 1:
-                return f"np.shape({args[0]})"
+                return f"((1, 1) if np.ndim({args[0]}) == 0 else np.shape({args[0]}))"
             return f"(np.shape({args[0]})[{args[1]} - 1] if {args[1]} <= np.ndim({args[0]}) else 1)"
         if name == "randn":
-            return f"np.random.randn({joined})"
+            if len(args) == 1:
+                return f"(np.random.standard_normal(tuple(int(v) for v in np.asarray({args[0]}).ravel())) if np.ndim({args[0]}) > 0 else np.random.standard_normal((int({args[0]}), int({args[0]}))))"
+            return f"np.random.standard_normal(({', '.join(args)}))"
         if name in {"clear", "clc"}:
             return "None"
         target = _FUNCTIONS.get(name)
@@ -324,7 +328,7 @@ class PythonGenerator:
             start = self._expr(expression.start)
             end = self._expr(expression.end)
             step = self._expr(expression.step) if expression.step is not None else "1"
-            return f"np.arange({start}, {end} + ({step}) * 0.5, {step}).reshape(1, -1)"
+            return f"({start} + ({step}) * np.arange(max(0, int(np.floor((({end}) - ({start})) / ({step}) + 1e-12)) + 1), dtype=float)).reshape(1, -1)"
         if isinstance(expression, ColonExpression):
             raise ValueError("Standalone colon indexing is not supported by this code-generation slice.")
         if isinstance(expression, UnaryExpression):
