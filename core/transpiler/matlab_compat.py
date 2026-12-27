@@ -469,8 +469,9 @@ def fprintf(format_string, *values):
     fmt = string(format_string)
     escapes = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", "\\": "\\"}
     fmt = re.sub(r"\\([ntrbfv\\])", lambda match: escapes[match.group(1)], fmt)
-    fmt = fmt.replace("%%", "%")
+    fmt = fmt.replace("%%", "\\x00")
     if not values:
+        fmt = fmt.replace("\\x00", "%")
         print(fmt, end="")
         return len(fmt)
     # MATLAB cycles the format specification over column-major input values.
@@ -481,6 +482,7 @@ def fprintf(format_string, *values):
     pattern = r"%(?:[-+0 #]*\d*(?:\.\d+)?)?[diuoxXfFeEgGcs]"
     matches = list(re.finditer(pattern, fmt))
     if not matches:
+        fmt = fmt.replace("\\x00", "%")
         print(fmt, end="")
         return len(fmt)
     output = []
@@ -509,7 +511,7 @@ def fprintf(format_string, *values):
             output.append(fmt[cursor:])
             cursor = 0
     output.append(fmt[cursor:])
-    rendered = "".join(output)
+    rendered = "".join(output).replace("\\x00", "%")
     print(rendered, end="")
     return len(rendered)
 
