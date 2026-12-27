@@ -223,7 +223,7 @@ class PythonGenerator:
         if name == "length" and args:
             return f"(max(np.shape({args[0]})) if np.ndim({args[0]}) else 1)"
         if name == "nextpow2" and args:
-            return f"(0 if abs(float({args[0]})) <= 1 else int(np.ceil(np.log2(abs(float({args[0]))))))"
+            return f"(0 if abs(float({args[0]})) <= 1 else int(np.ceil(np.log2(abs(float({args[0]}))))) )"
         if name == "ctranspose" and args:
             return f"np.conjugate(np.asarray({args[0]})).T"
         if name == "transpose" and args:
