@@ -379,6 +379,27 @@ class SemanticAnalyzer:
                     self._indexes.append(IndexResolution(expression))
                 elif name in FUNCTION_MAPPINGS:
                     mapping = FUNCTION_MAPPINGS[name]
+                    argument_count = len(expression.arguments)
+                    invalid_arity = (
+                        name in {"bilinear", "tf2zp"} and argument_count != (3 if name == "bilinear" else 2)
+                        or name == "butter" and not 2 <= argument_count <= 4
+                        or name == "freqz" and not 2 <= argument_count <= 4
+                        or name in {"fft", "ifft"} and not 1 <= argument_count <= 2
+                        or name == "filter" and argument_count != 3
+                        or name == "impz" and not 2 <= argument_count <= 3
+                        or name == "max" and not 1 <= argument_count <= 2
+                        or name == "size" and not 1 <= argument_count <= 2
+                        or name == "all" and argument_count != 1
+                        or name in {"plot", "stem"} and argument_count < 1
+                    )
+                    if invalid_arity:
+                        self._diagnostic(
+                            "UNSUPPORTED_FUNCTION_ARITY",
+                            f"MATLAB function '{name}' does not support {argument_count} argument(s) in the native subset.",
+                            expression.location,
+                            severity=DiagnosticSeverity.ERROR,
+                            category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                        )
                     self._references.append(
                         ReferenceResolution(
                             expression, ReferenceKind.FUNCTION_CALL, mapping
