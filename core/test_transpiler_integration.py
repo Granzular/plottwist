@@ -15,7 +15,7 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertEqual(result["stage"], "complete")
         self.assertNotIn("core.transpiler", result["python_code"])
         self.assertNotIn("_mt.", result["python_code"])
-        self.assertIn("import numpy as np", result["python_code"])
+        self.assertNotIn("import numpy", result["python_code"])
         self.assertEqual(result["figures"], [])
 
     def test_indexing_and_colon_adaptations_are_not_user_warnings(self):
@@ -51,11 +51,11 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
 
         self.assertTrue(result["success"], result["error"])
         code = result["python_code"]
-        self.assertIn("import matplotlib.pyplot as plt", code)
-        self.assertIn("plt.plot(", code)
-        self.assertIn("plt.xlabel(str('Time (s)'))", code)
-        self.assertIn("plt.ylabel(str('Amplitude'))", code)
-        self.assertIn("plt.grid(True)", code)
+        self.assertIn("import matplotlib.pyplot as _pt_pyplot", code)
+        self.assertIn("_pt_pyplot.plot(", code)
+        self.assertIn("_pt_pyplot.xlabel(str('Time (s)'))", code)
+        self.assertIn("_pt_pyplot.ylabel(str('Amplitude'))", code)
+        self.assertIn("_pt_pyplot.grid(True)", code)
         self.assertNotIn("_mt.", code)
         self.assertNotIn("core.transpiler", code)
         self.assertNotIn("_pt_compat_plot", code)
@@ -76,7 +76,7 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
 
         self.assertTrue(result["success"], result["error"])
         code = result["python_code"]
-        self.assertIn("_pt_compat__rng = np.random.RandomState()", code)
+        self.assertIn("_pt_compat__rng = _pt_numpy.random.RandomState()", code)
         self.assertIn("def _pt_compat_rng(", code)
         self.assertIn("def _pt_compat_randn(", code)
         self.assertNotIn("_mt.", code)
@@ -87,6 +87,45 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertTrue(result["success"], result["error"])
         self.assertIn("Value: 7", result["stdout"])
         self.assertNotIn("core.transpiler", result["python_code"])
+
+
+    def test_bare_figure_and_one_argument_plot_execute(self):
+        result = run_matlab(
+            "figure; plot([1 2 3]); stem([3 2 1]);",
+            engine="native",
+        )
+        self.assertTrue(result["success"], result["error"])
+        self.assertEqual(len(result["figures"]), 1)
+        self.assertNotIn("_mt.", result["python_code"])
+
+    def test_generated_names_do_not_collide_with_matlab_variables(self):
+        result = run_matlab(
+            "np = 5; signal = [1 0 0]; plt = 2; "
+            "_pt_compat_fft = 7; y = sin(1); z = fft(signal);",
+            engine="native",
+        )
+        self.assertTrue(result["success"], result["error"])
+        self.assertIn("import numpy as _pt_numpy", result["python_code"])
+        self.assertIn("from scipy import signal as _pt_signal", result["python_code"])
+        self.assertNotIn("import numpy as np", result["python_code"])
+        self.assertNotIn("from scipy import signal\\n", result["python_code"])
+        self.assertIn("_pt_compat__fft", result["python_code"])
+
+    def test_clear_command_removes_named_variables(self):
+        result = run_matlab(
+            "x = 1; clear x; y = 2;",
+            engine="native",
+        )
+        self.assertTrue(result["success"], result["error"])
+        self.assertNotIn("globals()", result["python_code"])
+        self.assertIn("del x", result["python_code"])
+
+    def test_function_files_have_explicit_unsupported_diagnostic(self):
+        result = translate_matlab_native(
+            "function y = f(x)\\ny = x + 1;\\nend"
+        )
+        self.assertFalse(result["success"])
+        self.assertIn("function files are not supported", result["error"].lower())
 
     def test_unknown_engine_is_rejected(self):
         result = run_matlab("x = 1;", engine="other")
