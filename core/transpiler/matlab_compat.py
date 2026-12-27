@@ -478,7 +478,10 @@ def fprintf(format_string, *values):
     flattened = []
     for value in values:
         array = np.asarray(value)
-        flattened.extend(array.ravel(order="F").tolist() if array.ndim else [array.item()])
+        if array.dtype.kind in {"U", "S"}:
+            flattened.append(string(value))
+        else:
+            flattened.extend(array.ravel(order="F").tolist() if array.ndim else [array.item()])
     pattern = r"%(?:[-+0 #]*\d*(?:\.\d+)?)?[diuoxXfFeEgGcs]"
     matches = list(re.finditer(pattern, fmt))
     if not matches:
