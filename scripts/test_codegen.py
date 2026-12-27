@@ -191,6 +191,8 @@ power_of_two = nextpow2(9);
 column_maximum = max(A);
 all_true = all([1 1 1]);
 label = string(5);
+[bd, ad] = bilinear([1 1], [1 2 1], 1000);
+fprintf('native=%d', 5);
 """
     native_code, _ = compile_source(native_source)
     native_namespace = {}
@@ -208,6 +210,8 @@ label = string(5);
     assert np.array_equal(native_namespace["column_maximum"], [[3, 5]])
     assert bool(np.asarray(native_namespace["all_true"]).item())
     assert native_namespace["label"] == "5"
+    assert np.isfinite(native_namespace["bd"]).all()
+    assert np.isfinite(native_namespace["ad"]).all()
     assert "_pt_compat_" not in native_code and "_mt." not in native_code
     print("PASS: native matrix, dimension, reduction, transpose and RNG lowering")
 
