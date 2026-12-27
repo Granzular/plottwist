@@ -35,14 +35,14 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
 
     def test_plottwist_imports_are_not_allowed_in_generated_python(self):
         compatibility_source = ast.parse(
-            "from core.transpiler import matlab_compat as _mt\\n"
-            "x = _mt.length([1, 2])\\n"
+            "from core.transpiler import matlab_compat as _mt\n"
+            "x = _mt.length([1, 2])\n"
         )
-        application_source = ast.parse("from core.accounts import User\\n")
+        application_source = ast.parse("from core.accounts import User\n")
         self.assertIn("not allowed", _check_source(compatibility_source))
         self.assertIn("not allowed", _check_source(application_source))
 
-    def test_plotting_wrappers_are_rewritten_to_matplotlib(self):
+    def test_plotting_calls_are_lowered_to_matplotlib(self):
         result = run_matlab(
             "t = 0:0.1:1; x = sin(2*pi*t); plot(t, x); "
             "xlabel('Time (s)'); ylabel('Amplitude'); grid('on');",
@@ -53,32 +53,33 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         code = result["python_code"]
         self.assertIn("import matplotlib.pyplot as plt", code)
         self.assertIn("plt.plot(", code)
-        self.assertIn("plt.xlabel(str('Time (s)'))", code)
-        self.assertIn("plt.ylabel(str('Amplitude'))", code)
-        self.assertIn("plt.grid(True)", code)
+        self.assertIn("plt.xlabel('Time (s)')", code)
+        self.assertIn("plt.ylabel('Amplitude')", code)
+        self.assertIn("plt.grid(", code)
         self.assertNotIn("_mt.", code)
         self.assertNotIn("core.transpiler", code)
         self.assertNotIn("_pt_compat_plot", code)
         self.assertEqual(len(result["figures"]), 1)
 
-    def test_compatibility_dependency_closure_is_included_and_executes(self):
+    def test_dsp_calls_generate_native_numpy_and_scipy(self):
         result = run_matlab("x = [1 2 3]; y = fft(x);", engine="native")
 
         self.assertTrue(result["success"], result["error"])
         code = result["python_code"]
-        self.assertIn("def _pt_compat_fft(", code)
-        self.assertIn("def _pt_compat__first_nonsingleton_axis(", code)
+        self.assertIn("np.fft.fft(", code)
+        self.assertIn("axis=next(", code)
+        self.assertNotIn("_pt_compat_", code)
         self.assertNotIn("_mt.", code)
         self.assertNotIn("core.transpiler", code)
 
-    def test_module_state_dependencies_are_included(self):
+    def test_rng_and_randn_generate_native_numpy_calls(self):
         result = run_matlab("rng(42); x = randn(2, 2);", engine="native")
 
         self.assertTrue(result["success"], result["error"])
         code = result["python_code"]
-        self.assertIn("_pt_compat__rng = np.random.RandomState()", code)
-        self.assertIn("def _pt_compat_rng(", code)
-        self.assertIn("def _pt_compat_randn(", code)
+        self.assertIn("np.random.seed(42)", code)
+        self.assertIn("np.random.standard_normal((2, 2))", code)
+        self.assertNotIn("_pt_compat_", code)
         self.assertNotIn("_mt.", code)
 
     def test_fprintf_helper_runs_with_its_standard_library_dependency(self):
