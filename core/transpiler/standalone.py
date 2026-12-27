@@ -13,13 +13,14 @@ from pathlib import Path
 _COMPAT_SOURCE = Path(__file__).with_name("matlab_compat.py")
 
 class _CompatibilityTransformer(ast.NodeTransformer):
-    def __init__(self):
+    def __init__(self, aliases):
+        self.aliases = aliases
         self.needs_pyplot = False
 
     @staticmethod
     def _attribute(name):
         return ast.Attribute(
-            value=ast.Name(id="plt", ctx=ast.Load()),
+            value=ast.Name(id=self.aliases["plt"], ctx=ast.Load()),
             attr=name,
             ctx=ast.Load(),
         )
@@ -51,7 +52,7 @@ class _CompatibilityTransformer(ast.NodeTransformer):
                     func=ast.Attribute(
                         value=ast.Call(
                             func=ast.Attribute(
-                                value=ast.Name(id="np", ctx=ast.Load()),
+                                value=ast.Name(id=self.aliases["np"], ctx=ast.Load()),
                                 attr="asarray",
                                 ctx=ast.Load(),
                             ),
@@ -143,6 +144,18 @@ class _RenameCompatibilityNames(ast.NodeTransformer):
         node.names = [self.names.get(name, name) for name in node.names]
         return node
 
+    def visit_Import(self, node):
+        for alias in node.names:
+            if alias.asname:
+                alias.asname = self.names.get(alias.asname, alias.asname)
+        return node
+
+    def visit_ImportFrom(self, node):
+        for alias in node.names:
+            if alias.asname:
+                alias.asname = self.names.get(alias.asname, alias.asname)
+        return node
+
 
 def _target_names(node):
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -226,10 +239,26 @@ def _collect_helpers(tree, compat_source):
     return ordered
 
 
-def make_standalone(source: str, *, compat_source: str | None = None) -> str:
-    """Rewrite native wrappers and include only the required compatibility code."""
+def make_standalone(
+    source: str,
+    *,
+    compat_source: str | None = None,
+    dependency_aliases: dict[str, str] | None = None,
+) -> str:
+    """Rewrite native wrappers and include only required standalone dependencies."""
     tree = ast.parse(source)
-    transformer = _CompatibilityTransformer()
+    source_names = {
+        node.id for node in ast.walk(tree) if isinstance(node, ast.Name)
+    }
+    aliases = dict(dependency_aliases or {})
+    for dependency, base in (("np", "_pt_numpy"), ("signal", "_pt_signal"), ("plt", "_pt_pyplot")):
+        if dependency not in aliases:
+            alias = base
+            while alias in source_names:
+                alias += "_"
+            aliases[dependency] = alias
+            source_names.add(alias)
+    transformer = _CompatibilityTransformer(aliases)
     tree = transformer.visit(tree)
     ast.fix_missing_locations(tree)
 
@@ -239,23 +268,43 @@ def make_standalone(source: str, *, compat_source: str | None = None) -> str:
     )
     helper_nodes = _collect_helpers(tree, compatibility_source)
 
-    # Prefix copied names to avoid collisions with variables in the translated
-    # script. The same rename is applied to calls, global declarations and state.
+    # Allocate helper names outside every identifier already used by the script.
     helper_names = set()
     for node in helper_nodes:
         helper_names.update(_target_names(node))
-    renamed = {name: f"_pt_compat_{name}" for name in helper_names}
+    helper_prefix = "_pt_compat_"
+    while any(helper_prefix + name in source_names for name in helper_names):
+        helper_prefix += "_"
+    renamed = {name: f"{helper_prefix}{name}" for name in helper_names}
     if renamed:
         tree = _ResolveCompatibilityCalls(renamed).visit(tree)
-        helper_nodes = [_RenameCompatibilityNames(renamed).visit(node) for node in helper_nodes]
-        ast.fix_missing_locations(tree)
-        for node in helper_nodes:
-            ast.fix_missing_locations(node)
+    helper_renames = {**renamed, **aliases}
+    if helper_renames:
+        helper_nodes = [
+            _RenameCompatibilityNames(helper_renames).visit(node)
+            for node in helper_nodes
+        ]
+    ast.fix_missing_locations(tree)
+    for node in helper_nodes:
+        ast.fix_missing_locations(node)
 
     body = ast.unparse(tree)
-    sections = ["import numpy as np", "from scipy import signal"]
-    if transformer.needs_pyplot:
-        sections.append("import matplotlib.pyplot as plt")
+    loaded_names = {
+        node.id for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
+    }
+    for node in helper_nodes:
+        loaded_names.update(
+            item.id for item in ast.walk(node)
+            if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Load)
+        )
+    sections = []
+    if aliases["np"] in loaded_names:
+        sections.append(f"import numpy as {aliases['np']}")
+    if aliases["signal"] in loaded_names:
+        sections.append(f"from scipy import signal as {aliases['signal']}")
+    if transformer.needs_pyplot or aliases["plt"] in loaded_names:
+        sections.append(f"import matplotlib.pyplot as {aliases['plt']}")
     if helper_nodes:
         sections.append("\n\n".join(ast.unparse(node) for node in helper_nodes))
     sections.append(body)
