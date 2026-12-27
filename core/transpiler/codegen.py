@@ -90,6 +90,17 @@ class PythonGenerator:
             self._dependency_aliases[dependency] = alias
         self._numpy_alias = self._dependency_aliases["np"]
         self._script_symbols = analysis.symbols
+        self._char_symbols = set()
+        for statement in analysis.script.statements:
+            if (
+                isinstance(statement, Assignment)
+                and isinstance(statement.value, Literal)
+                and statement.value.kind == "char_array"
+            ):
+                self._char_symbols.update(
+                    target.value for target in statement.targets
+                    if isinstance(target, Name)
+                )
         try:
             body = self._statements(analysis.script.statements)
         except (ValueError, TypeError, SyntaxError) as exc:
@@ -359,6 +370,12 @@ class PythonGenerator:
                 )
                 if text_argument and isinstance(argument, Literal) and argument.kind == "char_array":
                     rendered_arguments.append(repr(self._literal_value(argument)))
+                elif (
+                    name == "close" and position == 0
+                    and isinstance(argument, Name)
+                    and argument.value in self._char_symbols
+                ):
+                    rendered_arguments.append(f"_mt.string({self._expr(argument)})")
                 else:
                     rendered_arguments.append(self._expr(argument))
             return f"{target}(" + ", ".join(rendered_arguments) + ")"
