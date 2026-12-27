@@ -259,7 +259,7 @@ z = tf2zp([1, 0], [1, -0.5]);
         raise AssertionError("Matrix-valued subscripts must be rejected.")
 
     # MATLAB constants, escaped quotes, char arrays and contextual end.
-    literals_code, _ = compile_source("""
+    literals_code, _ = compile_source('''
 truth = true;
 falsehood = false;
 missing = NaN;
@@ -269,7 +269,7 @@ double_escaped = "say ""hi""";
 chars = ['ab'; 'cd'];
 x = [10 20 30 40];
 last = x(end*1);
-""")
+''')
     literals_namespace = {}
     exec(compile(literals_code, "<matlab-literals>", "exec"), literals_namespace)
     assert literals_namespace["truth"] is True
