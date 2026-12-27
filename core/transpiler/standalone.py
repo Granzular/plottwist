@@ -12,11 +12,6 @@ from pathlib import Path
 
 _COMPAT_SOURCE = Path(__file__).with_name("matlab_compat.py")
 
-# These wrappers only adapt call syntax/arguments. Keep transformations narrow:
-# calls with additional MATLAB graphics properties retain their tested helper.
-_DIRECT_PLOTTING = {"plot", "stem", "title", "xlabel", "ylabel", "grid", "figure", "close"}
-
-
 class _CompatibilityTransformer(ast.NodeTransformer):
     def __init__(self):
         self.needs_pyplot = False
@@ -128,6 +123,18 @@ class _RenameCompatibilityNames(ast.NodeTransformer):
             node.id = self.names[node.id]
         return node
 
+    def visit_FunctionDef(self, node):
+        node.name = self.names.get(node.name, node.name)
+        return self.generic_visit(node)
+
+    def visit_AsyncFunctionDef(self, node):
+        node.name = self.names.get(node.name, node.name)
+        return self.generic_visit(node)
+
+    def visit_ClassDef(self, node):
+        node.name = self.names.get(node.name, node.name)
+        return self.generic_visit(node)
+
     def visit_Global(self, node):
         node.names = [self.names.get(name, name) for name in node.names]
         return node
@@ -224,7 +231,6 @@ def make_standalone(source: str, *, compat_source: str | None = None) -> str:
     renamed = {name: f"_pt_compat_{name}" for name in helper_names}
     if renamed:
         tree = _ResolveCompatibilityCalls(renamed).visit(tree)
-        tree = _RenameCompatibilityNames(renamed).visit(tree)
         helper_nodes = [_RenameCompatibilityNames(renamed).visit(node) for node in helper_nodes]
         ast.fix_missing_locations(tree)
         for node in helper_nodes:
