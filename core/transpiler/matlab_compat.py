@@ -499,14 +499,6 @@ def fprintf(format_string, *values):
     return len(rendered)
 
 
-def close(*args):
-    import matplotlib.pyplot as plt
-    if not args or str(args[0]).lower() == "all":
-        plt.close("all")
-    else:
-        plt.close(args[0])
-
-
 def figure(*args, **kwargs):
     import matplotlib.pyplot as plt
     name = kwargs.get("Name")
@@ -593,11 +585,6 @@ def stem(x, *args):
     return plt.stem(np.asarray(x).squeeze(), np.asarray(y).squeeze(), **_plot_kwargs(properties))
 
 
-def grid(state="on"):
-    import matplotlib.pyplot as plt
-    plt.grid(str(state).lower() not in {"off", "false", "0"})
-
-
 def title(value, *args):
     import matplotlib.pyplot as plt
     return plt.title(str(value), **_plot_kwargs(args))
@@ -624,14 +611,6 @@ def xline(value, *args):
         low, high = axis.get_ylim()
         axis.text(float(value), high, label, rotation=90, va="top", ha="right")
     return line
-
-
-def xlim(limits):
-    import matplotlib.pyplot as plt
-    values = np.asarray(limits).ravel()
-    if values.size != 2:
-        raise ValueError("MATLAB xlim expects a two-element limits vector.")
-    return plt.xlim(float(values[0]), float(values[1]))
 
 
 def zplane(numerator, denominator):
