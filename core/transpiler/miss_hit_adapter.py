@@ -177,9 +177,8 @@ class MissHitAdapter:
             children = tuple(_iter_ast_children(node))
             if children:
                 expression = self._expression(children[0])
-                if isinstance(expression, Name) and expression.value in {"clear", "clc"}:
-                    # Zero-argument MATLAB workspace/command-window commands
-                    # can appear as naked identifiers terminated by semicolons.
+                if isinstance(expression, Name) and expression.value in {"clear", "clc", "figure"}:
+                    # MATLAB command-form commands can appear as naked identifiers.
                     expression = CommandCallExpression(expression.value, (), location)
                 return ExpressionStatement(expression, location)
             return self._unsupported(node, expression=False)
