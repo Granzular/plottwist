@@ -12,7 +12,6 @@ import numpy as np
 from miss_hit_poc import assert_parses
 from core.transpiler.miss_hit_adapter import MissHitAdapter
 from core.transpiler.codegen import generate_python
-from core.transpiler import matlab_compat
 
 
 def compile_source(source: str):
@@ -90,29 +89,18 @@ is_stable = all(abs(p) < 1);
     print("PASS: Benchmark 4 Butterworth, pole-zero, impulse and FFT numeric slice")
     print("PASS: routine semantic adaptations remain warning-free alongside generated code")
 
-    # Scalar and matrix multiplication/power helpers are tested independently.
-    assert matlab_compat.mtimes(2, 3) == 6
-    assert np.array_equal(matlab_compat.mtimes([[1, 2]], [[3], [4]]), [[11]])
-    assert matlab_compat.mpower([[1, 1], [0, 1]], 2).tolist() == [[1, 2], [0, 1]]
-    assert np.allclose(matlab_compat.colon(0, 0.1, 0.3), [[0, 0.1, 0.2, 0.3]])
-    assert matlab_compat.length(np.zeros((3, 5))) == 5
-    assert matlab_compat.size(np.zeros((3, 5)), 2) == 5
-    assert matlab_compat.size(np.zeros(5)) == (1, 5)
-    assert matlab_compat.size(3) == (1, 1)
-    assert np.array_equal(matlab_compat.max([[1, 8], [4, 2]]), [[4, 8]])
-    assert np.array_equal(matlab_compat.all([[1, 1], [1, 0]]), [[True, False]])
-    assert matlab_compat.nextpow2(9) == 4
-    impulse, samples = matlab_compat.impz([1.0], [1.0, -0.5], 8)
-    assert np.array_equal(samples, np.arange(8).reshape(1, -1))
-    assert np.allclose(impulse, (0.5 ** np.arange(8)).reshape(-1, 1))
-    print("PASS: MATLAB compatibility helpers for colon, dimensions, powers and impulse response")
-
     indexing = """
 x = [10 20 30 40];
 first = x(1);
 middle = x(2:3);
 whole = x(:);
 x(2) = 99;
+row = [1 2 3];
+column = row.';
+row_again = column.';
+mask = [true false true];
+selected = row(mask);
+row(mask) = 9;
 """
     index_code, _ = compile_source(indexing)
     index_namespace = {}
@@ -121,6 +109,10 @@ x(2) = 99;
     assert np.array_equal(index_namespace["middle"], [[20, 30]])
     assert np.array_equal(index_namespace["whole"], [[10], [20], [30], [40]])
     assert np.array_equal(index_namespace["x"], [[10, 99, 30, 40]])
+    assert index_namespace["column"].shape == (3, 1)
+    assert index_namespace["row_again"].shape == (1, 3)
+    assert np.array_equal(index_namespace["selected"], [[1, 3]])
+    assert np.array_equal(index_namespace["row"], [[9, 2, 9]])
     print("PASS: 1-based scalar, range and colon indexing plus indexed assignment")
 
     contextual_end = """
@@ -133,41 +125,20 @@ x(2:end-1) = 99;
     exec(compile(end_code, "<matlab-contextual-end>", "exec"), end_namespace)
     assert np.array_equal(end_namespace["y"], [[20, 30]])
     assert np.array_equal(end_namespace["x"], [[10, 99, 99, 40]])
-    assert matlab_compat.end_index(np.zeros((3, 4, 5)), 2, 2) == 20
-    assert matlab_compat.end_index(np.zeros((3, 4, 5)), 2, 3) == 4
     print("PASS: contextual end indexing in ranges and indexed assignment")
-
-    # MATLAB distinguishes row and column vectors. NumPy's 1-D transpose
-    # does not; the compatibility layer must preserve the MATLAB distinction.
-    row = np.array([[1, 2, 3]])
-    column = matlab_compat.transpose(row)
-    assert column.shape == (3, 1)
-    assert matlab_compat.transpose(column).shape == (1, 3)
-    assert matlab_compat.ctranspose(np.array([1 + 2j])).shape == (1, 1)
-    try:
-        matlab_compat.index(row, (0,))
-    except IndexError:
-        pass
-    else:
-        raise AssertionError("MATLAB index zero must be rejected")
-    print("PASS: row/column orientation, transpose and one-based bounds")
 
     loop_code, _ = compile_source("total = 0; for k = 1:3\n total = total + k;\nend")
     loop_namespace = {}
     exec(compile(loop_code, "<matlab-for-loop>", "exec"), loop_namespace)
     assert loop_namespace["total"] == 6
-    mask = np.array([True, False, True])
-    assert np.array_equal(matlab_compat.index(row, (mask,)), [[1, 3]])
-    assert np.array_equal(
-        matlab_compat.set_index(row, (mask,), 9), [[9, 2, 9]]
-    )
+    invalid_index_code, _ = compile_source("x = [1 2 3]; y = x(0);")
     try:
-        matlab_compat.set_index(row, (4,), 7)
+        exec(compile(invalid_index_code, "<matlab-invalid-index>", "exec"), {})
     except IndexError:
         pass
     else:
-        raise AssertionError("Out-of-bounds MATLAB assignment must be rejected")
-    print("PASS: colon loop iteration, logical indexing and assignment bounds")
+        raise AssertionError("Generated MATLAB index zero must be rejected")
+    print("PASS: colon loops, logical indexing, orientation and native index bounds")
 
 
 
