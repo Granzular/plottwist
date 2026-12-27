@@ -230,6 +230,13 @@ z = tf2zp([1, 0], [1, -0.5]);
         matlab_compat.set_index(matrix, (slice(None), 1), np.empty((0, 0))),
         [[2], [4]],
     )
+    assert np.array_equal(
+        matlab_compat.set_index(matrix, (1, slice(None)), [[9, 8]]),
+        [[9, 8], [3, 4]],
+    )
+    assert matlab_compat.set_index(
+        matrix, (np.array([[1], [2]]), slice(None)), np.empty((0, 0))
+    ).shape == (0, 2)
     try:
         matlab_compat.set_index(matrix, (slice(None), 1), np.array([[9, 8]]))
     except ValueError:
