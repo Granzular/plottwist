@@ -82,6 +82,15 @@ class PythonGenerator:
             )
         self._references = {id(item.expression): item for item in analysis.references}
         self._operators = {id(item.expression): item.mapping for item in analysis.operators}
+        used_names = set(analysis.symbols)
+        self._dependency_aliases = {}
+        for dependency, base in (("np", "_pt_numpy"), ("signal", "_pt_signal"), ("plt", "_pt_pyplot")):
+            alias = base
+            while alias in used_names:
+                alias += "_"
+            used_names.add(alias)
+            self._dependency_aliases[dependency] = alias
+        self._numpy_alias = self._dependency_aliases["np"]
         try:
             body = self._statements(analysis.script.statements)
         except (ValueError, TypeError, SyntaxError) as exc:
@@ -93,7 +102,7 @@ class PythonGenerator:
             )
         code = "\n".join(body) + "\n"
         try:
-            code = make_standalone(code)
+            code = make_standalone(code, dependency_aliases=self._dependency_aliases)
             ast.parse(code)
         except (SyntaxError, TypeError, ValueError) as exc:
             return CodeGenerationResult(
@@ -123,7 +132,11 @@ class PythonGenerator:
                     )
                 elif all(isinstance(target, Name) for target in statement.targets):
                     lhs = ", ".join(target.value for target in statement.targets)
-                    output.append(f"{pad}{lhs} = {self._expr(statement.value)}")
+                    rhs = self._expr(statement.value)
+                    resolution = self._references.get(id(statement.value)) if isinstance(statement.value, ReferenceExpression) else None
+                    if resolution and resolution.function and resolution.function.returns_multiple_values:
+                        rhs = f"({rhs})[:{len(statement.targets)}]"
+                    output.append(f"{pad}{lhs} = {rhs}")
                 else:
                     raise ValueError("This indexed/destructuring assignment form is not supported.")
             elif isinstance(statement, ExpressionStatement):
@@ -141,7 +154,7 @@ class PythonGenerator:
             elif isinstance(statement, ForStatement):
                 if not isinstance(statement.iterable, RangeExpression):
                     raise ValueError("Only MATLAB colon ranges are supported as for-loop iterables.")
-                output.append(f"{pad}for {statement.variable.value} in np.asarray({self._expr(statement.iterable)}).flat:")
+                output.append(f"{pad}for {statement.variable.value} in {self._numpy_alias}.asarray({self._expr(statement.iterable)}).flat:")
                 nested = self._statements(statement.body, indent + 1)
                 output.extend(nested or [pad + "    pass"])
             elif isinstance(statement, UnsupportedStatement):
@@ -192,9 +205,9 @@ class PythonGenerator:
             if mapping.reverse_operands:
                 return f"({right} {mapping.python_operator} {left})"
             if mapping.meaning == "elementwise_logical_and":
-                return f"np.logical_and({left}, {right})"
+                return f"{self._numpy_alias}.logical_and({left}, {right})"
             if mapping.meaning == "elementwise_logical_or":
-                return f"np.logical_or({left}, {right})"
+                return f"{self._numpy_alias}.logical_or({left}, {right})"
             return f"({left} {mapping.python_operator} {right})"
         if isinstance(expression, UnaryExpression):
             mapping = self._operators.get(id(expression))
@@ -202,33 +215,64 @@ class PythonGenerator:
                 raise ValueError(f"Unresolved index unary operator: {expression.operator}")
             operand = self._index_expr(expression.operand, base, position, count)
             if mapping.meaning == "logical_not":
-                return f"np.logical_not({operand})"
+                return f"{self._numpy_alias}.logical_not({operand})"
             return f"({mapping.python_operator}{operand})"
         return self._expr(expression)
 
     def _expr(self, expression: Expression) -> str:
         if isinstance(expression, Name):
-            constants = {"pi": "np.pi", "eps": "np.finfo(float).eps"}
+            constants = {
+                "pi": f"{self._numpy_alias}.pi",
+                "eps": f"{self._numpy_alias}.finfo(float).eps",
+                "true": "True",
+                "false": "False",
+                "NaN": f"{self._numpy_alias}.nan",
+                "Inf": f"{self._numpy_alias}.inf",
+            }
+            if expression.value == "end":
+                raise ValueError("MATLAB 'end' is only valid inside an indexing expression.")
             return constants.get(expression.value, expression.value)
         if isinstance(expression, Literal):
+            if expression.kind in {"char_array", "string"}:
+                raw = expression.raw
+                try:
+                    parsed = ast.literal_eval(raw)
+                except (ValueError, SyntaxError):
+                    parsed = raw
+                if isinstance(parsed, str):
+                    value = parsed
+                elif len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in {"'", '"'}:
+                    value = raw[1:-1].replace(raw[0] * 2, raw[0])
+                else:
+                    value = str(parsed)
+                if expression.kind == "char_array":
+                    return f"{self._numpy_alias}.array(list({value!r}), ndmin=2)"
+                return repr(value)
             try:
                 value = ast.literal_eval(expression.raw)
             except (ValueError, SyntaxError):
                 if expression.kind == "number":
                     raise ValueError(f"Invalid MATLAB numeric literal: {expression.raw}")
-                if expression.kind in {"char_array", "string"}:
-                    # MISS_HIT token text is not consistently quote-preserving
-                    # for command-form string arguments (for example: clear all).
-                    return repr(expression.raw)
                 raise ValueError(f"Unsupported MATLAB literal: {expression.raw}")
             return repr(value)
         if isinstance(expression, MatrixExpression):
-            rows = ["[" + ", ".join(self._expr(item) for item in row) + "]" for row in expression.rows]
-            if not rows:
-                return "np.empty((0, 0))"
-            if len(rows) == 1:
-                return "np.array(" + rows[0] + ", ndmin=2)"
-            return "np.array([" + ", ".join(rows) + "], ndmin=2)"
+            if not expression.rows:
+                return f"{self._numpy_alias}.empty((0, 0))"
+            row_expressions = []
+            for row in expression.rows:
+                if not row:
+                    raise ValueError("Empty rows inside MATLAB matrix construction are unsupported.")
+                values = ", ".join(
+                    f"{self._numpy_alias}.atleast_2d({self._expr(item)})"
+                    for item in row
+                )
+                row_expressions.append(
+                    f"{self._numpy_alias}.concatenate([{values}], axis=1)"
+                    if len(row) > 1 else f"{self._numpy_alias}.atleast_2d({self._expr(row[0])})"
+                )
+            if len(row_expressions) == 1:
+                return row_expressions[0]
+            return f"{self._numpy_alias}.concatenate([{', '.join(row_expressions)}], axis=0)"
         if isinstance(expression, RangeExpression):
             start = self._expr(expression.start)
             end = self._expr(expression.end)
@@ -246,7 +290,7 @@ class PythonGenerator:
             if mapping.meaning == "nonconjugate_transpose":
                 return f"_mt.transpose({operand})"
             if mapping.meaning == "logical_not":
-                return f"np.logical_not({operand})"
+                return f"{self._numpy_alias}.logical_not({operand})"
             return f"({mapping.python_operator}{operand})"
         if isinstance(expression, BinaryExpression):
             mapping = self._operators.get(id(expression))
@@ -264,9 +308,9 @@ class PythonGenerator:
             if mapping.reverse_operands:
                 return f"({right} {mapping.python_operator} {left})"
             if mapping.meaning == "elementwise_logical_and":
-                return f"np.logical_and({left}, {right})"
+                return f"{self._numpy_alias}.logical_and({left}, {right})"
             if mapping.meaning == "elementwise_logical_or":
-                return f"np.logical_or({left}, {right})"
+                return f"{self._numpy_alias}.logical_or({left}, {right})"
             if mapping.meaning == "short_circuit_and":
                 return f"(bool({left}) and bool({right}))"
             if mapping.meaning == "short_circuit_or":
@@ -290,11 +334,13 @@ class PythonGenerator:
             target = _FUNCTIONS.get(name)
             if target is None:
                 raise ValueError(f"Function '{name}' has no implemented code-generation mapping.")
+            target = target.replace("np.", self._numpy_alias + ".")
             return f"{target}(" + ", ".join(self._expr(arg) for arg in expression.arguments) + ")"
         if isinstance(expression, CommandCallExpression):
             target = _FUNCTIONS.get(expression.name)
             if target is None:
                 raise ValueError(f"Command-form function '{expression.name}' has no implemented mapping.")
+            target = target.replace("np.", self._numpy_alias + ".")
             return f"{target}(" + ", ".join(self._expr(arg) for arg in expression.arguments) + ")"
         if isinstance(expression, UnsupportedExpression):
             raise ValueError(f"Unsupported MATLAB expression: {expression.node_type}")
