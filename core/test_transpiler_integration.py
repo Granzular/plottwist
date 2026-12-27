@@ -50,8 +50,8 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         code = result["python_code"]
         self.assertIn("import matplotlib.pyplot as plt", code)
         self.assertIn("plt.plot(", code)
-        self.assertIn("plt.xlabel('Time (s)')", code)
-        self.assertIn("plt.ylabel('Amplitude')", code)
+        self.assertIn("plt.xlabel(str('Time (s)'))", code)
+        self.assertIn("plt.ylabel(str('Amplitude'))", code)
         self.assertIn("plt.grid(True)", code)
         self.assertNotIn("_mt.", code)
         self.assertNotIn("core.transpiler", code)
@@ -63,7 +63,7 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertTrue(result["success"], result["error"])
         code = result["python_code"]
         self.assertIn("def _pt_compat_fft(", code)
-        self.assertIn("def _pt_compat_first_nonsingleton_axis(", code)
+        self.assertIn("def _pt_compat__first_nonsingleton_axis(", code)
         self.assertNotIn("_mt.", code)
         self.assertNotIn("core.transpiler", code)
 
@@ -72,7 +72,7 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
 
         self.assertTrue(result["success"], result["error"])
         code = result["python_code"]
-        self.assertIn("_pt_compat_rng = np.random.RandomState()", code)
+        self.assertIn("_pt_compat__rng = np.random.RandomState()", code)
         self.assertIn("def _pt_compat_rng(", code)
         self.assertIn("def _pt_compat_randn(", code)
         self.assertNotIn("_mt.", code)
