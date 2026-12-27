@@ -28,7 +28,7 @@ class ExecutionPolicyStructureTests(SimpleTestCase):
     def test_compile_builtin_is_allowed(self):
         result = execute_python(
             'code = compile("answer = 42", "<generated>", "exec")\n'
-            'print(type(code).__name__)',
+            'print(type(code) is type((lambda: 0)))',
         )
         self.assertTrue(result["success"], result["error"])
         self.assertEqual(result["stdout"].strip(), "code")
