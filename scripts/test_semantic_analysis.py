@@ -92,11 +92,11 @@ Z = ifft(X);
     assert next(
         item.mapping.helper for item in analysis.operators
         if item.mapping.meaning == "matrix_multiplication"
-    ) == "core.transpiler.matlab_compat.mtimes"
+    ) == "numpy.matmul with scalar dispatch"
     assert next(
         item.mapping.helper for item in analysis.operators
         if item.mapping.meaning == "conjugate_transpose"
-    ) == "core.transpiler.matlab_compat.ctranspose"
+    ) == "numpy.conjugate plus transpose"
     assert FUNCTION_MAPPINGS["freqz"].python_target == "scipy.signal.freqz"
     assert set(FUNCTION_MAPPINGS) == set(_FUNCTIONS), (set(FUNCTION_MAPPINGS) - set(_FUNCTIONS), set(_FUNCTIONS) - set(FUNCTION_MAPPINGS))
 
