@@ -122,7 +122,7 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "fprintf": FunctionMapping("fprintf", "core.transpiler.matlab_compat.fprintf"),
     "string": FunctionMapping("string", "core.transpiler.matlab_compat.string"),
     "figure": FunctionMapping("figure", "core.transpiler.matlab_compat.figure"),
-    "subplot": FunctionMapping("subplot", "core.transpiler.matlab_compat.subplot"),
+    "subplot": FunctionMapping("subplot", "matplotlib.pyplot.subplot"),
     "plot": FunctionMapping("plot", "core.transpiler.matlab_compat.plot"),
     "stem": FunctionMapping("stem", "core.transpiler.matlab_compat.stem"),
     "grid": FunctionMapping("grid", "core.transpiler.matlab_compat.grid"),
