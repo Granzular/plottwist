@@ -240,7 +240,7 @@ def index(value, indices):
         source_is_vector = array.ndim <= 1 or (array.ndim == 2 and 1 in array.shape)
         if isinstance(index_value, slice):
             selected = flat[index_value]
-            return selected.reshape(source_shape) if source_is_vector else selected.reshape(-1, 1)
+            return selected.reshape(-1, 1)
         raw = np.asarray(index_value)
         if raw.ndim == 0:
             position = _checked_index(raw, flat.size)
@@ -319,7 +319,7 @@ def set_index(value, indices, replacement):
                 return flat.reshape(-1, 1)
             if array.ndim <= 1:
                 return flat
-            if positions.size == flat.size:
+            if positions.size == array.size:
                 return np.empty((0, 0), dtype=array.dtype)
             raise ValueError("Linear deletion from a non-vector MATLAB array is unsupported.")
 
