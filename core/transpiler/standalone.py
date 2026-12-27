@@ -69,10 +69,18 @@ class _CompatibilityTransformer(ast.NodeTransformer):
             ]
             return ast.copy_location(self._call(self._attribute(name), normalized), node)
 
+        if name == "subplot":
+            self.needs_pyplot = True
+            return ast.copy_location(self._call(self._attribute(name), args), node)
+
         if name in {"title", "xlabel", "ylabel"} and len(args) == 1:
             self.needs_pyplot = True
             converted = ast.Call(func=ast.Name(id="str", ctx=ast.Load()), args=args, keywords=[])
             return ast.copy_location(self._call(self._attribute(name), [converted]), node)
+
+        if name == "grid" and not args:
+            self.needs_pyplot = True
+            return ast.copy_location(self._call(self._attribute("grid"), [ast.Constant(value=True)]), node)
 
         if name == "grid" and len(args) == 1 and isinstance(args[0], ast.Constant):
             state = str(args[0].value).lower()
@@ -289,21 +297,22 @@ def make_standalone(
         ast.fix_missing_locations(node)
 
     body = ast.unparse(tree)
-    loaded_names = {
+    body_loaded_names = {
         node.id for node in ast.walk(tree)
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)
     }
+    helper_loaded_names = set()
     for node in helper_nodes:
-        loaded_names.update(
+        helper_loaded_names.update(
             item.id for item in ast.walk(node)
             if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Load)
         )
     sections = []
-    if aliases["np"] in loaded_names:
+    if aliases["np"] in body_loaded_names or aliases["np"] in helper_loaded_names:
         sections.append(f"import numpy as {aliases['np']}")
-    if aliases["signal"] in loaded_names:
+    if aliases["signal"] in body_loaded_names or aliases["signal"] in helper_loaded_names:
         sections.append(f"from scipy import signal as {aliases['signal']}")
-    if transformer.needs_pyplot or aliases["plt"] in loaded_names:
+    if transformer.needs_pyplot or aliases["plt"] in body_loaded_names:
         sections.append(f"import matplotlib.pyplot as {aliases['plt']}")
     if helper_nodes:
         sections.append("\n\n".join(ast.unparse(node) for node in helper_nodes))
