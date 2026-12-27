@@ -247,7 +247,8 @@ class PythonGenerator:
                 return f"np.logical_not({operand})"
             return f"({mapping.python_operator}{operand})"
         value = self._expr(expression)
-        return f"(np.asarray({value}) if np.asarray({value}).dtype == bool else np.asarray({value}, dtype=int) - 1)"
+        logical = f"(np.asarray({value}).ravel(order='F') if {count} == 1 else np.asarray({value}))"
+        return f"({logical} if np.asarray({value}).dtype == bool else np.asarray({value}, dtype=int) - 1)"
 
     def _function_call(self, name: str, arguments: tuple[Expression, ...]) -> str:
         args = [self._expr(arg) for arg in arguments]
