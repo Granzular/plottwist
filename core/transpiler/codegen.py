@@ -145,12 +145,8 @@ class PythonGenerator:
                     rhs = self._expr(statement.value)
                     resolution = self._references.get(id(statement.value)) if isinstance(statement.value, ReferenceExpression) else None
                     if resolution and resolution.function and resolution.function.returns_multiple_values:
-                        output_limits = {
-                            "bilinear": 2, "butter": 2, "freqz": 2,
-                            "tf2zp": 3, "impz": 2,
-                        }
                         function_name = resolution.function.matlab_name
-                        maximum_outputs = output_limits[function_name]
+                        maximum_outputs = 3 if function_name == "tf2zp" else 2
                         if len(statement.targets) > maximum_outputs:
                             raise ValueError(
                                 f"MATLAB function '{function_name}' provides at most "
