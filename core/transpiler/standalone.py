@@ -50,24 +50,6 @@ class _CompatibilityTransformer(ast.NodeTransformer):
 
         if name in {"plot", "stem"} and len(args) == 2:
             self.needs_pyplot = True
-            squeezed = [
-                self._call(
-                    ast.Attribute(
-                        value=ast.Name(id="np", ctx=ast.Load()),
-                        attr="asarray",
-                        ctx=ast.Load(),
-                    ),
-                    [self._call(
-                        ast.Attribute(
-                            value=ast.Name(id="np", ctx=ast.Load()),
-                            attr="asarray",
-                            ctx=ast.Load(),
-                        ),
-                        [argument],
-                    )],
-                )
-                for argument in ()
-            ]
             # Match the compatibility wrapper's vector-shape normalization.
             normalized = [
                 ast.Call(
