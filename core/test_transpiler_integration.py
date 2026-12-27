@@ -131,6 +131,17 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
 
 
 
+
+    def test_full_benchmark4_executes_through_workspace_pipeline(self):
+        source = (
+            Path(__file__).resolve().parents[1] / "docs" / "benchmark4.m"
+        ).read_text(encoding="utf-8")
+        result = run_matlab(source, engine="native")
+        self.assertTrue(result["success"], result["error"])
+        self.assertEqual(len(result["figures"]), 5)
+        self.assertNotIn("_mt.", result["python_code"])
+        self.assertNotIn("core.transpiler", result["python_code"])
+
     def test_character_arrays_are_normalized_for_text_arguments(self):
         result = run_matlab(
             "label = 'Amplitude'; mode = 'high'; generator = 'twister'; "
