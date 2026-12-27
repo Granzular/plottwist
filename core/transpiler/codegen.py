@@ -189,7 +189,7 @@ class PythonGenerator:
                 self._index_expr(expression.step, base, position, count)
                 if expression.step is not None else "1"
             )
-            return f"_mt.index_range({start}, {step}, {stop})"
+            return f"{self._numpy_alias}.asarray(_mt.colon({start}, {step}, {stop}), dtype=int)"
         return self._index_expr(expression, base, position, count)
 
     def _index_expr(
