@@ -17,6 +17,7 @@ from .ir import (
 from .semantic import (
     ReferenceKind, SemanticAnalysis, analyze_script,
 )
+from .standalone import make_standalone
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,17 +91,13 @@ class PythonGenerator:
                 False, "", "No executable statements were generated.",
                 analysis.diagnostics,
             )
-        code = (
-            "import numpy as np\n"
-            "from scipy import signal\n"
-            "from core.transpiler import matlab_compat as _mt\n\n"
-            + "\n".join(body) + "\n"
-        )
+        code = "\n".join(body) + "\n"
         try:
+            code = make_standalone(code)
             ast.parse(code)
-        except SyntaxError as exc:
+        except (SyntaxError, TypeError, ValueError) as exc:
             return CodeGenerationResult(
-                False, "", f"Generated invalid Python: {exc}",
+                False, "", f"Generated invalid or unresolved standalone Python: {exc}",
                 analysis.diagnostics,
             )
         return CodeGenerationResult(True, code, diagnostics=analysis.diagnostics)

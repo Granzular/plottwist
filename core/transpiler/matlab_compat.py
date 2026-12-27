@@ -364,13 +364,12 @@ def butter(order, cutoff, *options):
 def fprintf(format_string, *values):
     """MATLAB-like formatted output for the conversion tokens used in scripts."""
     import re
-    import sys
 
     if isinstance(format_string, np.ndarray):
         format_string = str(format_string.squeeze())
     fmt = str(format_string)
     if not values:
-        sys.stdout.write(fmt)
+        print(fmt, end="")
         return 0
     # MATLAB cycles the format specification over column-major input values.
     flattened = []
@@ -380,7 +379,7 @@ def fprintf(format_string, *values):
     spec = re.compile(r"%(?:[-+0 #]*\d*(?:\.\d+)?)?[diuoxXfFeEgGcs]")
     matches = list(spec.finditer(fmt))
     if not matches:
-        sys.stdout.write(fmt)
+        print(fmt, end="")
         return len(fmt)
     output = []
     cursor = 0
@@ -409,7 +408,7 @@ def fprintf(format_string, *values):
             cursor = 0
     output.append(fmt[cursor:])
     rendered = "".join(output)
-    sys.stdout.write(rendered)
+    print(rendered, end="")
     return len(rendered)
 
 

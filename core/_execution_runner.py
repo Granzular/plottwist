@@ -8,11 +8,7 @@ import traceback
 
 
 def main():
-    # Native-generated code imports one trusted compatibility package.
-    # Keep the child isolated while making that application-owned module importable.
-    app_root = str(Path(__file__).resolve().parents[1])
-    if app_root not in sys.path:
-        sys.path.insert(0, app_root)
+    # Generated source is standalone; the isolated child needs no application path.
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
     # The parent supplies fixed artifact limits; the worker imports no Django,
@@ -47,6 +43,9 @@ def main():
 
         total_bytes = 0
         for index, figure in enumerate(figures, start=1):
+            # Apply the same final layout to figures from every translation engine.
+            # This happens after all source plotting commands and before PNG capture.
+            figure.tight_layout()
             width, height = figure.get_size_inches() * figure.dpi
             if width * height > 4_000_000:
                 raise RuntimeError('A figure exceeds the 4-million-pixel rendering limit.')

@@ -21,7 +21,7 @@ MAX_FIGURES = 20
 MAX_FIGURE_BYTES = 5 * 1024 * 1024
 MAX_TOTAL_FIGURE_BYTES = 20 * 1024 * 1024
 ALLOWED_IMPORTS = {
-    'numpy', 'matplotlib', 'scipy', 'math', 'cmath', 'statistics', 'time', 'warnings',
+    'numpy', 'matplotlib', 'scipy', 'math', 'cmath', 'statistics', 'time', 'warnings', 're',
 }
 FORBIDDEN_NAMES = {
     'os', 'subprocess', 'socket', 'sys', 'ctypes', 'importlib', 'builtins',
@@ -45,7 +45,7 @@ def _check_source(tree):
             if isinstance(node, ast.ImportFrom) and node.level:
                 return 'Relative imports are not allowed during execution.'
             for module in modules:
-                allowed_module = module.split('.')[0] in ALLOWED_IMPORTS or module == 'core.transpiler'
+                allowed_module = module.split('.')[0] in ALLOWED_IMPORTS
                 if not allowed_module or any(
                     part.startswith('_') or part in FORBIDDEN_ATTRIBUTES
                     for part in module.split('.')
