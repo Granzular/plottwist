@@ -189,14 +189,42 @@ class PythonGenerator:
             return f"np.arange({start}, ({stop}) + (1 if ({step}) > 0 else -1), {step}, dtype=int)"
         return self._index_expr(expression, base, position, count)
 
-    def _index_expr(
+    def _index_raw(
         self, expression: Expression, base: str, position: int, count: int
     ) -> str:
         if isinstance(expression, Name) and expression.value == "end":
             shape = f"np.shape({base})"
             if count == 1:
-                return f"(np.size({base}) - 1)"
-            return f"(({shape}[{position}] - 1) if {position} < {count - 1} and {position} < len({shape}) else (int(np.prod({shape}[{position}:])) - 1) if {position} == {count - 1} and {position} < len({shape}) else 0)"
+                return f"np.size({base})"
+            return f"({shape}[{position}] if {position} < {count - 1} and {position} < len({shape}) else int(np.prod({shape}[{position}:])) if {position} == {count - 1} and {position} < len({shape}) else 1)"
+        if isinstance(expression, BinaryExpression):
+            mapping = self._operators.get(id(expression))
+            if mapping is None:
+                raise ValueError(f"Unresolved index operator: {expression.operator}")
+            left = self._index_raw(expression.left, base, position, count)
+            right = self._index_raw(expression.right, base, position, count)
+            if mapping.reverse_operands:
+                return f"({right} {mapping.python_operator} {left})"
+            if mapping.meaning == "elementwise_logical_and":
+                return f"np.logical_and({left}, {right})"
+            if mapping.meaning == "elementwise_logical_or":
+                return f"np.logical_or({left}, {right})"
+            return f"({left} {mapping.python_operator} {right})"
+        if isinstance(expression, UnaryExpression):
+            mapping = self._operators.get(id(expression))
+            if mapping is None:
+                raise ValueError(f"Unresolved index unary operator: {expression.operator}")
+            operand = self._index_raw(expression.operand, base, position, count)
+            if mapping.meaning == "logical_not":
+                return f"np.logical_not({operand})"
+            return f"({mapping.python_operator}{operand})"
+        return self._expr(expression)
+
+    def _index_expr(
+        self, expression: Expression, base: str, position: int, count: int
+    ) -> str:
+        if self._contains_end(expression):
+            return f"({self._index_raw(expression, base, position, count)} - 1)"
         if isinstance(expression, BinaryExpression):
             mapping = self._operators.get(id(expression))
             if mapping is None:
