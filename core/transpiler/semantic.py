@@ -309,6 +309,37 @@ class SemanticAnalyzer:
         self._indexes: list[IndexResolution] = []
         self._diagnostics = list(script.diagnostics)
         self._symbols = _assigned_symbols(script)
+        array_symbols = set()
+        for statement in _iter_statements(script.statements):
+            if isinstance(statement, Assignment) and isinstance(statement.value, (MatrixExpression, RangeExpression)):
+                if isinstance(statement.value, RangeExpression) or sum(
+                    len(row) for row in statement.value.rows
+                ) != 1:
+                    array_symbols.update(
+                        target.value for target in statement.targets
+                        if isinstance(target, Name)
+                    )
+        for statement in _iter_statements(script.statements):
+            if isinstance(statement, IfStatement):
+                for branch in statement.branches:
+                    condition = branch.condition
+                    contains_array = (
+                        isinstance(condition, (RangeExpression, ColonExpression))
+                        or isinstance(condition, MatrixExpression)
+                        and sum(len(row) for row in condition.rows) != 1
+                        or any(
+                            isinstance(item, Name) and item.value in array_symbols
+                            for item in _walk_expression(condition)
+                        )
+                    )
+                    if contains_array:
+                        self._diagnostic(
+                            "ARRAY_CONDITION_UNSUPPORTED",
+                            "MATLAB if/elseif conditions must evaluate to a scalar logical value.",
+                            condition.location,
+                            severity=DiagnosticSeverity.ERROR,
+                            category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                        )
         for expression in _statement_expressions(script.statements):
             self._analyze_expression(expression)
         return SemanticAnalysis(
