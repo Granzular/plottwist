@@ -282,11 +282,6 @@ def index(value, indices):
         vectors.append(np.asarray(checked).reshape(-1))
     return array[np.ix_(*vectors)]
 
-def index_range(start, step, stop):
-    """Convert an inclusive MATLAB numeric index range to zero-based indices."""
-    return colon(start, step, stop).astype(int)
-
-
 def set_index(value, indices, replacement):
     """Apply supported MATLAB indexed assignment while preserving array shape."""
     array = np.array(value, copy=True)
@@ -504,16 +499,6 @@ def fprintf(format_string, *values):
     return len(rendered)
 
 
-def matlab_string(value):
-    """Convert scalar logical/numeric values to MATLAB-like display strings."""
-    array = np.asarray(value)
-    if array.size == 1 and array.dtype.kind == "b":
-        return "1" if bool(array.item()) else "0"
-    if array.size == 1:
-        return str(array.item())
-    return str(value)
-
-
 def close(*args):
     import matplotlib.pyplot as plt
     if not args or str(args[0]).lower() == "all":
@@ -532,11 +517,6 @@ def figure(*args, **kwargs):
     if name:
         fig.canvas.manager.set_window_title(str(name))
     return fig
-
-
-def subplot(*args):
-    import matplotlib.pyplot as plt
-    return plt.subplot(*[int(np.asarray(item).item()) for item in args])
 
 
 def _plot_kwargs(args):
@@ -676,7 +656,12 @@ def zplane(numerator, denominator):
 
 
 def string(value):
-    return matlab_string(value)
+    array = np.asarray(value)
+    if array.size == 1 and array.dtype.kind == "b":
+        return "1" if bool(array.item()) else "0"
+    if array.size == 1:
+        return str(array.item())
+    return str(value)
 
 
 def end_index(value, dimension, subscript_count):
