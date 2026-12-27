@@ -1,8 +1,8 @@
-"""Build self-contained Python from native-transpiler compatibility calls.
+"""Finalize standalone Python output from the native MATLAB transpiler.
 
-The compatibility module remains the source of truth. This module resolves the
-helpers referenced by generated code, rewrites simple library wrappers to their
-native equivalents, and copies only the remaining helper dependency closure.
+Current semantic lowering emits direct library calls and does not require
+compatibility helpers. The compatibility-call closure below remains available
+for legacy internal callers; it is not used by the current code generator.
 """
 from __future__ import annotations
 
