@@ -229,6 +229,18 @@ z = tf2zp([1, 0], [1, -0.5]);
         matlab_compat.set_index(matrix, (slice(None), 1), np.empty((0, 0))),
         [[2], [4]],
     )
+    try:
+        matlab_compat.set_index(matrix, (slice(None), 1), np.array([[9, 8]]))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Indexed assignment must preserve row/column replacement orientation.")
+    try:
+        matlab_compat.index(np.zeros((2, 2, 2)), (1, 1, 1))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Unsupported N-D indexing must be rejected.")
 
     # MATLAB constants, escaped quotes, char arrays and contextual end.
     literals_code, _ = compile_source("""
@@ -237,6 +249,7 @@ falsehood = false;
 missing = NaN;
 infinity = Inf;
 escaped = 'it''s';
+double_escaped = "say ""hi""";
 chars = ['ab'; 'cd'];
 x = [10 20 30 40];
 last = x(end*1);
@@ -248,6 +261,7 @@ last = x(end*1);
     assert np.isnan(literals_namespace["missing"])
     assert np.isinf(literals_namespace["infinity"])
     assert literals_namespace["escaped"] == "it's"
+    assert literals_namespace["double_escaped"] == 'say "hi"'
     assert literals_namespace["chars"].shape == (2, 2)
     assert literals_namespace["chars"].tolist() == [["a", "b"], ["c", "d"]]
     assert literals_namespace["last"] == 40
@@ -269,6 +283,7 @@ last = x(end*1);
     assert np.array_equal(matlab_compat.max([[1, np.nan, 3]]), [[3]])
     assert np.array_equal(matlab_compat.max([[1, 5]], [[3, 2]]), [[3, 5]])
     assert matlab_compat.length(matlab_compat.colon(5, 1, 1)) == 0
+    assert matlab_compat.max(np.empty((1, 0))).shape == (1, 0)
 
     # Rectangular matrix division uses least-squares semantics; fractional powers work.
     solution = matlab_compat.mldivide(
@@ -279,6 +294,14 @@ last = x(end*1);
         matlab_compat.mpower([[4, 0], [0, 9]], 0.5),
         [[2, 0], [0, 3]],
     )
+    assert np.allclose(
+        matlab_compat.mrdivide([[1, 2, 3]], [[1, 0], [0, 1], [1, 1]]),
+        [[1 / 3, 5 / 3]],
+    )
+    complex_right = matlab_compat.mrdivide(
+        [[1 + 1j, 2]], [[1 + 1j, 0], [0, 1]]
+    )
+    assert np.allclose(complex_right @ np.array([[1 + 1j, 0], [0, 1]]), [[1 + 1j, 2]])
 
     # Graphics property/value pairs are not mistaken for line-style strings.
     assert matlab_compat._plot_kwargs(("Color", "r")) == {"color": "r"}
