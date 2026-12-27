@@ -57,7 +57,8 @@ z = ifft(X);
     }
     warning_codes = {item.code for item in analysis.warnings}
     assert not (warning_codes & routine_adaptation_codes), warning_codes
-    assert "scipy" in code and "_mt.colon" in code
+    assert "scipy" in code and "def _pt_compat_colon" in code
+    assert "_mt." not in code
     print("PASS: MATLAB DSP fixture generated valid executable Python")
     print("PASS: inclusive range, Butterworth design, filtering and frequency response")
     print("PASS: FFT/IFFT round-trip numerical check")
