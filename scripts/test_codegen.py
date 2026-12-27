@@ -200,8 +200,8 @@ z = tf2zp([1, 0], [1, -0.5]);
     matrix = np.array([[1, 2], [3, 4]])
     assert matlab_compat.index(matrix, (1, slice(None))).shape == (1, 2)
     assert matlab_compat.index(matrix, (slice(None), 2)).shape == (2, 1)
-    assert np.array_equal(matlab_compat.index(matrix, (np.array([[1], [3]]),)), [[1], [3]])
-    assert np.array_equal(matlab_compat.index(matrix, ([1, 3],)), [[1, 3]])
+    assert np.array_equal(matlab_compat.index(matrix, (np.array([[1], [2]]),)), [[1], [3]])
+    assert np.array_equal(matlab_compat.index(matrix, ([1, 2],)), [[1, 3]])
     assert np.array_equal(
         matlab_compat.index(np.array([[1], [2], [3]]), (np.array([False, True, True]),)),
         [[2], [3]],
