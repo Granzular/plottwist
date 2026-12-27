@@ -21,7 +21,7 @@ MAX_FIGURES = 20
 MAX_FIGURE_BYTES = 5 * 1024 * 1024
 MAX_TOTAL_FIGURE_BYTES = 20 * 1024 * 1024
 ALLOWED_IMPORTS = {
-    'numpy', 'matplotlib', 'scipy', 'math', 'cmath', 'statistics', 'time', 'warnings',
+    'numpy', 'matplotlib', 'scipy', 'math', 'cmath', 'statistics', 'time', 'warnings', 're',
 }
 FORBIDDEN_NAMES = {
     'os', 'subprocess', 'socket', 'sys', 'ctypes', 'importlib', 'builtins',
