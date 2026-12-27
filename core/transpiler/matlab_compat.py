@@ -522,7 +522,7 @@ def figure(*args, **kwargs):
 def _plot_kwargs(args):
     kwargs = {}
     values = list(args)
-    if values and isinstance(values[0], str) and values[0].lower() not in {
+    if values and np.asarray(values[0]).dtype.kind in {"U", "S"} and string(values[0]).lower() not in {
         "color", "linewidth", "markersize", "linestyle", "marker", "displayname",
         "fontsize", "fontweight", "fontstyle",
     }:
