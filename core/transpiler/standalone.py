@@ -74,7 +74,15 @@ class _CompatibilityTransformer(ast.NodeTransformer):
 
         if name in {"title", "xlabel", "ylabel"} and len(args) == 1:
             self.needs_pyplot = True
-            converted = ast.Call(func=ast.Name(id="str", ctx=ast.Load()), args=args, keywords=[])
+            converted = ast.Call(
+                func=ast.Attribute(
+                    value=ast.Name(id="_mt", ctx=ast.Load()),
+                    attr="string",
+                    ctx=ast.Load(),
+                ),
+                args=args,
+                keywords=[],
+            )
             return ast.copy_location(self._call(self._attribute(name), [converted]), node)
 
         if name == "grid" and len(args) <= 1:
@@ -91,7 +99,15 @@ class _CompatibilityTransformer(ast.NodeTransformer):
             else:
                 state = ast.Call(
                     func=ast.Attribute(
-                        value=ast.Call(func=ast.Name(id="str", ctx=ast.Load()), args=[args[0]], keywords=[]),
+                        value=ast.Call(
+                            func=ast.Attribute(
+                                value=ast.Name(id="_mt", ctx=ast.Load()),
+                                attr="string",
+                                ctx=ast.Load(),
+                            ),
+                            args=[args[0]],
+                            keywords=[],
+                        ),
                         attr="lower",
                         ctx=ast.Load(),
                     ),
