@@ -367,6 +367,14 @@ last = x(end*1);
     assert benchmark4_namespace["P1_x"].shape == (1, 2049)
     assert benchmark4_namespace["P1_y"].shape == (1, 2049)
     assert bool(benchmark4_namespace["is_stable"].item())
+    assert np.allclose(
+        benchmark4_namespace["bz"], benchmark4_namespace["b_ref"],
+        rtol=1e-8, atol=1e-10,
+    )
+    assert np.allclose(
+        benchmark4_namespace["az"], benchmark4_namespace["a_ref"],
+        rtol=1e-8, atol=1e-10,
+    )
     assert len(plt.get_fignums()) == 5
     for variable in (
         "x", "y", "x_signal", "x_noise1", "x_noise2", "noise",
