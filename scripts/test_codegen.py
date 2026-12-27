@@ -341,6 +341,37 @@ last = x(end*1);
     assert output.getvalue() == "label=DSP"
 
 
+
+    # Translate and execute the complete repository DSP integration benchmark.
+    benchmark4_source = (ROOT / "docs" / "benchmark4.m").read_text(encoding="utf-8")
+    benchmark4_code, _ = compile_source(benchmark4_source)
+    assert "_mt." not in benchmark4_code
+    assert "core.transpiler" not in benchmark4_code
+    assert "import numpy as _pt_numpy" in benchmark4_code
+    assert "from scipy import signal as _pt_signal" in benchmark4_code
+    assert "import matplotlib.pyplot as _pt_pyplot" in benchmark4_code
+    plt.close("all")
+    benchmark4_namespace = {}
+    exec(compile(benchmark4_code, "<benchmark4-native>", "exec"), benchmark4_namespace)
+    assert benchmark4_namespace["t"].shape == (1, 4000)
+    assert benchmark4_namespace["signal"].shape == (1, 4000)
+    assert benchmark4_namespace["filtered_signal"].shape == (1, 4000)
+    assert benchmark4_namespace["impulse_response"].shape == (64, 1)
+    assert benchmark4_namespace["impulse_samples"].shape == (64, 1)
+    assert benchmark4_namespace["H"].shape == (2048, 1)
+    assert benchmark4_namespace["f"].shape == (2048, 1)
+    assert benchmark4_namespace["P1_x"].shape == (1, 2049)
+    assert benchmark4_namespace["P1_y"].shape == (1, 2049)
+    assert bool(benchmark4_namespace["is_stable"].item())
+    assert len(plt.get_fignums()) == 5
+    for variable in (
+        "signal", "noisy_signal", "filtered_signal", "impulse_response",
+        "H", "f", "P1_x", "P1_y",
+    ):
+        assert np.isfinite(benchmark4_namespace[variable]).all(), variable
+    plt.close("all")
+    print("PASS: complete native Benchmark 4 translation, standalone generation and execution")
+
     print("PASS: MATLAB concatenation, output arity, indexing and literal semantics")
     print("PASS: DSP options, reductions, empty ranges, linear algebra and graphics properties")
 
