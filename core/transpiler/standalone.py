@@ -17,8 +17,7 @@ class _CompatibilityTransformer(ast.NodeTransformer):
         self.aliases = aliases
         self.needs_pyplot = False
 
-    @staticmethod
-    def _attribute(name):
+    def _attribute(self, name):
         return ast.Attribute(
             value=ast.Name(id=self.aliases["plt"], ctx=ast.Load()),
             attr=name,
