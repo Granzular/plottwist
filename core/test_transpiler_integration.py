@@ -82,7 +82,7 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertNotIn("_pt_compat_", code)
         self.assertNotIn("_mt.", code)
 
-    def test_fprintf_helper_runs_with_its_standard_library_dependency(self):
+    def test_fprintf_native_lowering_runs(self):
         result = run_matlab("fprintf('Value: %d', 7);", engine="native")
 
         self.assertTrue(result["success"], result["error"])
