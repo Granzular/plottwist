@@ -254,12 +254,12 @@ def index(value, indices):
                 raise IndexError("Logical index has a different number of elements.")
             selected = flat[raw.reshape(-1, order="F")]
             if source_is_vector:
-                return selected.reshape(source_shape)
+                return selected.reshape(1, -1) if array.ndim == 2 and array.shape[0] == 1 else selected.reshape(-1, 1)
             return selected.reshape(-1, 1)
         positions = _checked_index(raw, flat.size)
         selected = flat[np.asarray(positions).reshape(-1)]
         if source_is_vector:
-            return selected.reshape(source_shape)
+            return selected.reshape(1, -1) if array.ndim == 2 and array.shape[0] == 1 else selected.reshape(-1, 1)
         index_shape = raw.shape if raw.ndim > 1 else (1, raw.size)
         return selected.reshape(index_shape, order="F")
 
