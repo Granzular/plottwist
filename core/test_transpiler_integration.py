@@ -134,10 +134,11 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
     def test_character_arrays_are_normalized_for_text_arguments(self):
         result = run_matlab(
             "label = 'Amplitude'; mode = 'high'; generator = 'twister'; "
-            "fmt = 'value=%d'; x = [1 2 3]; y = [3 2 1]; "
-            "plot(x, y, 'Color', 'r'); title(label); grid('off'); "
+            "fmt = 'value=%d'; state = 'off'; close_mode = 'all'; "
+            "x = [1 2 3]; y = [3 2 1]; "
+            "plot(x, y, 'Color', 'r'); title(label); grid(state); "
             "rng(42, generator); b = butter(2, 0.2, mode); "
-            "fprintf(fmt, 7); figure('Name', label);",
+            "fprintf(fmt, 7); close(close_mode); figure('Name', label);",
             engine="native",
         )
         self.assertTrue(result["success"], result["error"])
