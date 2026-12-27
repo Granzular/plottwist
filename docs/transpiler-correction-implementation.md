@@ -103,7 +103,7 @@ The complete `docs/benchmark4.m` source is now included in the native code-gener
 
 ## Scope exclusions
 
-No Benchmark 5 file or tests were created. No changes were made to the LLM engine, UI, Labs, authentication, deployment, execution-validator policy, unrelated application tests, or unrelated CI/browser infrastructure. Existing environmental failures are not treated as transpiler defects unless the focused transpiler tests themselves fail.
+No Benchmark 5 file or tests were created. No changes were made to the LLM engine, UI, Labs, authentication, deployment, execution-validator policy, unrelated application tests, or unrelated CI/browser infrastructure. The existing Django workflow has one scoped step to execute the two native-transpiler regression scripts; no unrelated CI jobs were changed. Existing environmental failures are not treated as transpiler defects unless the focused transpiler tests themselves fail.
 
 ## Verification status and next direction
 
