@@ -221,7 +221,7 @@ def make_standalone(source: str, *, compat_source: str | None = None) -> str:
     helper_names = set()
     for node in helper_nodes:
         helper_names.update(_target_names(node))
-    renamed = {name: f"_pt_compat_{name.lstrip('_')}" for name in helper_names}
+    renamed = {name: f"_pt_compat_{name}" for name in helper_names}
     if renamed:
         tree = _ResolveCompatibilityCalls(renamed).visit(tree)
         tree = _RenameCompatibilityNames(renamed).visit(tree)
