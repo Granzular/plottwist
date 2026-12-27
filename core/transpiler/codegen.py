@@ -29,6 +29,10 @@ class CodeGenerationResult:
 
 
 _FUNCTIONS = {
+    "mtimes": "_mt.mtimes",
+    "mpower": "_mt.mpower",
+    "ctranspose": "_mt.ctranspose",
+    "transpose": "_mt.transpose",
     "bilinear": "_mt.bilinear",
     "rng": "_mt.rng",
     "randn": "_mt.randn",
