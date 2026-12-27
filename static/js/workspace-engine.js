@@ -1,31 +1,19 @@
 (() => {
     const form = document.querySelector('#run-form');
-    if (!form) return;
+    const toggle = document.querySelector('#native-transpiler-toggle');
+    if (!form || !toggle) return;
 
     const baseAction = new URL(form.action, window.location.href);
     baseAction.searchParams.delete('engine');
-    const controls = [...document.querySelectorAll('[data-translation-engine]')];
 
-    const selectEngine = (engine) => {
-        if (!['groq', 'native'].includes(engine)) return;
+    const updateEngine = () => {
         const action = new URL(baseAction.href);
-        if (engine !== 'groq') action.searchParams.set('engine', engine);
+        if (toggle.checked) action.searchParams.set('engine', 'native');
         form.action = action.href;
-
-        controls.forEach((control) => {
-            control.setAttribute(
-                'aria-pressed',
-                String(control.dataset.translationEngine === engine),
-            );
-        });
     };
 
-    controls.forEach((control) => {
-        control.addEventListener('click', () => {
-            if (!control.disabled) selectEngine(control.dataset.translationEngine);
-        });
-    });
+    toggle.addEventListener('change', updateEngine);
 
-    // Engine selection is temporary page state. Groq remains the default.
-    selectEngine('groq');
+    // Groq remains the default. Native is an explicit, page-local opt-in.
+    updateEngine();
 })();

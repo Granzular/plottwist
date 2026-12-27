@@ -127,6 +127,34 @@ const path = require('node:path');
         await call('Emulation.setDeviceMetricsOverride', {width: 1280, height: 900, deviceScaleFactor: 1, mobile: false});
         await call('Page.navigate', {url: baseUrl});
         await waitFor('document.readyState === "complete" && !!document.querySelector("#run-form") && !!document.querySelector("#matlab-code") && !!document.querySelector("#clear-source")');
+        const engineControl = await evaluate(`(() => {
+            const toggle = document.querySelector('#native-transpiler-toggle');
+            const bounds = toggle.closest('.translation-engine-toggle').getBoundingClientRect();
+            return {
+                checked: toggle.checked,
+                role: toggle.getAttribute('role'),
+                label: toggle.labels[0].textContent.trim(),
+                width: bounds.width,
+                height: bounds.height,
+                engine: new URL(document.querySelector('#run-form').action).searchParams.get('engine')
+            };
+        })()`);
+        assert.equal(engineControl.checked, false);
+        assert.equal(engineControl.role, 'switch');
+        assert.equal(engineControl.label, 'Native transpiler');
+        assert.equal(engineControl.engine, null);
+        assert.ok(engineControl.width <= 200, 'The native toggle should remain compact.');
+        assert.ok(engineControl.height <= 40, 'The native toggle must not increase the editor header height.');
+        await click('#native-transpiler-toggle');
+        assert.deepEqual(await evaluate(`({
+            checked: document.querySelector('#native-transpiler-toggle').checked,
+            engine: new URL(document.querySelector('#run-form').action).searchParams.get('engine')
+        })`), {checked: true, engine: 'native'});
+        await click('#native-transpiler-toggle');
+        assert.deepEqual(await evaluate(`({
+            checked: document.querySelector('#native-transpiler-toggle').checked,
+            engine: new URL(document.querySelector('#run-form').action).searchParams.get('engine')
+        })`), {checked: false, engine: null});
         const identity = await evaluate(`(() => {
             const style = selector => getComputedStyle(document.querySelector(selector));
             return {

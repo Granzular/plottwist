@@ -287,94 +287,95 @@ html[data-theme="dark"] .workspace-actions-panel { box-shadow:0 14px 36px rgb(0 
 }
 
 
-/* Translation methods are explicit, independently selectable options. */
-.translation-engine-selector {
-    display: inline-grid;
-    grid-template-columns: repeat(2, minmax(6.5rem, 1fr));
-    align-items: stretch;
-    gap: 0.4rem;
-    min-width: min(15rem, 100%);
-}
-.translation-engine-label {
-    grid-column: 1 / -1;
-    color: var(--color-muted, #68716a);
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.035em;
-}
-.translation-engine-choice {
-    display: flex;
+/* Compact opt-in for the experimental native MATLAB transpiler. */
+.translation-engine-toggle {
+    position: relative;
+    display: inline-flex;
+    min-height: 2.25rem;
     min-width: 0;
-    min-height: 2.8rem;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 0.1rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
     border: 1px solid var(--color-rule, #d9ddd8);
     border-radius: 3px;
     background: var(--color-paper, #fff);
-    padding: 0.45rem 0.7rem;
-    color: var(--color-muted, #68716a);
-    text-align: left;
-    cursor: pointer;
-    transition: border-color 130ms ease, background-color 130ms ease, color 130ms ease;
-}
-.translation-engine-name {
-    color: inherit;
+    padding: 0.35rem 0.55rem;
+    color: var(--color-ink, #202820);
     font-size: 0.8125rem;
-    font-weight: 650;
-    line-height: 1.25;
-}
-.translation-engine-status {
-    color: #98702e;
-    font-size: 0.625rem;
-    font-weight: 650;
-    letter-spacing: 0.055em;
+    font-weight: 600;
     line-height: 1.2;
-    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color 130ms ease, background-color 130ms ease;
 }
-.translation-engine-choice:hover:not(:disabled) {
+.translation-engine-toggle:hover {
     border-color: var(--color-accent, #31543f);
     background: var(--color-surface, #f5f6f4);
-    color: var(--color-ink, #202820);
 }
-.translation-engine-choice[aria-pressed="true"] {
+.translation-engine-toggle:active {
+    background: color-mix(in srgb, var(--color-accent, #31543f) 9%, var(--color-paper, #fff));
+}
+.translation-engine-toggle input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+.translation-engine-switch {
+    display: inline-flex;
+    width: 31px;
+    height: 18px;
+    flex: 0 0 auto;
+    align-items: center;
+    border: 1px solid var(--color-rule, #d9ddd8);
+    border-radius: 999px;
+    background: var(--color-surface, #f5f6f4);
+    padding: 2px;
+    transition: border-color 130ms ease, background-color 130ms ease;
+}
+.translation-engine-switch-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--color-muted, #68716a);
+    transition: transform 130ms ease, background-color 130ms ease;
+}
+.translation-engine-toggle input:checked + .translation-engine-switch {
     border-color: var(--color-accent, #31543f);
-    background: color-mix(in srgb, var(--color-accent, #31543f) 8%, var(--color-paper, #fff));
-    color: var(--color-ink, #202820);
-    box-shadow: inset 0 0 0 1px var(--color-accent, #31543f);
+    background: var(--color-accent, #31543f);
 }
-.translation-engine-choice[aria-pressed="true"] .translation-engine-name {
-    color: var(--color-accent, #31543f);
+.translation-engine-toggle input:checked + .translation-engine-switch .translation-engine-switch-thumb {
+    transform: translateX(13px);
+    background: var(--color-accent-foreground, #fff);
 }
-.translation-engine-choice:active:not(:disabled) {
-    background: color-mix(in srgb, var(--color-accent, #31543f) 13%, var(--color-paper, #fff));
-}
-.translation-engine-choice:focus-visible {
+.translation-engine-toggle input:focus-visible + .translation-engine-switch {
     outline: 2px solid var(--color-accent, #31543f);
-    outline-offset: 2px;
+    outline-offset: 3px;
 }
-.translation-engine-choice:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-}
-html[data-theme="dark"] .translation-engine-choice {
+html[data-theme="dark"] .translation-engine-toggle {
+    border-color: var(--color-rule, #3b463e);
     background: var(--color-paper, #202820);
 }
-html[data-theme="dark"] .translation-engine-choice[aria-pressed="true"] {
-    background: color-mix(in srgb, var(--color-accent, #8bb69a) 14%, var(--color-paper, #202820));
+html[data-theme="dark"] .translation-engine-toggle:hover {
+    border-color: var(--color-accent, #8bb69a);
+    background: var(--color-surface, #29342d);
 }
-html[data-theme="dark"] .translation-engine-choice[aria-pressed="true"] .translation-engine-name {
-    color: var(--color-accent, #8bb69a);
+html[data-theme="dark"] .translation-engine-switch {
+    border-color: var(--color-rule, #3b463e);
+    background: var(--color-surface, #29342d);
 }
-html[data-theme="dark"] .translation-engine-status { color: #d7b36f; }
-@media (max-width: 640px) {
-    .translation-engine-selector {
-        width: 100%;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .translation-engine-choice { min-height: 2.65rem; }
+html[data-theme="dark"] .translation-engine-toggle input:checked + .translation-engine-switch {
+    border-color: var(--color-accent, #8bb69a);
+    background: var(--color-accent, #8bb69a);
 }
 @media (prefers-reduced-motion: reduce) {
-    .translation-engine-choice { transition: none; }
+    .translation-engine-toggle,
+    .translation-engine-switch,
+    .translation-engine-switch-thumb { transition: none; }
 }

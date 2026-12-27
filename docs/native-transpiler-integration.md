@@ -1,97 +1,51 @@
-# Selectable translation engines
+# Native transpiler integration
 
-**Branch:** `feat/miss-hit-parser-poc`  
-**Status:** Experimental; integrated for local branch testing, not merged and not enabled in production.
+**Status:** Experimental opt-in in the workspace. Groq remains the default translation engine.
 
-## Scope
+## Workspace control
 
-The workspace exposes a temporary engine selector beside the MATLAB source
-editor. Each run uses one of two translation engines:
+The MATLAB source header exposes one compact switch labelled **Native transpiler**.
 
-- **Groq** — the existing provider-backed translator. It remains the default.
-- **Transpiler (Experimental)** — the bounded native engine using the MISS_HIT parser, Plottwist IR, semantic analysis and Python code generator. It is not a general MATLAB implementation and is not production-ready.
+- **Off (default):** the existing Groq translation path is used. The run request has no engine query parameter.
+- **On:** the run request includes `engine=native`, selecting the native MATLAB-to-Python transpiler.
+- The switch stays active for subsequent runs in the current page. It resets to off after a page reload or a new workspace page load.
+- The selection is page-local. It is not saved with a workspace, written to the database, or remembered across sessions.
+- There is no automatic fallback. If native translation cannot parse or support the source, the run reports a translation failure rather than silently switching to Groq.
 
-The selection is held in the current page only. It is not saved with a
-workspace, written to the database, or remembered across page reloads.
+The switch is intentionally a single opt-in control rather than a two-option engine selector. The experimental engine is an alternative path, not a second default workflow. No additional tooltip or help panel is required.
 
 ## Execution path
 
-Both engines converge on the existing workflow after translation:
+Both engines converge on the existing execution and result pipeline:
 
-`request -> engine selection -> translation -> Python validation/execution -> artifacts -> results/exports`
+`workspace control -> run request -> translation -> Python validation/execution -> artifacts -> results/exports`
 
-The experimental native engine returns the same translation result fields as Groq:
-`success`, `python_code`, `warnings`, and `error`. It does not introduce
-a second execution service, artifact format, or export path. The Groq
-translation implementation and provider settings are unchanged.
+The native engine uses the MISS_HIT parser, Plottwist intermediate representation, semantic analysis and Python code generator. It returns the same translation result fields as Groq: `success`, `python_code`, `warnings` and `error`.
 
-The selected engine is sent as a query parameter on the existing run request.
-Requests without an engine parameter continue to select Groq.
+The selected engine is carried by the query parameter on the existing run request. Requests without an engine parameter continue to use Groq. Python execution, artifact storage, result rendering and exports remain shared.
 
-## Runtime and isolation
+Native output is made standalone before execution: only the required compatibility helper dependency closure is included in the generated Python. The isolated execution worker therefore does not need to import Plottwist's application modules or add the application root to its import path.
 
-Generated native code imports the Plottwist MATLAB compatibility helpers from
-`core.transpiler.matlab_compat`. The execution validator permits this exact
-module path and continues to reject other `core.*` imports. The isolated
-execution worker adds the application root to its import path so that the
-trusted helper module can be imported; user code still runs in the existing
-temporary child process with its time, output, figure and import restrictions.
+## Dependency and deployment boundary
 
-## Dependency and licensing boundary
+`miss-hit-core==0.9.44` is pinned in the development dependency group, not the production dependency set. A deployment that installs production dependencies only will not have the native parser available; selecting the switch in that environment returns the native dependency-unavailable error.
 
-`miss-hit-core==0.9.44` is pinned in the development dependency group for
-this branch. It is not added to the production dependency set. The package is
-licensed under GPL-3-or-later, while Plottwist is MIT-licensed. This branch
-keeps the parser development-only pending a deliberate licensing and
-distribution review. A production release must not enable the native engine
-unless its runtime dependency and licensing treatment have been decided.
+The parser is licensed under GPL-3-or-later, while Plottwist is MIT-licensed. Its dependency and distribution treatment require a deliberate licensing review before the native engine is enabled as a production capability. Keep the native path experimental until that decision is made.
 
-For local branch testing, install the locked development dependencies with
-`uv sync --locked`.
+For local testing, install the locked development dependencies with `uv sync --locked`.
 
-## Failure behaviour
+## Failure behaviour and limitations
 
-- Native parsing, adaptation, semantic analysis or code generation failures
-  return a translation-stage error and no Python source.
-- Unsupported constructs fail closed; the native engine does not silently
-  fall back to Groq.
-- Selecting Groq never invokes MISS_HIT.
-- Execution, artifact handling, result rendering and exports remain shared.
+- Native parsing, adaptation, semantic analysis or code generation failures return a translation-stage error and no Python source.
+- Unsupported constructs fail closed; the native engine does not silently fall back to Groq.
+- Selecting Groq does not invoke MISS_HIT.
+- The native engine supports only the documented MATLAB subset; it is not a general MATLAB implementation.
+- No automatic fallback, dual-run comparison or persisted engine preference is implemented.
 
-## Verification
+Successful semantic adaptations are not user-facing warnings. Warnings are reserved for detected behavioural differences, compatibility limitations or other conditions that could affect the translated result. Unsupported or ambiguous constructs remain translation errors.
 
-The integration test exercises a minimal native MATLAB assignment through
-the real workflow and isolated Python execution service. Additional tests
-check unsupported syntax, the exact compatibility import allowlist, and
-invalid engine selection. The MISS_HIT POC numerical/reference suite remains
-a separate verification gate.
+## UI change scope
 
-## Known limitations and next steps
+This UI update replaces the two-option Groq/Transpiler selector with the compact **Native transpiler** switch. It preserves the existing source-header layout and typography, uses a bordered control surface and a clearly stateful switch track, and does not add header height, explanatory text, or a tooltip. The default request behaviour remains Groq; the backend engine contract is unchanged.
 
-- The native engine supports only the explicitly implemented MATLAB subset
-  recorded in `docs/transpiler-correctness-stages.md`.
-- The current selector is temporary page state, not a persisted preference.
-- No automatic fallback or dual-run comparison is implemented.
-- The existing test suite and new integration CI job must pass before local
-  branch testing is treated as verified.
-- After the user tests this branch, review failures and any merge conflicts
-  separately. Do not merge this branch into `main` as part of this work.
-
-
-## Experimental status and diagnostics
-
-The workspace labels the native Transpiler as **Experimental**. Its supported
-MATLAB subset is deliberately limited; unsupported constructs fail closed,
-and the engine must not be treated as a general-purpose MATLAB replacement.
-
-Successful semantic adaptations are not user-facing warnings. In particular,
-the transpiler does not warn merely because it converts 1-based indexing,
-preserves inclusive colon ranges, or routes MATLAB operators/functions through
-compatibility helpers. Those are implementation details handled by code
-generation and the compatibility runtime.
-
-User-facing warnings are reserved for a detected behavioural difference,
-compatibility limitation, or other condition that could affect the translated
-result. Unsupported or ambiguous constructs remain translation errors. This
-policy avoids presenting routine implementation commentary as a warning;
-it does not imply that every MATLAB edge case is supported.
+The browser regression check covers the default-off state, accessible switch semantics, compact dimensions, and the request URL when the switch is enabled and disabled.
