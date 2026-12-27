@@ -60,22 +60,22 @@ def transpose(value):
 
 
 def mrdivide(left, right):
-    """MATLAB A/B: solve X*B=A, with scalar division as a special case."""
+    """MATLAB A/B: solve X*B=A, with scalar denominator division."""
     a, b = np.asarray(left), np.asarray(right)
     if b.ndim == 0:
         return a / b
     if a.ndim == 0:
-        return a * np.linalg.pinv(b)
+        a = a.reshape(1, 1)
     return np.linalg.lstsq(b.conj().T, a.conj().T, rcond=None)[0].conj().T
 
 
 def mldivide(left, right):
-    """MATLAB A\\B: solve A*X=B."""
+    """MATLAB A\\B: solve A*X=B, with scalar numerator division."""
     a, b = np.asarray(left), np.asarray(right)
     if a.ndim == 0:
         return b / a
     if b.ndim == 0:
-        return np.linalg.pinv(a) * b
+        b = b.reshape(1, 1)
     return np.linalg.lstsq(a, b, rcond=None)[0]
 
 
@@ -189,7 +189,7 @@ def impz(numerator, denominator, sample_count=64):
         np.asarray(denominator).reshape(-1),
         impulse,
     )
-    return np.asarray(response).reshape(-1, 1), np.arange(count).reshape(1, -1)
+    return np.asarray(response).reshape(-1, 1), np.arange(count).reshape(-1, 1)
 
 
 def all(value):
