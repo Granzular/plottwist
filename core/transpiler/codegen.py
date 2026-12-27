@@ -415,7 +415,7 @@ class PythonGenerator:
                 return f"(bool({left}) and bool({right}))"
             if mapping.meaning == "short_circuit_or":
                 return f"(bool({left}) or bool({right}))"
-            if mapping.helper:
+            if mapping.lowering:
                 raise ValueError(f"Operator '{expression.operator}' requires an unimplemented helper: {mapping.helper}")
             return f"({left} {mapping.python_operator} {right})"
         if isinstance(expression, ReferenceExpression):
