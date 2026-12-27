@@ -53,8 +53,8 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         code = result["python_code"]
         self.assertIn("import matplotlib.pyplot as _pt_pyplot", code)
         self.assertIn("_pt_pyplot.plot(", code)
-        self.assertIn("_pt_pyplot.xlabel(str('Time (s)'))", code)
-        self.assertIn("_pt_pyplot.ylabel(str('Amplitude'))", code)
+        self.assertIn("_pt_pyplot.xlabel(_pt_compat_string('Time (s)'))", code)
+        self.assertIn("_pt_pyplot.ylabel(_pt_compat_string('Amplitude'))", code)
         self.assertIn("_pt_pyplot.grid(True)", code)
         self.assertNotIn("_mt.", code)
         self.assertNotIn("core.transpiler", code)
@@ -129,6 +129,19 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertFalse(result["success"])
         self.assertIn("function files are not supported", result["error"].lower())
 
+
+
+    def test_character_arrays_are_normalized_for_text_arguments(self):
+        result = run_matlab(
+            "label = 'Amplitude'; mode = 'high'; generator = 'twister'; "
+            "fmt = 'value=%d'; x = [1 2 3]; y = [3 2 1]; "
+            "plot(x, y, 'Color', 'r'); title(label); grid('off'); "
+            "rng(42, generator); b = butter(2, 0.2, mode); "
+            "fprintf(fmt, 7); figure('Name', label);",
+            engine="native",
+        )
+        self.assertTrue(result["success"], result["error"])
+        self.assertIn("_pt_compat_string", result["python_code"])
 
     def test_array_valued_if_conditions_are_rejected(self):
         result = translate_matlab_native(
