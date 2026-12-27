@@ -276,6 +276,8 @@ def index(value, indices):
             vectors.append(np.arange(dimension_size)[item])
             continue
         raw = np.asarray(item)
+        if raw.ndim > 2 or (raw.ndim == 2 and min(raw.shape) > 1):
+            raise ValueError("Matrix-valued subscripts are outside the supported MATLAB indexing subset.")
         if raw.dtype == bool:
             if raw.size != dimension_size:
                 raise IndexError("Logical index has a different size from its dimension.")
@@ -352,6 +354,8 @@ def set_index(value, indices, replacement):
             vectors.append(np.arange(dimension_size)[item])
         else:
             raw = np.asarray(item)
+            if raw.ndim > 2 or (raw.ndim == 2 and min(raw.shape) > 1):
+                raise ValueError("Matrix-valued subscripts are outside the supported MATLAB indexing subset.")
             if raw.dtype == bool:
                 if raw.size != dimension_size:
                     raise IndexError("Logical index has a different size from its dimension.")
