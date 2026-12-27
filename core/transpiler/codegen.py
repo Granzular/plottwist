@@ -185,7 +185,7 @@ class PythonGenerator:
         if isinstance(expression, RangeExpression):
             start = self._index_expr(expression.start, base, position, count)
             stop = self._index_expr(expression.end, base, position, count)
-            step = self._index_expr(expression.step, base, position, count) if expression.step is not None else "1"
+            step = self._index_raw(expression.step, base, position, count) if expression.step is not None else "1"
             index_value = f"np.arange({start}, ({stop}) + (1 if ({step}) > 0 else -1), {step}, dtype=int)"
         else:
             index_value = self._index_expr(expression, base, position, count)
