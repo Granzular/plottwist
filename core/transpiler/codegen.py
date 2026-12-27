@@ -29,15 +29,15 @@ class CodeGenerationResult:
 
 
 _FUNCTIONS = {
-    "mtimes": "_mt.mtimes",
-    "mpower": "_mt.mpower",
-    "ctranspose": "_mt.ctranspose",
-    "transpose": "_mt.transpose",
+    "mtimes": "np.matmul",
+    "mpower": "np.linalg.matrix_power",
+    "ctranspose": "np.conjugate",
+    "transpose": "np.transpose",
     "bilinear": "_mt.bilinear",
     "rng": "_mt.rng",
-    "randn": "_mt.randn",
+    "randn": "np.random.randn",
     "fprintf": "_mt.fprintf",
-    "string": "_mt.string",
+    "string": "str",
     "figure": "plt.figure",
     "subplot": "plt.subplot",
     "plot": "plt.plot",
@@ -52,11 +52,11 @@ _FUNCTIONS = {
     "clear": "_mt.clear",
     "clc": "_mt.clc",
     "close": "plt.close",
-    "butter": "_mt.butter",
-    "filter": "_mt.filter",
-    "freqz": "_mt.freqz",
-    "fft": "_mt.fft",
-    "ifft": "_mt.ifft",
+    "butter": "signal.butter",
+    "filter": "signal.lfilter",
+    "freqz": "signal.freqz",
+    "fft": "np.fft.fft",
+    "ifft": "np.fft.ifft",
     "sin": "np.sin",
     "tan": "np.tan",
     "cos": "np.cos",
@@ -64,13 +64,13 @@ _FUNCTIONS = {
     "angle": "np.angle",
     "unwrap": "_mt.unwrap",
     "log10": "np.log10",
-    "tf2zp": "_mt.tf2zp",
+    "tf2zp": "signal.tf2zpk",
     "impz": "_mt.impz",
-    "nextpow2": "_mt.nextpow2",
-    "length": "_mt.length",
-    "size": "_mt.size",
-    "all": "_mt.all",
-    "max": "_mt.max",
+    "nextpow2": "np.ceil",
+    "length": "max",
+    "size": "np.shape",
+    "all": "np.all",
+    "max": "np.max",
 }
 
 
@@ -210,6 +210,47 @@ class PythonGenerator:
             return f"({mapping.python_operator}{operand})"
         return self._expr(expression)
 
+    def _function_call(self, name: str, arguments: tuple[Expression, ...]) -> str:
+        args = [self._expr(arg) for arg in arguments]
+        joined = ", ".join(args)
+        if name in {"fft", "ifft"} and args:
+            axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            n_arg = f", n={args[1]}" if len(args) > 1 else ""
+            return f"np.fft.{name}({args[0]}{n_arg}, axis={axis})"
+        if name == "filter" and len(args) == 3:
+            axis = f"next((i for i, n in enumerate(np.shape({args[2]})) if n != 1), 0)"
+            return f"signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={axis})"
+        if name == "length" and args:
+            return f"(max(np.shape({args[0]})) if np.ndim({args[0]}) else 1)"
+        if name == "nextpow2" and args:
+            return f"(0 if abs(float({args[0]})) <= 1 else int(np.ceil(np.log2(abs(float({args[0]))))))"
+        if name == "ctranspose" and args:
+            return f"np.conjugate(np.asarray({args[0]})).T"
+        if name == "transpose" and args:
+            return f"np.asarray({args[0]}).T"
+        if name == "mtimes" and len(args) == 2:
+            return f"(({args[0]}) * ({args[1]}) if np.ndim({args[0]}) == 0 or np.ndim({args[1]}) == 0 else np.matmul({args[0]}, {args[1]}))"
+        if name == "mpower" and len(args) == 2:
+            return f"(({args[0]}) ** ({args[1]}) if np.ndim({args[0]}) == 0 else np.linalg.matrix_power({args[0]}, int({args[1]})))"
+        if name == "all" and args:
+            axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            return f"np.all({args[0]}, axis={axis}, keepdims=True)"
+        if name == "max" and len(args) == 1:
+            axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            return f"np.max({args[0]}, axis={axis}, keepdims=True)"
+        if name == "size" and args:
+            if len(args) == 1:
+                return f"np.shape({args[0]})"
+            return f"(np.shape({args[0]})[{args[1]} - 1] if {args[1]} <= np.ndim({args[0]}) else 1)"
+        if name == "randn":
+            return f"np.random.randn({joined})"
+        if name in {"clear", "clc"}:
+            return "None"
+        target = _FUNCTIONS.get(name)
+        if target is None:
+            raise ValueError(f"Function '{name}' has no implemented code-generation mapping.")
+        return f"{target}({joined})"
+
     def _expr(self, expression: Expression) -> str:
         if isinstance(expression, Name):
             constants = {"pi": "np.pi", "eps": "np.finfo(float).eps"}
@@ -237,7 +278,7 @@ class PythonGenerator:
             start = self._expr(expression.start)
             end = self._expr(expression.end)
             step = self._expr(expression.step) if expression.step is not None else "1"
-            return f"_mt.colon({start}, {step}, {end})"
+            return f"np.arange({start}, {end} + ({step}) * 0.5, {step}).reshape(1, -1)"
         if isinstance(expression, ColonExpression):
             raise ValueError("Standalone colon indexing is not supported by this code-generation slice.")
         if isinstance(expression, UnaryExpression):
@@ -246,9 +287,9 @@ class PythonGenerator:
                 raise ValueError(f"Unresolved unary operator: {expression.operator}")
             operand = self._expr(expression.operand)
             if mapping.meaning == "conjugate_transpose":
-                return f"_mt.ctranspose({operand})"
+                return f"np.conjugate(np.asarray({operand})).T"
             if mapping.meaning == "nonconjugate_transpose":
-                return f"_mt.transpose({operand})"
+                return f"np.asarray({operand}).T"
             if mapping.meaning == "logical_not":
                 return f"np.logical_not({operand})"
             return f"({mapping.python_operator}{operand})"
@@ -258,13 +299,13 @@ class PythonGenerator:
                 raise ValueError(f"Unresolved binary operator: {expression.operator}")
             left, right = self._expr(expression.left), self._expr(expression.right)
             if mapping.meaning == "matrix_multiplication":
-                return f"_mt.mtimes({left}, {right})"
+                return f"(({left}) * ({right}) if np.ndim({left}) == 0 or np.ndim({right}) == 0 else np.matmul({left}, {right}))"
             if mapping.meaning == "matrix_power":
-                return f"_mt.mpower({left}, {right})"
+                return f"(({left}) ** ({right}) if np.ndim({left}) == 0 else np.linalg.matrix_power({left}, int({right})))"
             if mapping.meaning == "matrix_right_division":
-                return f"_mt.mrdivide({left}, {right})"
+                return f"(np.asarray({left}) / ({right}) if np.ndim({right}) == 0 else np.linalg.solve(np.asarray({right}).T, np.asarray({left}).T).T)"
             if mapping.meaning == "matrix_left_division":
-                return f"_mt.mldivide({left}, {right})"
+                return f"(({right}) / ({left}) if np.ndim({left}) == 0 else np.linalg.solve({left}, {right}))"
             if mapping.reverse_operands:
                 return f"({right} {mapping.python_operator} {left})"
             if mapping.meaning == "elementwise_logical_and":
@@ -294,12 +335,12 @@ class PythonGenerator:
             target = _FUNCTIONS.get(name)
             if target is None:
                 raise ValueError(f"Function '{name}' has no implemented code-generation mapping.")
-            return f"{target}(" + ", ".join(self._expr(arg) for arg in expression.arguments) + ")"
+            return self._function_call(name, expression.arguments)
         if isinstance(expression, CommandCallExpression):
             target = _FUNCTIONS.get(expression.name)
             if target is None:
                 raise ValueError(f"Command-form function '{expression.name}' has no implemented mapping.")
-            return f"{target}(" + ", ".join(self._expr(arg) for arg in expression.arguments) + ")"
+            return self._function_call(expression.name, expression.arguments)
         if isinstance(expression, UnsupportedExpression):
             raise ValueError(f"Unsupported MATLAB expression: {expression.node_type}")
         raise ValueError(f"Unsupported expression type: {type(expression).__name__}")
