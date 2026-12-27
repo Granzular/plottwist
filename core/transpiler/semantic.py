@@ -132,8 +132,6 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "xline": FunctionMapping("xline", "core.transpiler.matlab_compat.xline"),
     "xlim": FunctionMapping("xlim", "core.transpiler.matlab_compat.xlim"),
     "zplane": FunctionMapping("zplane", "core.transpiler.matlab_compat.zplane"),
-    "clear": FunctionMapping("clear", "core.transpiler.matlab_compat.clear"),
-    "clc": FunctionMapping("clc", "core.transpiler.matlab_compat.clc"),
     "close": FunctionMapping("close", "core.transpiler.matlab_compat.close"),
     "butter": FunctionMapping(
         "butter", "core.transpiler.matlab_compat.butter", True,
@@ -412,7 +410,7 @@ class SemanticAnalyzer:
                 for item in row:
                     self._analyze_expression(item)
         elif isinstance(expression, CommandCallExpression):
-            if expression.name not in FUNCTION_MAPPINGS:
+            if expression.name not in FUNCTION_MAPPINGS and expression.name not in {"clear", "clc"}:
                 self._diagnostic(
                     "UNSUPPORTED_COMMAND_FORM",
                     f"MATLAB command-form call '{expression.name}' has no implemented mapping.",
