@@ -166,14 +166,30 @@ def _compatibility_definitions(source):
 
 
 def _loaded_names(node):
-    names = {
+    loaded = {
         item.id for item in ast.walk(node)
         if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Load)
     }
-    for item in ast.walk(node):
-        if isinstance(item, ast.Global):
-            names.update(item.names)
-    return names
+    local = {
+        item.id for item in ast.walk(node)
+        if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Store)
+    }
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        arguments = node.args
+        local.update(
+            argument.arg for argument in (
+                *arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs
+            )
+        )
+        if arguments.vararg:
+            local.add(arguments.vararg.arg)
+        if arguments.kwarg:
+            local.add(arguments.kwarg.arg)
+    global_names = {
+        name for item in ast.walk(node) if isinstance(item, ast.Global)
+        for name in item.names
+    }
+    return (loaded - local) | global_names
 
 
 def _collect_helpers(tree, compat_source):
