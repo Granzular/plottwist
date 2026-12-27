@@ -127,6 +127,23 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertFalse(result["success"])
         self.assertIn("function files are not supported", result["error"].lower())
 
+
+    def test_array_valued_if_conditions_are_rejected(self):
+        result = translate_matlab_native(
+            "x = [1 1]; if x; y = 1; end"
+        )
+        self.assertFalse(result["success"])
+        self.assertIn("scalar logical", result["error"].lower())
+
+    def test_clear_all_is_lowered_without_compatibility_helpers(self):
+        result = run_matlab(
+            "x = 1; y = 2; clear all; z = 3;",
+            engine="native",
+        )
+        self.assertTrue(result["success"], result["error"])
+        self.assertNotIn("_pt_compat_clear", result["python_code"])
+        self.assertNotIn("globals()", result["python_code"])
+
     def test_unknown_engine_is_rejected(self):
         result = run_matlab("x = 1;", engine="other")
 
