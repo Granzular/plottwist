@@ -284,6 +284,8 @@ class PythonGenerator:
             return f"(signal.bilinear(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), fs={args[2]})[0].reshape(1, -1), signal.bilinear(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), fs={args[2]})[1].reshape(1, -1))"
         if name == "rng" and args:
             return f"np.random.seed({args[0]})"
+        if name == "figure" and len(args) >= 2 and args[0].strip("'\\\"").lower() == "name":
+            return f"(plt.figure(), plt.gcf().canvas.manager.set_window_title(str({args[1]})), plt.gcf())[2]"
         if name == "unwrap" and args:
             axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             return f"np.unwrap({args[0]}, axis={axis})"
@@ -304,17 +306,26 @@ class PythonGenerator:
             style_arg = f", {style}" if style is not None else ""
             return f"plt.{name}(np.asarray({args[0]}).squeeze(), np.asarray({args[1]}).squeeze(){style_arg}, **{kwargs})"
         if name == "xline" and args:
+            if len(args) >= 3:
+                style = args[1].strip("'\\\"")
+                linestyle = "--" if "--" in style else "-." if "-." in style else ":" if ":" in style else "-"
+                color = next((value for value in "bgrcmykw" if value in style), "C0")
+                return f"(plt.axvline(float({args[0]}), linestyle={linestyle!r}, color={color!r}), plt.text(float({args[0]}), plt.ylim()[1], str({args[2]}), rotation=90, va='top', ha='right'))"
             return f"plt.axvline(float({args[0]}))"
         if name == "xlim" and args:
             return f"plt.xlim(*np.asarray({args[0]}).ravel())"
+        if name == "string" and args:
+            value = args[0]
+            return f"(str(np.asarray({value}).item()).lower() if np.asarray({value}).size == 1 and np.asarray({value}).dtype == bool else (str(np.asarray({value}).item()) if np.asarray({value}).size == 1 else str({value})))"
         if name == "fprintf" and args:
             if len(args) == 1:
                 return f"print(str({args[0]}), end='')"
-            return f"print(str({args[0]}) % ({', '.join(args[1:])}), end='')"
+            values = ", ".join(args[1:])
+            return f"print(str({args[0]}) % tuple(np.asarray(v).item() if np.asarray(v).size == 1 else v for v in ({values},)), end='')"
         if name == "zplane" and len(args) == 2:
             roots = f"signal.tf2zpk(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel())"
             circle = "np.linspace(0, 2 * np.pi, 512)"
-            return f"(plt.plot(np.cos({circle}), np.sin({circle}), 'k--', linewidth=0.8), plt.plot({roots}[0].real, {roots}[0].imag, 'ob', markerfacecolor='none'), plt.plot({roots}[1].real, {roots}[1].imag, 'xr'), plt.axhline(0, color='black', linewidth=0.5), plt.axvline(0, color='black', linewidth=0.5), plt.gca().set_aspect('equal', adjustable='box'), plt.gca())"
+            return f"(plt.plot(np.cos({circle}), np.sin({circle}), 'k--', linewidth=0.8), plt.plot({roots}[0].real, {roots}[0].imag, 'ob', markerfacecolor='none'), plt.plot({roots}[1].real, {roots}[1].imag, 'xr'), plt.axhline(0, color='black', linewidth=0.5), plt.axvline(0, color='black', linewidth=0.5), plt.gca().set_aspect('equal', adjustable='box'), plt.xlabel('Real'), plt.ylabel('Imaginary'), plt.gca())"
         if name == "length" and args:
             return f"(max(np.shape({args[0]})) if np.ndim({args[0]}) else 1)"
         if name == "nextpow2" and args:
