@@ -237,6 +237,24 @@ class PythonGenerator:
             return f"(signal.bilinear(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), fs={args[2]})[0].reshape(1, -1), signal.bilinear(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), fs={args[2]})[1].reshape(1, -1))"
         if name == "rng" and args:
             return f"np.random.seed({args[0]})"
+        if name == "unwrap" and args:
+            axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            return f"np.unwrap({args[0]}, axis={axis})"
+        if name == "grid" and args:
+            enabled = f"(str({args[0]}).lower() not in ('off', 'false', '0'))"
+            return f"plt.grid({enabled})"
+        if name in {"plot", "stem"} and len(args) >= 2:
+            return f"plt.{name}(np.asarray({args[0]}).squeeze(), np.asarray({args[1]}).squeeze())"
+        if name == "xline" and args:
+            return f"plt.axvline(float({args[0]}))"
+        if name == "fprintf" and args:
+            if len(args) == 1:
+                return f"print(str({args[0]}), end='')"
+            return f"print(str({args[0]}) % ({', '.join(args[1:])}), end='')"
+        if name == "zplane" and len(args) == 2:
+            roots = f"signal.tf2zpk(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel())"
+            circle = "np.linspace(0, 2 * np.pi, 512)"
+            return f"(plt.plot(np.cos({circle}), np.sin({circle}), 'k--', linewidth=0.8), plt.plot({roots}[0].real, {roots}[0].imag, 'ob', markerfacecolor='none'), plt.plot({roots}[1].real, {roots}[1].imag, 'xr'), plt.axhline(0, color='black', linewidth=0.5), plt.axvline(0, color='black', linewidth=0.5), plt.gca().set_aspect('equal', adjustable='box'), plt.gca())"
         if name == "length" and args:
             return f"(max(np.shape({args[0]})) if np.ndim({args[0]}) else 1)"
         if name == "nextpow2" and args:
