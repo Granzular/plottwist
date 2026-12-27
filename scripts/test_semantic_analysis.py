@@ -86,9 +86,9 @@ Z = ifft(X);
     assert not analysis.errors, analysis.errors
 
     butter = next(item for item in analysis.references if item.function and item.function.matlab_name == "butter")
-    assert butter.function.python_target == "core.transpiler.matlab_compat.butter"
+    assert butter.function.python_target == "scipy.signal.butter"
     assert butter.function.returns_multiple_values
-    assert FUNCTION_MAPPINGS["filter"].python_target == "core.transpiler.matlab_compat.filter"
+    assert FUNCTION_MAPPINGS["filter"].python_target == "scipy.signal.lfilter"
     assert next(
         item.mapping.helper for item in analysis.operators
         if item.mapping.meaning == "matrix_multiplication"
@@ -97,7 +97,7 @@ Z = ifft(X);
         item.mapping.helper for item in analysis.operators
         if item.mapping.meaning == "conjugate_transpose"
     ) == "core.transpiler.matlab_compat.ctranspose"
-    assert FUNCTION_MAPPINGS["freqz"].python_target == "core.transpiler.matlab_compat.freqz"
+    assert FUNCTION_MAPPINGS["freqz"].python_target == "scipy.signal.freqz"
     assert set(FUNCTION_MAPPINGS) == set(_FUNCTIONS), (set(FUNCTION_MAPPINGS) - set(_FUNCTIONS), set(_FUNCTIONS) - set(FUNCTION_MAPPINGS))
 
     # A name assigned in the script is an array/scalar variable, not a call.
