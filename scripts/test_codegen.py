@@ -155,6 +155,8 @@ product = mtimes(A, B);
 power = mpower(A, 2);
 right = A / B;
 left = A \\ B;
+right_scalar = A \\ 2;
+left_scalar = 2 / B;
 plain_transpose = transpose(A);
 conjugate_transpose = ctranspose(A);
 largest_dimension = length(v);
@@ -174,6 +176,8 @@ fprintf('native=%d', 5);
     assert np.array_equal(native_namespace["power"], np.linalg.matrix_power([[1, 2], [3, 5]], 2))
     assert np.allclose(native_namespace["right"], np.linalg.solve(np.array([[2, 1], [1, 3]]).T, np.array([[1, 2], [3, 5]]).T).T)
     assert np.allclose(native_namespace["left"], np.linalg.lstsq(np.array([[1, 2], [3, 5]]), np.array([[2, 1], [1, 3]]), rcond=None)[0])
+    assert np.allclose(native_namespace["right_scalar"], np.linalg.inv(np.array([[1, 2], [3, 5]])) * 2)
+    assert np.allclose(native_namespace["left_scalar"], 2 * np.linalg.inv(np.array([[2, 1], [1, 3]])))
     assert native_namespace["plain_transpose"].shape == (2, 2)
     assert native_namespace["conjugate_transpose"].shape == (2, 2)
     assert native_namespace["largest_dimension"] == 3
