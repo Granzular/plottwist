@@ -276,7 +276,8 @@ last = x(end*1);
     assert literals_namespace["falsehood"] is False
     assert np.isnan(literals_namespace["missing"])
     assert np.isinf(literals_namespace["infinity"])
-    assert literals_namespace["escaped"] == "it's"
+    assert "".join(literals_namespace["escaped"].ravel(order="F").tolist()) == "it's"
+    assert literals_namespace["escaped"].shape == (1, 4)
     assert literals_namespace["double_escaped"] == 'say "hi"'
     assert literals_namespace["chars"].shape == (2, 2)
     assert literals_namespace["chars"].tolist() == [["a", "b"], ["c", "d"]]
