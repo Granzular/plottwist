@@ -200,7 +200,7 @@ _BINARY_OPERATORS: dict[str, OperatorMapping] = {
     ".*": OperatorMapping(".*", "*", "elementwise_multiplication"),
     "/": OperatorMapping("/", "/", "matrix_right_division", lowering="numpy.linalg.lstsq on conjugate-transposed operands with scalar dispatch"),
     "./": OperatorMapping("./", "/", "elementwise_right_division"),
-    "\\": OperatorMapping("\\", "/", "matrix_left_division", lowering="numpy.linalg.solve"),
+    "\\": OperatorMapping("\\", "/", "matrix_left_division", lowering="numpy.linalg.lstsq"),
     ".\\": OperatorMapping(".\\", "/", "elementwise_left_division", reverse_operands=True),
     "^": OperatorMapping(
         "^", "matlab_mpower", "matrix_power",
