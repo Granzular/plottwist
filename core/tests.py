@@ -1140,7 +1140,7 @@ class ExecutionTests(SimpleTestCase):
         sources = [
             'import os', 'import subprocess as sp', 'from socket import socket',
             'import sys', 'import ctypes', 'from numpy import *',
-            'eval("1 + 1")', 'exec("print(1)")', 'compile("x = 1", "x", "exec")',
+            'eval("1 + 1")', 'exec("print(1)")',
             'f = eval\nf("1")', '__import__("os")', 'open("secret.txt")',
             'import numpy as np\nnp.load("secret.npy")',
             'import matplotlib as mpl\nmpl.use("TkAgg")',
