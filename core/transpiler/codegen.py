@@ -17,6 +17,7 @@ from .ir import (
 from .semantic import (
     ReferenceKind, SemanticAnalysis, analyze_script,
 )
+from .standalone import make_standalone
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,12 +95,9 @@ class PythonGenerator:
             "import numpy as np",
             "from scipy import signal",
         ]
-        # Keep output independent of Plottwist when no compatibility helpers
-        # are required by the translated program.
-        if any("_mt." in line for line in body):
-            imports.append("from core.transpiler import matlab_compat as _mt")
         code = "\n".join(imports) + "\n\n" + "\n".join(body) + "\n"
         try:
+            code = make_standalone(code)
             ast.parse(code)
         except SyntaxError as exc:
             return CodeGenerationResult(
