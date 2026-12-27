@@ -402,7 +402,16 @@ class PythonGenerator:
             if target is None:
                 raise ValueError(f"Command-form function '{expression.name}' has no implemented mapping.")
             target = target.replace("np.", self._numpy_alias + ".")
-            return f"{target}(" + ", ".join(self._expr(arg) for arg in expression.arguments) + ")"
+            rendered_arguments = []
+            for position, argument in enumerate(expression.arguments):
+                if (
+                    expression.name in {"grid", "close"} and position == 0
+                    and isinstance(argument, Literal) and argument.kind == "char_array"
+                ):
+                    rendered_arguments.append(repr(self._literal_value(argument)))
+                else:
+                    rendered_arguments.append(self._expr(argument))
+            return f"{target}(" + ", ".join(rendered_arguments) + ")"
         if isinstance(expression, UnsupportedExpression):
             raise ValueError(f"Unsupported MATLAB expression: {expression.node_type}")
         raise ValueError(f"Unsupported expression type: {type(expression).__name__}")
