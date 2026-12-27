@@ -61,7 +61,7 @@ class OperatorMapping:
     python_operator: str
     meaning: str
     reverse_operands: bool = False
-    helper: str | None = None
+    lowering: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,7 +73,7 @@ class OperatorResolution:
 @dataclass(frozen=True, slots=True)
 class RangeResolution:
     expression: RangeExpression
-    strategy: str = "matlab_colon"
+    strategy: str = "numpy_arange_inclusive"
     endpoint: str = "inclusive"
 
 
@@ -195,10 +195,10 @@ _BINARY_OPERATORS: dict[str, OperatorMapping] = {
     "-": OperatorMapping("-", "-", "subtraction"),
     "*": OperatorMapping(
         "*", "matlab_mtimes", "matrix_multiplication",
-        helper="numpy.matmul with scalar dispatch",
+        lowering="numpy.matmul with scalar dispatch",
     ),
     ".*": OperatorMapping(".*", "*", "elementwise_multiplication"),
-    "/": OperatorMapping("/", "/", "matrix_right_division", helper="numpy.linalg.solve on transposed operands"),
+    "/": OperatorMapping("/", "/", "matrix_right_division", lowering="numpy.linalg.lstsq on conjugate-transposed operands with scalar dispatch"),
     "./": OperatorMapping("./", "/", "elementwise_right_division"),
     "\\": OperatorMapping("\\", "/", "matrix_left_division", helper="numpy.linalg.solve"),
     ".\\": OperatorMapping(".\\", "/", "elementwise_left_division", reverse_operands=True),
