@@ -404,7 +404,7 @@ class PythonGenerator:
             if mapping.meaning == "matrix_right_division":
                 return f"(np.asarray({left}) / ({right}) if np.ndim({right}) == 0 else (np.asarray({left}) * np.linalg.inv({right}) if np.ndim({left}) == 0 else np.linalg.lstsq(np.asarray({right}).conj().T, np.asarray({left}).conj().T, rcond=None)[0].conj().T))"
             if mapping.meaning == "matrix_left_division":
-                return f"(({right}) / ({left}) if np.ndim({left}) == 0 else np.linalg.lstsq(np.asarray({left}), np.asarray({right}), rcond=None)[0])"
+                return f"(({right}) / ({left}) if np.ndim({left}) == 0 else (np.linalg.inv({left}) * ({right}) if np.ndim({right}) == 0 else np.linalg.lstsq(np.asarray({left}), np.asarray({right}), rcond=None)[0]))"
             if mapping.reverse_operands:
                 return f"({right} {mapping.python_operator} {left})"
             if mapping.meaning == "elementwise_logical_and":
