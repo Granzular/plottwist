@@ -103,7 +103,6 @@ selected = row(mask);
 row(mask) = 9;
 """
     index_code, _ = compile_source(indexing)
-    print("GENERATED INDEXING CODE\\n" + index_code)
     index_namespace = {}
     exec(compile(index_code, "<matlab-indexing>", "exec"), index_namespace)
     assert index_namespace["first"] == 10
