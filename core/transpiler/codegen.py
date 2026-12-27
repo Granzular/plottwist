@@ -217,6 +217,10 @@ class PythonGenerator:
             axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             n_arg = f", n={args[1]}" if len(args) > 1 else ""
             return f"np.fft.{name}({args[0]}{n_arg}, axis={axis})"
+        if name == "butter" and len(args) >= 2:
+            order, cutoff = args[0], args[1]
+            option = args[2] if len(args) > 2 else "'low'"
+            return f"(signal.butter(int({order}), np.asarray({cutoff}).squeeze(), btype=('lowpass' if str({option}).lower() in ('low', 'lowpass') else 'highpass' if str({option}).lower() in ('high', 'highpass') else 'bandpass' if str({option}).lower() in ('bandpass', 'pass') else 'bandstop'), analog=(str({option}).lower() == 's'), output='ba')[0].reshape(1, -1), signal.butter(int({order}), np.asarray({cutoff}).squeeze(), btype=('lowpass' if str({option}).lower() in ('low', 'lowpass') else 'highpass' if str({option}).lower() in ('high', 'highpass') else 'bandpass' if str({option}).lower() in ('bandpass', 'pass') else 'bandstop'), analog=(str({option}).lower() == 's'), output='ba')[1].reshape(1, -1))"
         if name == "filter" and len(args) == 3:
             axis = f"next((i for i, n in enumerate(np.shape({args[2]})) if n != 1), 0)"
             return f"signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={axis})"
