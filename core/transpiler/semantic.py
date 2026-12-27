@@ -311,10 +311,14 @@ class SemanticAnalyzer:
         self._symbols = _assigned_symbols(script)
         array_symbols = set()
         for statement in _iter_statements(script.statements):
-            if isinstance(statement, Assignment) and isinstance(statement.value, (MatrixExpression, RangeExpression)):
-                if isinstance(statement.value, RangeExpression) or sum(
-                    len(row) for row in statement.value.rows
-                ) != 1:
+            if isinstance(statement, Assignment):
+                value_is_array = any(
+                    isinstance(item, RangeExpression)
+                    or isinstance(item, MatrixExpression)
+                    and sum(len(row) for row in item.rows) != 1
+                    for item in _walk_expression(statement.value)
+                )
+                if value_is_array:
                     array_symbols.update(
                         target.value for target in statement.targets
                         if isinstance(target, Name)
@@ -410,6 +414,11 @@ class SemanticAnalyzer:
                         or name in {"close", "grid"} and argument_count > 1
                         or name == "xlim" and argument_count != 1
                         or name == "subplot" and argument_count != 3
+                        or name in {"title", "xlabel", "ylabel", "xline", "plot", "stem"} and argument_count < 1
+                        or name == "zplane" and argument_count != 2
+                        or name == "fprintf" and argument_count < 1
+                        or name == "rng" and not 1 <= argument_count <= 2
+                        or name in {"string", "length", "nextpow2", "unwrap", "sin", "tan", "cos", "abs", "angle", "log10"} and argument_count != 1
                     )
                     if invalid_arity:
                         self._diagnostic(
