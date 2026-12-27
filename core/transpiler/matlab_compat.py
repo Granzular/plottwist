@@ -467,9 +467,12 @@ def fprintf(format_string, *values):
     import re
 
     fmt = string(format_string)
+    escapes = {"n": "\\n", "t": "\\t", "r": "\\r", "b": "\\b", "f": "\\f", "v": "\\v", "\\\\": "\\\\"}
+    fmt = re.sub(r"\\\\([ntrbfv\\\\])", lambda match: escapes[match.group(1)], fmt)
+    fmt = fmt.replace("%%", "%")
     if not values:
         print(fmt, end="")
-        return 0
+        return len(fmt)
     # MATLAB cycles the format specification over column-major input values.
     flattened = []
     for value in values:
@@ -496,9 +499,9 @@ def fprintf(format_string, *values):
             elif conversion in "fFeEgG":
                 rendered = token % float(value)
             elif conversion == "c":
-                rendered = token % (chr(int(value)) if isinstance(value, (int, np.integer)) else str(value)[0])
+                rendered = token % (chr(int(value)) if isinstance(value, (int, np.integer)) else string(value)[0])
             else:
-                rendered = token % str(value)
+                rendered = token % string(value)
             output.append(rendered)
             cursor = match.end()
             value_index += 1
