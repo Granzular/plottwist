@@ -41,9 +41,10 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertIn("not allowed", _check_source(application_source))
 
     def test_plotting_wrappers_are_rewritten_to_matplotlib(self):
-        result = translate_matlab_native(
+        result = run_matlab(
             "t = 0:0.1:1; x = sin(2*pi*t); plot(t, x); "
-            "xlabel('Time (s)'); ylabel('Amplitude'); grid('on');"
+            "xlabel('Time (s)'); ylabel('Amplitude'); grid('on');",
+            engine="native",
         )
 
         self.assertTrue(result["success"], result["error"])
@@ -56,6 +57,7 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertNotIn("_mt.", code)
         self.assertNotIn("core.transpiler", code)
         self.assertNotIn("_pt_compat_plot", code)
+        self.assertEqual(len(result["figures"]), 1)
 
     def test_compatibility_dependency_closure_is_included_and_executes(self):
         result = run_matlab("x = [1 2 3]; y = fft(x);", engine="native")
@@ -68,7 +70,7 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertNotIn("core.transpiler", code)
 
     def test_module_state_dependencies_are_included(self):
-        result = translate_matlab_native("rng(42); x = randn(2, 2);")
+        result = run_matlab("rng(42); x = randn(2, 2);", engine="native")
 
         self.assertTrue(result["success"], result["error"])
         code = result["python_code"]
@@ -76,6 +78,13 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertIn("def _pt_compat_rng(", code)
         self.assertIn("def _pt_compat_randn(", code)
         self.assertNotIn("_mt.", code)
+
+    def test_fprintf_helper_runs_with_its_standard_library_dependency(self):
+        result = run_matlab("fprintf('Value: %d', 7);", engine="native")
+
+        self.assertTrue(result["success"], result["error"])
+        self.assertIn("Value: 7", result["stdout"])
+        self.assertNotIn("core.transpiler", result["python_code"])
 
     def test_unknown_engine_is_rejected(self):
         result = run_matlab("x = 1;", engine="other")
