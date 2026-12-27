@@ -35,10 +35,10 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
 
     def test_plottwist_imports_are_not_allowed_in_generated_python(self):
         compatibility_source = ast.parse(
-            "from core.transpiler import matlab_compat as _mt\\n"
-            "x = _mt.length([1, 2])\\n"
+            "from core.transpiler import matlab_compat as _mt\n"
+            "x = _mt.length([1, 2])\n"
         )
-        application_source = ast.parse("from core.accounts import User\\n")
+        application_source = ast.parse("from core.accounts import User\n")
         self.assertIn("not allowed", _check_source(compatibility_source))
         self.assertIn("not allowed", _check_source(application_source))
 
