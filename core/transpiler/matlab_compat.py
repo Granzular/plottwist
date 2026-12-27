@@ -359,10 +359,10 @@ def set_index(value, indices, replacement):
     if replacement_array.size == 0:
         full_axes = [
             axis for axis, (selected, dimension) in enumerate(zip(vectors, array.shape))
-            if selected.size == 1 and all(
+            if selected.size == 1 and sum(
                 other.size == array.shape[index]
                 for index, other in enumerate(vectors) if index != axis
-            )
+            ) == len(vectors) - 1
         ]
         if len(full_axes) != 1:
             raise ValueError("MATLAB deletion must remove a complete row, column, or linear vector selection.")
