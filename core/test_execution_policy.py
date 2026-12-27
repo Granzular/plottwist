@@ -1,6 +1,8 @@
 """Regression tests for structural Python execution policy checks."""
 import ast
+
 from django.test import SimpleTestCase
+
 from .execution import _check_source, execute_python
 
 class ExecutionPolicyStructureTests(SimpleTestCase):
