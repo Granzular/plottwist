@@ -353,7 +353,8 @@ class PythonGenerator:
                         else:
                             raise ValueError("clear only supports explicit variable names or clear all.")
                 return "\n".join(
-                    f"globals().pop({name!r}, None)" for name in names
+                    f"try:\n    del {name}\nexcept NameError:\n    pass"
+                    for name in names
                 ) or "pass"
             target = _FUNCTIONS.get(expression.name)
             if target is None:
