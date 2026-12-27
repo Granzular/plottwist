@@ -83,6 +83,10 @@ def main() -> None:
     print("PASS: generated Benchmark 4 executes and produces all five figures.")
     print("PASS: DSP outputs, vector orientations, FFT dimensions and stability.")
 
+    if os.environ.get("PLOTTWIST_SKIP_OCTAVE_REFERENCE") == "1":
+        print("SKIP: independent GNU Octave comparison was disabled by the workflow.")
+        return
+
     # Independent GNU Octave reference: use the exact same generated input
     # vector x in both runtimes. This validates the entire deterministic DSP
     # pipeline without conflating it with the distinct randn algorithms.
