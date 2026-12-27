@@ -2,49 +2,75 @@
 
 ## Scope
 
-This work covers four related changes:
+This work makes native-transpiler output independently executable with Python and the declared NumPy, SciPy, and Matplotlib dependencies. Generated source must not import Plottwist, its compatibility module, or the downloadable transpiler package.
 
-1. Generated native-transpiler Python must run outside Plottwist with Python and the declared NumPy, SciPy, and Matplotlib dependencies. It must not import `core`, `matlab_compat`, or the downloadable transpiler package.
-2. Existing MATLAB compatibility behaviour must be preserved while compatibility calls are resolved into ordinary Python/NumPy/SciPy/Matplotlib expressions during translation post-processing.
-3. Figures from both translation engines must receive the same final layout treatment before capture.
-4. The workspace translation-method selector must clearly communicate that Groq and the native Transpiler are selectable methods, with the native method marked Experimental as secondary metadata.
+It also retains the earlier workspace translation-method selector and shared figure-layout work.
 
 ## Architectural decisions
 
-- Compatibility helpers are an implementation detail of the native translation pipeline, not a runtime dependency of generated Python.
-- The existing helper implementations are the behavioural reference. The transformation must preserve their supported semantics rather than replace them with approximate string substitutions.
-- The translation post-processing stage is the intended place to resolve native compatibility operations. It must validate the transformed Python and reject any remaining Plottwist-specific imports or helper references.
-- The execution runner is a shared final rendering boundary. Figure layout is applied after submitted plotting commands and immediately before PNG capture so both translation engines receive consistent treatment.
-- The application execution service must remain separate from the generated source. The execution runner must not need to make `core` importable merely to execute downloaded Python.
+- `matlab_compat.py` remains the single source of truth for MATLAB-specific compatibility behaviour.
+- Generated source uses direct Python/library calls where the translation is known to preserve behaviour.
+- Remaining compatibility calls are resolved after code generation. Only referenced helper definitions, their transitive helper dependencies, and required module-level state are copied into the output.
+- Helper extraction is AST-based. It does not import or execute the compatibility module.
+- Copied helper names receive a private prefix to avoid collisions with names in the translated script.
+- The final source is parsed and compiled before it is returned. Unresolved compatibility references and Plottwist imports are rejected.
+- The execution runner must remain independent of the application import path.
 
-## Progress
+## Implemented
 
-### Implemented on this branch
+### Standalone generation
 
-- Native code generation now omits the Plottwist compatibility import when the emitted statements do not reference compatibility helpers. This makes helper-free native translations (for example, a scalar assignment) independent of the application package.
-- Added an integration assertion that a helper-free native translation contains no Plottwist import or compatibility call and still completes through the shared execution pipeline.
-- Redesigned the workspace method selector as two distinct selectable surfaces.
-- Added a clear selected state, hover, active, keyboard-focus, disabled, dark-theme, narrow-screen, and reduced-motion styling.
-- Changed the method group label to “Translation method”.
-- Made “Experimental” a smaller amber secondary label without an icon.
-- Updated the workspace's compiled selector stylesheet.
-- Added a shared `figure.tight_layout()` call immediately before figure capture in the execution runner.
+- Added `core/transpiler/standalone.py` as the post-generation source assembler and dependency resolver.
+- Added recursive helper dependency collection from `matlab_compat.py`.
+- Included module-level state dependencies, currently including the shared random generator used by `rng` and `randn`.
+- Added helper-name prefixing and final syntax/import validation.
+- Removed the generated-code import of `core.transpiler.matlab_compat`.
+- Removed the execution validator's exception for `core.transpiler`.
+- Removed the execution runner's application-root `sys.path` injection.
 
-### Remaining
+### Direct Matplotlib mappings
 
-- Replace native code-generation references to `_mt` with a post-processing transformation that emits equivalent native Python expressions.
-- Cover every currently generated compatibility operation, including MATLAB colon/range behaviour, 1-based and column-major indexing, contextual `end`, matrix operations, MATLAB vector orientation, DSP helper mappings, and plotting wrappers.
-- Remove the execution runner's compatibility-only `sys.path` injection once no generated source imports the application package.
-- Add tests that assert generated native code contains no Plottwist imports or helper calls and executes in an isolated environment with only the declared scientific dependencies.
-- Add regression tests comparing the emitted expressions with the existing compatibility helper behaviour across supported scalar, vector, matrix, and plotting cases.
-- Run the Django test suite and browser checks at desktop and mobile widths; inspect the actual rendered selector and figure output.
+The post-processor currently rewrites these simple wrapper calls:
 
-## Limitations and verification status
+- Two-argument `plot` and `stem` calls to `plt.plot` and `plt.stem`, preserving the wrapper's NumPy squeeze behaviour.
+- `title`, `xlabel`, and `ylabel` to Matplotlib calls with string conversion.
+- Literal `grid('on')` and `grid('off')` states to `plt.grid(True/False)`.
+- No-argument `figure` to `plt.figure()`.
+- `close` calls to `plt.close`, with no-argument close retaining the compatibility behaviour of closing all figures.
 
-The selector and figure-capture changes have been committed to this feature branch, but have not been run in a local checkout or visually verified in a browser in this work session. The repository connection supports source inspection and GitHub commits, but this session does not currently have a working local checkout/runtime for executing the project's tests.
+Calls with MATLAB graphics property arguments remain compatibility helpers for now. This avoids losing MATLAB style/property parsing.
 
-The central standalone-output requirement is **not complete** until the compatibility transformation, isolated execution tests, and removal of the execution runner's compatibility import path are implemented. Do not describe generated native Python as standalone before those checks pass.
+### Existing workspace work
 
-## Next direction
+- The workspace translation selector uses distinct selectable surfaces for Groq and the native Transpiler.
+- Selected, hover, active, keyboard-focus, disabled, dark-theme, narrow-screen, and reduced-motion states are styled.
+- The selector group label is “Translation method”; “Experimental” is secondary metadata.
+- The compiled selector stylesheet is updated.
+- The shared execution runner applies `figure.tight_layout()` immediately before capture.
 
-Implement the compatibility transformation against the existing helper semantics, starting with the generated call inventory in `core/transpiler/codegen.py` and the behavioural definitions in `core/transpiler/matlab_compat.py`. Keep the transformation AST-based and conservative. Reject unsupported or ambiguous rewrites rather than silently changing MATLAB behaviour. Once the transformation is covered by regression tests, remove the runtime compatibility import path and verify the downloaded source in an environment where Plottwist is unavailable.
+## Current limitations
+
+- DSP operations, MATLAB indexing, colon/range handling, matrix semantics, vector orientation, and plotting calls with additional MATLAB properties still use compatibility helper definitions.
+- The generated file currently imports NumPy and SciPy's `signal` module unconditionally. This is valid with the declared dependencies, although import minimization can be considered separately.
+- Direct plotting rewrites intentionally cover only call forms whose argument and behaviour mapping is established.
+- This change removes Plottwist as a generated-source dependency; it does not claim that every MATLAB compatibility operation has been replaced by a native library equivalent.
+
+## Verification plan and status
+
+Integration tests now cover:
+
+- Helper-free native translation through the shared execution pipeline.
+- Direct plotting rewrites and the expected Matplotlib calls.
+- Recursive inclusion of the FFT helper dependency.
+- Inclusion of module-level random-generator state.
+- Rejection of Plottwist imports by the execution validator.
+- Execution of generated helper-based code through the isolated runner, which no longer adds the application root to `sys.path`.
+
+The repository connection in this work session does not provide a local project runtime. GitHub Actions must therefore verify the committed tests. Browser verification of the workspace selector is a separate outstanding check.
+
+## Next directions
+
+1. Run the feature-branch CI and fix any test or integration failures.
+2. Expand direct library mappings only when they preserve the compatibility helper's documented semantics.
+3. Add focused regression cases for helper dependency closure across indexing, matrix operations, DSP, graphics properties, and module-level state.
+4. Consider conditional import minimization after the output and behaviour tests are stable.
