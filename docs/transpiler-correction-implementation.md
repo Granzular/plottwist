@@ -119,7 +119,7 @@ A local project checkout/runtime is not available in this work session. Verifica
 
 **Full Django suite: unrelated browser failure**
 - The full suite ran 268 tests. The transpiler tests passed.
-- The only remaining failure is `core.test_browser.WorkspaceBrowserTests.test_workspace_selection_downloads_and_responsive_layout`: headless browser computed an empty background color where the test expects `#fafaf8`. Browser-profile temporary-directory cleanup also reported a non-empty directory.
+- The only remaining failure is `core.test_browser.WorkspaceBrowserTests.test_workspace_selection_downloads_and_responsive_layout`: headless browser computed an empty background color where the test expects `#fafaf8`.
 - This is outside the transpiler scope. No browser tests or browser implementation were changed. The workflow job is therefore red despite the dedicated transpiler regression step passing.
 
 **Not verified**
