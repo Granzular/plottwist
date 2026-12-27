@@ -1,4 +1,5 @@
 import ast
+from pathlib import Path
 
 from django.test import SimpleTestCase
 
@@ -102,7 +103,7 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         result = run_matlab(
             "np = 5; signal = [1 0 0]; plt = 2; "
             "_pt_compat_fft = 7; y = sin(1); z = fft(signal); "
-            "b = butter(2, 0.2); figure;",
+            "b = butter(2, 0.2);\\nfigure;",
             engine="native",
         )
         self.assertTrue(result["success"], result["error"])
