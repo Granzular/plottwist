@@ -139,7 +139,8 @@ class PythonGenerator:
                 else:
                     raise ValueError("This indexed/destructuring assignment form is not supported.")
             elif isinstance(statement, ExpressionStatement):
-                output.append(f"{pad}{self._expr(statement.expression)}")
+                generated = self._expr(statement.expression)
+                output.extend(f"{pad}{line}" for line in generated.splitlines())
             elif isinstance(statement, IfStatement):
                 for index, branch in enumerate(statement.branches):
                     keyword = "if" if index == 0 else "elif"
