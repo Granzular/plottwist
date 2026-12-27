@@ -84,6 +84,7 @@ class PythonGenerator:
                 False, "", f"Semantic analysis failed: {messages}",
                 analysis.diagnostics,
             )
+        self._temp_counter = 0
         self._references = {id(item.expression): item for item in analysis.references}
         self._operators = {id(item.expression): item.mapping for item in analysis.operators}
         try:
@@ -118,13 +119,22 @@ class PythonGenerator:
                         raise ValueError("Indexed assignment target has no array-index resolution.")
                     if not isinstance(target.base, Name):
                         raise ValueError("Only named arrays can be assigned through an index.")
-                    indices = ", ".join(
+                    indices = [
                         self._index_argument(arg, target.base.value, position, len(target.arguments))
                         for position, arg in enumerate(target.arguments)
-                    )
-                    output.append(
-                        f"{pad}{target.base.value} = _mt.set_index({target.base.value}, ({indices}), {self._expr(statement.value)})"
-                    )
+                    ]
+                    temporary = f"__pt_index_{self._temp_counter}"
+                    self._temp_counter += 1
+                    output.append(f"{pad}{temporary} = np.array({target.base.value}, copy=True)")
+                    if len(indices) == 1:
+                        flat = f"{temporary}.ravel(order='F').copy()"
+                        flat_name = f"{temporary}_flat"
+                        output.append(f"{pad}{flat_name} = {flat}")
+                        output.append(f"{pad}{flat_name}[{indices[0]}] = {self._expr(statement.value)}")
+                        output.append(f"{pad}{target.base.value} = {flat_name}.reshape({temporary}.shape, order='F')")
+                    else:
+                        output.append(f"{pad}{temporary}[({', '.join(indices)},)] = {self._expr(statement.value)}")
+                        output.append(f"{pad}{target.base.value} = {temporary}")
                 elif all(isinstance(target, Name) for target in statement.targets):
                     lhs = ", ".join(target.value for target in statement.targets)
                     output.append(f"{pad}{lhs} = {self._expr(statement.value)}")
@@ -175,18 +185,18 @@ class PythonGenerator:
         if isinstance(expression, RangeExpression):
             start = self._index_expr(expression.start, base, position, count)
             stop = self._index_expr(expression.end, base, position, count)
-            step = (
-                self._index_expr(expression.step, base, position, count)
-                if expression.step is not None else "1"
-            )
-            return f"_mt.index_range({start}, {step}, {stop})"
+            step = self._index_expr(expression.step, base, position, count) if expression.step is not None else "1"
+            return f"np.arange({start}, ({stop}) + (1 if ({step}) > 0 else -1), {step}, dtype=int)"
         return self._index_expr(expression, base, position, count)
 
     def _index_expr(
         self, expression: Expression, base: str, position: int, count: int
     ) -> str:
         if isinstance(expression, Name) and expression.value == "end":
-            return f"_mt.end_index({base}, {position + 1}, {count})"
+            shape = f"np.shape({base})"
+            if count == 1:
+                return f"(np.size({base}) - 1)"
+            return f"(({shape}[{position}] - 1) if {position} < {count - 1} and {position} < len({shape}) else (int(np.prod({shape}[{position}:])) - 1) if {position} == {count - 1} and {position} < len({shape}) else 0)"
         if isinstance(expression, BinaryExpression):
             mapping = self._operators.get(id(expression))
             if mapping is None:
@@ -208,7 +218,8 @@ class PythonGenerator:
             if mapping.meaning == "logical_not":
                 return f"np.logical_not({operand})"
             return f"({mapping.python_operator}{operand})"
-        return self._expr(expression)
+        value = self._expr(expression)
+        return f"(np.asarray({value}) if np.asarray({value}).dtype == bool else np.asarray({value}, dtype=int) - 1)"
 
     def _function_call(self, name: str, arguments: tuple[Expression, ...]) -> str:
         args = [self._expr(arg) for arg in arguments]
@@ -361,11 +372,16 @@ class PythonGenerator:
             if resolution.kind == ReferenceKind.ARRAY_INDEX:
                 if not isinstance(expression.base, Name):
                     raise ValueError("Only named arrays can be indexed.")
-                indices = ", ".join(
+                indices = [
                     self._index_argument(arg, expression.base.value, position, len(expression.arguments))
                     for position, arg in enumerate(expression.arguments)
-                )
-                return f"_mt.index({expression.base.value}, ({indices}))"
+                ]
+                if len(indices) == 1:
+                    if isinstance(expression.arguments[0], ColonExpression):
+                        return f"np.asarray({expression.base.value}).ravel(order='F').reshape(-1, 1)"
+                    selected = f"np.asarray({expression.base.value}).ravel(order='F')[{indices[0]}]"
+                    return f"({selected}.reshape(1, -1) if np.ndim({selected}) > 0 and np.asarray({expression.base.value}).ndim == 2 and np.asarray({expression.base.value}).shape[0] == 1 else {selected}.reshape(-1, 1) if np.ndim({selected}) > 0 else {selected})"
+                return f"np.asarray({expression.base.value})[({', '.join(indices)},)]"
             name = expression.base.value if isinstance(expression.base, Name) else ""
             target = _FUNCTIONS.get(name)
             if target is None:
