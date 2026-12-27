@@ -108,7 +108,7 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertIn("import numpy as _pt_numpy", result["python_code"])
         self.assertIn("from scipy import signal as _pt_signal", result["python_code"])
         self.assertNotIn("import numpy as np", result["python_code"])
-        self.assertNotIn("from scipy import signal\\n", result["python_code"])
+        self.assertNotIn("from scipy import signal\n", result["python_code"])
         self.assertIn("_pt_compat__fft", result["python_code"])
 
     def test_clear_command_removes_named_variables(self):
@@ -122,7 +122,7 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
 
     def test_function_files_have_explicit_unsupported_diagnostic(self):
         result = translate_matlab_native(
-            "function y = f(x)\\ny = x + 1;\\nend"
+            "function y = f(x)\ny = x + 1;\nend"
         )
         self.assertFalse(result["success"])
         self.assertIn("function files are not supported", result["error"].lower())
