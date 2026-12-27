@@ -135,7 +135,7 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "ylabel": FunctionMapping("ylabel", "matplotlib.pyplot.ylabel"),
     "xline": FunctionMapping("xline", "matplotlib.pyplot.axvline"),
     "xlim": FunctionMapping("xlim", "matplotlib.pyplot.xlim"),
-    "zplane": FunctionMapping("zplane", "core.transpiler.matlab_compat.zplane"),
+    "zplane": FunctionMapping("zplane", "matplotlib.pyplot pole-zero composition"),
     "clear": FunctionMapping("clear", "core.transpiler.matlab_compat.clear"),
     "clc": FunctionMapping("clc", "core.transpiler.matlab_compat.clc"),
     "close": FunctionMapping("close", "matplotlib.pyplot.close"),
@@ -161,7 +161,7 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "cos": FunctionMapping("cos", "numpy.cos"),
     "abs": FunctionMapping("abs", "numpy.abs"),
     "angle": FunctionMapping("angle", "numpy.angle"),
-    "unwrap": FunctionMapping("unwrap", "core.transpiler.matlab_compat.unwrap"),
+    "unwrap": FunctionMapping("unwrap", "numpy.unwrap with MATLAB default axis"),
     "log10": FunctionMapping("log10", "numpy.log10"),
     "tf2zp": FunctionMapping(
         "tf2zp", "scipy.signal.tf2zpk", True,
