@@ -136,8 +136,8 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "xline": FunctionMapping("xline", "matplotlib.pyplot.axvline"),
     "xlim": FunctionMapping("xlim", "matplotlib.pyplot.xlim"),
     "zplane": FunctionMapping("zplane", "matplotlib.pyplot pole-zero composition"),
-    "clear": FunctionMapping("clear", "core.transpiler.matlab_compat.clear"),
-    "clc": FunctionMapping("clc", "core.transpiler.matlab_compat.clc"),
+    "clear": FunctionMapping("clear", "no-op (discarded MATLAB workspace command)"),
+    "clc": FunctionMapping("clc", "no-op (discarded MATLAB console command)"),
     "close": FunctionMapping("close", "matplotlib.pyplot.close"),
     "butter": FunctionMapping(
         "butter", "scipy.signal.butter", True,
