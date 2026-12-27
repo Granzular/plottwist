@@ -23,48 +23,85 @@ MAX_TOTAL_FIGURE_BYTES = 20 * 1024 * 1024
 ALLOWED_IMPORTS = {
     'numpy', 'matplotlib', 'scipy', 'math', 'cmath', 'statistics', 'time', 'warnings', 're',
 }
-FORBIDDEN_NAMES = {
-    'os', 'subprocess', 'socket', 'sys', 'ctypes', 'importlib', 'builtins',
-    'eval', 'exec', 'compile', '__import__', 'open', 'input', 'getattr',
+DANGEROUS_BUILTINS = {
+    'eval', 'exec', '__import__', 'open', 'input', 'getattr',
     'setattr', 'delattr', 'globals', 'locals', 'vars', 'breakpoint', 'help',
 }
-FORBIDDEN_ATTRIBUTES = FORBIDDEN_NAMES | {
-    'system', 'popen', 'spawn', 'fork', 'read', 'write', 'load', 'save',
-    'savez', 'savez_compressed', 'loadtxt', 'savetxt', 'genfromtxt', 'fromfile',
-    'tofile', 'memmap', 'ctypeslib', 'use', 'switch_backend', 'savefig',
-    'imsave', 'imread',
+FORBIDDEN_MODULE_ATTRIBUTES = {
+    'numpy': {'load', 'save', 'savez', 'savez_compressed', 'loadtxt', 'savetxt', 'genfromtxt', 'fromfile', 'tofile', 'memmap'},
+    'matplotlib': {'use', 'switch_backend'},
+    'matplotlib.pyplot': {'savefig', 'imsave', 'imread'},
 }
 
+class _ExecutionPolicyVisitor(ast.NodeVisitor):
+    """Apply source-structure checks without treating identifiers as capabilities."""
+    def __init__(self, tree):
+        self.error = None
+        self.module_aliases = {name: name for name in ('numpy', 'matplotlib', 'scipy', 'math', 'cmath', 'statistics', 'time', 'warnings', 're')}
+        self.bound_names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Param))}
+        self.bound_names.update(node.name for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    self.module_aliases[alias.asname or alias.name.split('.')[0]] = alias.name if alias.asname else alias.name.split('.')[0]
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                for alias in node.names:
+                    if alias.name != '*':
+                        self.module_aliases[alias.asname or alias.name] = f'{node.module}.{alias.name}'
+
+    def reject(self, message):
+        if self.error is None:
+            self.error = message
+
+    def _module_path(self, node):
+        if isinstance(node, ast.Name):
+            return self.module_aliases.get(node.id, node.id)
+        if isinstance(node, ast.Attribute):
+            return f'{self._module_path(node.value)}.{node.attr}'
+        return ''
+
+    def visit_Import(self, node):
+        for alias in node.names:
+            parts = alias.name.split('.')
+            if parts[0] not in ALLOWED_IMPORTS or any(part.startswith('_') for part in parts):
+                self.reject(f'Import of {alias.name!r} is not allowed during execution.')
+        self.generic_visit(node)
+
+    def visit_ImportFrom(self, node):
+        module = node.module or ''
+        parts = module.split('.') if module else []
+        if node.level:
+            self.reject('Relative imports are not allowed during execution.')
+        elif not parts or parts[0] not in ALLOWED_IMPORTS or any(part.startswith('_') for part in parts):
+            self.reject(f'Import of {module!r} is not allowed during execution.')
+        for alias in node.names:
+            if alias.name == '*' or alias.name.startswith('_'):
+                self.reject('Wildcard and private imports are not allowed during execution.')
+            if alias.name in FORBIDDEN_MODULE_ATTRIBUTES.get(module, set()):
+                self.reject(f'Import of {module}.{alias.name} is not allowed during execution.')
+        self.generic_visit(node)
+
+    def visit_Name(self, node):
+        if isinstance(node.ctx, ast.Load):
+            if node.id in DANGEROUS_BUILTINS and node.id not in self.bound_names:
+                self.reject(f'Use of the built-in capability {node.id!r} is not allowed.')
+            elif node.id.startswith('__') and node.id != '__name__':
+                self.reject(f'Private runtime name {node.id!r} is not allowed.')
+        self.generic_visit(node)
+
+    def visit_Attribute(self, node):
+        if node.attr.startswith('_'):
+            self.reject(f'Private runtime attribute {node.attr!r} is not allowed.')
+        else:
+            module = self._module_path(node.value)
+            if node.attr in FORBIDDEN_MODULE_ATTRIBUTES.get(module, set()):
+                self.reject(f'Access to {module}.{node.attr} is not allowed during execution.')
+        self.generic_visit(node)
 
 def _check_source(tree):
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            modules = [alias.name for alias in node.names] if isinstance(node, ast.Import) else [
-                node.module or '',
-            ]
-            if isinstance(node, ast.ImportFrom) and node.level:
-                return 'Relative imports are not allowed during execution.'
-            for module in modules:
-                allowed_module = module.split('.')[0] in ALLOWED_IMPORTS
-                if not allowed_module or any(
-                    part.startswith('_') or part in FORBIDDEN_ATTRIBUTES
-                    for part in module.split('.')
-                ):
-                    return f'Import of {module!r} is not allowed during execution.'
-            if isinstance(node, ast.ImportFrom) and any(
-                alias.name == '*' or alias.name.startswith('_')
-                or alias.name in FORBIDDEN_ATTRIBUTES for alias in node.names
-            ):
-                return 'This imported operation is not allowed during execution.'
-        if isinstance(node, ast.Name) and (
-            node.id in FORBIDDEN_NAMES or node.id.startswith('__') and node.id != '__name__'
-        ):
-            return f'Operation {node.id!r} is not allowed during execution.'
-        if isinstance(node, ast.Attribute) and (
-            node.attr.startswith('_') or node.attr in FORBIDDEN_ATTRIBUTES
-        ):
-            return f'Attribute or operation {node.attr!r} is not allowed during execution.'
-    return None
+    visitor = _ExecutionPolicyVisitor(tree)
+    visitor.visit(tree)
+    return visitor.error
 
 
 def _drain(stream, captured, truncated):
