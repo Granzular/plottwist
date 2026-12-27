@@ -526,7 +526,7 @@ def figure(*args, **kwargs):
         if string(args[index]).lower() == "name":
             name = args[index + 1]
     fig = plt.figure()
-    if name:
+    if name is not None:
         fig.canvas.manager.set_window_title(string(name))
     return fig
 
