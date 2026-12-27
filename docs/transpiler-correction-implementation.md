@@ -58,20 +58,49 @@ The removed functions were forwarding or no-op wrappers. Their references, mappi
 
 ### Retained helpers and justification
 
-| Helper/group | Why it remains necessary |
-|---|---|
-| `colon`, `end_index` | Inclusive MATLAB range construction and contextual end resolution differ from Python ranges/indexing. |
-| `index`, `set_index`, `_checked_index` | 1-based, column-major indexing, orientation, strict bounds, and MATLAB assignment/deletion semantics are not NumPy defaults. |
-| `mtimes`, `mpower`, `mrdivide`, `mldivide`, `transpose`, `ctranspose` | MATLAB matrix operators and scalar/matrix overloads differ from Python operators. |
-| `size`, `length`, `all`, `max`, `nextpow2`, `_first_nonsingleton_axis` | MATLAB shape, reduction-dimension, empty-array, and DSP helper semantics differ from direct Python calls. |
-| `butter`, `bilinear`, `filter`, `freqz`, `fft`, `ifft`, `tf2zp`, `impz`, `unwrap` | Adapt MATLAB signatures, return ordering, output shapes, defaults, and supported overloads to SciPy/NumPy. |
-| `rng`, `randn`, `_rng` | Preserve the script-level random generator state and MATLAB-style dimension arguments. Exact MATLAB random sequence identity is not guaranteed. |
-| `fprintf` | Implements MATLAB-style format repetition, conversion tokens, character arrays, and common escape sequences. |
-| `string` | Converts MATLAB character arrays and scalar logical/numeric values to text at text-oriented API boundaries. |
-| `figure` | Handles MATLAB named-figure options not represented by a direct Matplotlib call. |
-| `plot`, `stem`, `_plot_kwargs` | One-argument implicit x-axis and MATLAB LineSpec/name-value parsing require adaptation. Simple two-argument calls lower directly. |
-| `title`, `xlabel`, `ylabel` | Retained for supported MATLAB property/value arguments; simple calls lower directly. |
-| `xline`, `zplane` | MATLAB-specific plotting forms without a direct equivalent. |
+Every retained function is listed individually. Internal helpers are included because they are part of the compatibility dependency closure.
+
+| Helper | Current purpose | Decision | Justification |
+|---|---|---|---|
+| `colon` | Inclusive MATLAB range generation | Keep | Python ranges exclude the stop value and do not produce MATLAB row-vector semantics. |
+| `mtimes` | MATLAB matrix/scalar multiplication | Keep | MATLAB `*` is matrix multiplication; scalar expansion and vector shapes need explicit handling. |
+| `mpower` | MATLAB matrix power | Keep | Python `**` is elementwise for arrays; fractional matrix powers need SciPy. |
+| `ctranspose` | Conjugate transpose | Keep | NumPy transpose does not conjugate complex values. |
+| `transpose` | Non-conjugate transpose | Keep | MATLAB transpose preserves complex values without conjugation. |
+| `mrdivide` | MATLAB matrix right division | Keep | Requires a solve with MATLAB-compatible orientation and shape handling. |
+| `mldivide` | MATLAB matrix left division | Keep | Requires a solve rather than NumPy elementwise division. |
+| `length` | Largest array dimension, including empty arrays | Keep | Python `len` reports only the first dimension. |
+| `size` | MATLAB dimension vector and dimension-specific size | Keep | Python shape is a tuple; MATLAB returns a row vector and scalar dimensions. |
+| `nextpow2` | Power-of-two exponent | Keep | No direct NumPy equivalent with the MATLAB contract. |
+| `_first_nonsingleton_axis` | Selects MATLAB's default reduction/transform axis | Keep | NumPy/SciPy defaults do not consistently match MATLAB's first non-singleton dimension. |
+| `filter` | Adapts `signal.lfilter` to MATLAB orientation and axis behaviour | Keep | Direct calls do not preserve the supported MATLAB input/output shape contract. |
+| `freqz` | Adapts SciPy frequency response ordering, frequency units, and column shapes | Keep | SciPy's return order differs from MATLAB's. |
+| `fft` | Adapts FFT axis and vector orientation | Keep | NumPy's default axis differs for MATLAB row/column vectors. |
+| `ifft` | Adapts inverse FFT axis and vector orientation | Keep | Same axis and shape mismatch as `fft`. |
+| `tf2zp` | Adapts zero/pole/gain output order and shapes | Keep | Preserves MATLAB output ordering and vector orientation. |
+| `impz` | Generates an impulse response and sample-index vector | Keep | SciPy has no direct equivalent with the supported MATLAB output contract. |
+| `all` | MATLAB default reduction dimension and result shape | Keep | NumPy's default reduction collapses all dimensions. |
+| `max` | MATLAB default dimension, NaN handling, and two-input elementwise form | Keep | Direct Python/NumPy calls do not provide the full supported MATLAB contract. |
+| `_checked_index` | Validates 1-based integer indices and bounds | Keep | Prevents NumPy's permissive indexing and silent fractional-index coercion. |
+| `index` | MATLAB linear and 2-D indexing | Keep | Implements column-major indexing, vector orientation, logical selection, and contextual index handling. |
+| `set_index` | MATLAB indexed replacement and supported deletion | Keep | Preserves target shape/orientation and MATLAB assignment rules. |
+| `rng` | Sets script-level random state | Keep | Keeps calls to `randn` on one generator; exact MATLAB normal samples are not guaranteed. |
+| `randn` | MATLAB-style dimension arguments for normal samples | Keep | NumPy's argument convention differs for a MATLAB size vector. |
+| `bilinear` | Adapts bilinear-transform coefficient shapes | Keep | Preserves the supported MATLAB coefficient-vector output contract. |
+| `butter` | Parses MATLAB filter/analog options and coefficient shapes | Keep | SciPy's option interface and accepted option ordering differ. |
+| `fprintf` | MATLAB format repetition, conversions, character arrays, and escapes | Keep | Python's formatting/print APIs do not implement MATLAB's format-string behaviour. |
+| `figure` | Handles MATLAB named-figure options | Keep | Named-figure properties require adaptation beyond a plain `plt.figure()`. |
+| `_plot_kwargs` | Parses MATLAB LineSpec and supported name/value graphics properties | Keep | Matplotlib's style/property syntax differs; simple calls bypass this helper. |
+| `plot` | Implements one-argument `plot(y)` and style/property forms | Keep | MATLAB supplies an implicit 1-based x-axis and uses LineSpec syntax. Two-argument calls lower directly. |
+| `stem` | Implements one-argument `stem(y)` and style/property forms | Keep | Same implicit x-axis and LineSpec differences as `plot`. Two-argument calls lower directly. |
+| `title` | Handles supported MATLAB title property/value arguments | Keep | Simple one-argument calls lower directly to Matplotlib. |
+| `xlabel` | Handles supported MATLAB x-label property/value arguments | Keep | Simple one-argument calls lower directly to Matplotlib. |
+| `ylabel` | Handles supported MATLAB y-label property/value arguments | Keep | Simple one-argument calls lower directly to Matplotlib. |
+| `xline` | Adapts MATLAB line specifications and labels to `axvline` | Keep | No direct Matplotlib function has the same MATLAB interface. |
+| `zplane` | Draws zeros/poles with MATLAB-style plot semantics | Keep | Matplotlib has no direct equivalent. |
+| `string` | Converts character arrays and scalar logical/numeric values to text | Keep | Text APIs need a Python string while MATLAB character data retains array shape elsewhere. |
+| `end_index` | Resolves contextual MATLAB `end` | Keep | Depends on the indexed array and subscript position, unlike a fixed Python name. |
+| `unwrap` | Adapts default axis and vector orientation for phase unwrapping | Keep | NumPy's default axis does not consistently match MATLAB's. |
 
 ### New helper review
 
