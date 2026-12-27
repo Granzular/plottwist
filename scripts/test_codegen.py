@@ -57,7 +57,7 @@ z = ifft(X);
     }
     warning_codes = {item.code for item in analysis.warnings}
     assert not (warning_codes & routine_adaptation_codes), warning_codes
-    assert "scipy" in code and "_mt.colon" in code
+    assert "scipy" in code and "_pt_compat_colon" in code
     print("PASS: MATLAB DSP fixture generated valid executable Python")
     print("PASS: inclusive range, Butterworth design, filtering and frequency response")
     print("PASS: FFT/IFFT round-trip numerical check")
@@ -94,8 +94,8 @@ is_stable = all(abs(p) < 1);
     assert np.allclose(matlab_compat.colon(0, 0.1, 0.3), [[0, 0.1, 0.2, 0.3]])
     assert matlab_compat.length(np.zeros((3, 5))) == 5
     assert matlab_compat.size(np.zeros((3, 5)), 2) == 5
-    assert matlab_compat.size(np.zeros(5)) == (1, 5)
-    assert matlab_compat.size(3) == (1, 1)
+    assert np.array_equal(matlab_compat.size(np.zeros(5)), [[1, 5]])
+    assert np.array_equal(matlab_compat.size(3), [[1, 1]])
     assert np.array_equal(matlab_compat.max([[1, 8], [4, 2]]), [[4, 8]])
     assert np.array_equal(matlab_compat.all([[1, 1], [1, 0]]), [[True, False]])
     assert matlab_compat.nextpow2(9) == 4
@@ -165,6 +165,127 @@ x(2:end-1) = 99;
     else:
         raise AssertionError("Out-of-bounds MATLAB assignment must be rejected")
     print("PASS: colon loop iteration, logical indexing and assignment bounds")
+
+
+    # MATLAB concatenation must join blocks, not nest them as extra dimensions.
+    concat_code, _ = compile_source("""
+a = [1 2];
+b = [3 4];
+horizontal = [a b];
+vertical = [a; b];
+mixed = [a 5 6];
+""")
+    concat_namespace = {}
+    exec(compile(concat_code, "<matlab-concatenation>", "exec"), concat_namespace)
+    assert np.array_equal(concat_namespace["horizontal"], [[1, 2, 3, 4]])
+    assert np.array_equal(concat_namespace["vertical"], [[1, 2], [1, 2]])
+    assert np.array_equal(concat_namespace["mixed"], [[1, 2, 5, 6]])
+
+    # Single-output assignment receives MATLAB's first output, not a tuple.
+    single_output_code, _ = compile_source("""
+b = butter(2, 0.2);
+H = freqz([1], [1], 8);
+z = tf2zp([1, 0], [1, -0.5]);
+""")
+    single_output_namespace = {}
+    exec(compile(single_output_code, "<matlab-single-output>", "exec"), single_output_namespace)
+    assert isinstance(single_output_namespace["b"], np.ndarray)
+    assert single_output_namespace["b"].ndim == 2
+    assert single_output_namespace["H"].shape == (8, 1)
+    assert isinstance(single_output_namespace["z"], np.ndarray)
+
+    # Multi-index reads preserve MATLAB row/column dimensions.
+    matrix = np.array([[1, 2], [3, 4]])
+    assert matlab_compat.index(matrix, (1, slice(None))).shape == (1, 2)
+    assert matlab_compat.index(matrix, (slice(None), 2)).shape == (2, 1)
+    assert np.array_equal(matlab_compat.index(matrix, ([1, 3],)), [[1], [3]])
+    assert np.array_equal(
+        matlab_compat.index(np.array([[1], [2], [3]]), (np.array([False, True, True]),)),
+        [[2], [3]],
+    )
+    assert np.array_equal(
+        matlab_compat.index(matrix, (slice(None),)),
+        [[1], [3], [2], [4]],
+    )
+
+    # Fractional numeric indices are rejected, never silently truncated.
+    try:
+        matlab_compat.index(np.array([[10, 20, 30]]), (1.9,))
+    except IndexError:
+        pass
+    else:
+        raise AssertionError("Fractional MATLAB indices must be rejected.")
+
+    # Indexed assignment normalizes replacement orientation and supports deletion.
+    assert np.array_equal(
+        matlab_compat.set_index(matrix, (slice(None), 1), np.array([[9], [8]])),
+        [[9, 2], [8, 4]],
+    )
+    assert np.array_equal(
+        matlab_compat.set_index(np.array([[1, 2]]), (1,), np.empty((0, 0))),
+        [[2]],
+    )
+    assert np.array_equal(
+        matlab_compat.set_index(matrix, (slice(None), 1), np.empty((0, 0))),
+        [[2], [4]],
+    )
+
+    # MATLAB constants, escaped quotes, char arrays and contextual end.
+    literals_code, _ = compile_source("""
+truth = true;
+falsehood = false;
+missing = NaN;
+infinity = Inf;
+escaped = 'it''s';
+chars = ['ab'; 'cd'];
+x = [10 20 30 40];
+last = x(end*1);
+""")
+    literals_namespace = {}
+    exec(compile(literals_code, "<matlab-literals>", "exec"), literals_namespace)
+    assert literals_namespace["truth"] is True
+    assert literals_namespace["falsehood"] is False
+    assert np.isnan(literals_namespace["missing"])
+    assert np.isinf(literals_namespace["infinity"])
+    assert literals_namespace["escaped"] == "it's"
+    assert literals_namespace["chars"].shape == (2, 2)
+    assert literals_namespace["chars"].tolist() == [["a", "b"], ["c", "d"]]
+    assert literals_namespace["last"] == 40
+
+    try:
+        compile_source("x = end;")
+    except AssertionError as error:
+        assert "end" in str(error).lower()
+    else:
+        raise AssertionError("Bare MATLAB end must fail translation.")
+
+    # DSP option order, NaN handling, two-input max and empty-range length.
+    high_b, high_a = matlab_compat.butter(2, 100, "high", "s")
+    expected_b, expected_a = __import__("scipy").signal.butter(
+        2, 100, btype="highpass", analog=True
+    )
+    assert np.allclose(high_b.ravel(), expected_b)
+    assert np.allclose(high_a.ravel(), expected_a)
+    assert np.array_equal(matlab_compat.max([[1, np.nan, 3]]), [[3]])
+    assert np.array_equal(matlab_compat.max([[1, 5]], [[3, 2]]), [[3, 5]])
+    assert matlab_compat.length(matlab_compat.colon(5, 1, 1)) == 0
+
+    # Rectangular matrix division uses least-squares semantics; fractional powers work.
+    solution = matlab_compat.mldivide(
+        [[1, 0], [0, 1], [1, 1]], [[1], [2], [3]]
+    )
+    assert np.allclose(solution, [[1], [2]])
+    assert np.allclose(
+        matlab_compat.mpower([[4, 0], [0, 9]], 0.5),
+        [[2, 0], [0, 3]],
+    )
+
+    # Graphics property/value pairs are not mistaken for line-style strings.
+    assert matlab_compat._plot_kwargs(("Color", "r")) == {"color": "r"}
+    assert matlab_compat._plot_kwargs(("LineWidth", 2)) == {"linewidth": 2.0}
+
+    print("PASS: MATLAB concatenation, output arity, indexing and literal semantics")
+    print("PASS: DSP options, reductions, empty ranges, linear algebra and graphics properties")
 
 
 
