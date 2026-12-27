@@ -22,6 +22,8 @@ on:
       - "scripts/test_semantic_analysis.py"
       - "scripts/test_miss_hit_adapter.py"
       - "scripts/test_rng_semantics.py"
+      - "scripts/test_benchmark4.py"
+      - "docs/benchmark4.m"
       - ".github/workflows/transpiler-validation.yml"
 
 permissions:
