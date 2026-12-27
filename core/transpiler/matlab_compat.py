@@ -66,7 +66,7 @@ def mrdivide(left, right):
         return a / b
     if a.ndim == 0:
         return a * np.linalg.pinv(b)
-    return np.linalg.lstsq(b.T, a.T, rcond=None)[0].T
+    return np.linalg.lstsq(b.conj().T, a.conj().T, rcond=None)[0].conj().T
 
 
 def mldivide(left, right):
@@ -206,6 +206,8 @@ def max(value, other=None):
     array = np.asarray(value)
     if other is not None:
         return np.fmax(array, np.asarray(other))
+    if array.size == 0:
+        return array.copy()
     if array.ndim == 0:
         return array
     axis = _first_nonsingleton_axis(array)
@@ -233,6 +235,8 @@ def index(value, indices):
     array = np.asarray(value)
     if not isinstance(indices, tuple):
         indices = (indices,)
+    if array.ndim > 2 or len(indices) > 2:
+        raise ValueError("Full N-D MATLAB indexing is not supported by the native subset.")
     if len(indices) == 1:
         index_value = indices[0]
         flat = array.ravel(order="F")
@@ -287,6 +291,8 @@ def set_index(value, indices, replacement):
     array = np.array(value, copy=True)
     if not isinstance(indices, tuple):
         indices = (indices,)
+    if array.ndim > 2 or len(indices) > 2:
+        raise ValueError("Full N-D MATLAB indexed assignment is not supported by the native subset.")
     replacement_array = np.asarray(replacement)
 
     if len(indices) == 1:
