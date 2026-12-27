@@ -287,6 +287,8 @@ class PythonGenerator:
             return f"plt.{name}(np.asarray({args[0]}).squeeze(), np.asarray({args[1]}).squeeze())"
         if name == "xline" and args:
             return f"plt.axvline(float({args[0]}))"
+        if name == "xlim" and args:
+            return f"plt.xlim(*np.asarray({args[0]}).ravel())"
         if name == "fprintf" and args:
             if len(args) == 1:
                 return f"print(str({args[0]}), end='')"
