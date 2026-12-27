@@ -416,7 +416,7 @@ class PythonGenerator:
             if mapping.meaning == "short_circuit_or":
                 return f"(bool({left}) or bool({right}))"
             if mapping.lowering:
-                raise ValueError(f"Operator '{expression.operator}' requires an unimplemented helper: {mapping.helper}")
+                raise ValueError(f"Operator '{expression.operator}' requires an unimplemented helper: {mapping.lowering}")
             return f"({left} {mapping.python_operator} {right})"
         if isinstance(expression, ReferenceExpression):
             resolution = self._references.get(id(expression))
