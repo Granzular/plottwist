@@ -194,7 +194,7 @@ class PythonGenerator:
             dimension_size = f"np.size({base})"
         else:
             dimension_size = f"({shape}[{position}] if {position} < {count - 1} and {position} < len({shape}) else int(np.prod({shape}[{position}:])) if {position} == {count - 1} and {position} < len({shape}) else 1)"
-        return f"(np.asarray({index_value}) if np.asarray({index_value}).dtype == bool and np.asarray({index_value}).size == int({dimension_size}) else np.where((np.asarray({index_value}) >= 0) & (np.asarray({index_value}) < int({dimension_size})), np.asarray({index_value}), int({dimension_size})))"
+        return f"(np.asarray({index_value}) if np.asarray({index_value}).dtype == bool and np.asarray({index_value}).size == int({dimension_size}) else (np.zeros(int({dimension_size}) + 1, dtype=bool) if np.asarray({index_value}).dtype == bool else np.where((np.asarray({index_value}) >= 0) & (np.asarray({index_value}) < int({dimension_size})), np.asarray({index_value}), int({dimension_size}))))"
 
     def _index_raw(
         self, expression: Expression, base: str, position: int, count: int
