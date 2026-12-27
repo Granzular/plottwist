@@ -101,12 +101,14 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
     def test_generated_names_do_not_collide_with_matlab_variables(self):
         result = run_matlab(
             "np = 5; signal = [1 0 0]; plt = 2; "
-            "_pt_compat_fft = 7; y = sin(1); z = fft(signal);",
+            "_pt_compat_fft = 7; y = sin(1); z = fft(signal); "
+            "b = butter(2, 0.2); figure;",
             engine="native",
         )
         self.assertTrue(result["success"], result["error"])
         self.assertIn("import numpy as _pt_numpy", result["python_code"])
         self.assertIn("from scipy import signal as _pt_signal", result["python_code"])
+        self.assertIn("import matplotlib.pyplot as _pt_pyplot", result["python_code"])
         self.assertNotIn("import numpy as np", result["python_code"])
         self.assertNotIn("from scipy import signal\n", result["python_code"])
         self.assertIn("_pt_compat__fft", result["python_code"])
