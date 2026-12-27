@@ -19,10 +19,12 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertEqual(result["figures"], [])
 
     def test_indexing_and_colon_adaptations_are_not_user_warnings(self):
-        result = translate_matlab_native("x = [10 20 30 40]; y = x(1:3);")
+        result = run_matlab("x = [10 20 30 40]; y = x(1:3);", engine="native")
 
         self.assertTrue(result["success"], result["error"])
+        self.assertEqual(result["stage"], "complete")
         self.assertEqual(result["warnings"], [])
+        self.assertNotIn("_mt.", result["python_code"])
 
     def test_native_engine_fails_closed_on_unsupported_construct(self):
         result = translate_matlab_native("while true\n    x = 1;\nend")
