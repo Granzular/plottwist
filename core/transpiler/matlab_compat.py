@@ -240,7 +240,6 @@ def index(value, indices):
     if len(indices) == 1:
         index_value = indices[0]
         flat = array.ravel(order="F")
-        source_shape = array.shape if array.ndim >= 2 else (1, array.size)
         source_is_vector = array.ndim <= 1 or (array.ndim == 2 and 1 in array.shape)
         if isinstance(index_value, slice):
             selected = flat[index_value]
