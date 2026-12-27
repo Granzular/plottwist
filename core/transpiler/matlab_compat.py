@@ -467,8 +467,8 @@ def fprintf(format_string, *values):
     import re
 
     fmt = string(format_string)
-    escapes = {"n": "\\n", "t": "\\t", "r": "\\r", "b": "\\b", "f": "\\f", "v": "\\v", "\\\\": "\\\\"}
-    fmt = re.sub(r"\\\\([ntrbfv\\\\])", lambda match: escapes[match.group(1)], fmt)
+    escapes = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", "\\": "\\"}
+    fmt = re.sub(r"\\([ntrbfv\\])", lambda match: escapes[match.group(1)], fmt)
     fmt = fmt.replace("%%", "%")
     if not values:
         print(fmt, end="")
