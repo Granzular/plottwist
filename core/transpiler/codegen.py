@@ -345,7 +345,23 @@ class PythonGenerator:
             if target is None:
                 raise ValueError(f"Function '{name}' has no implemented code-generation mapping.")
             target = target.replace("np.", self._numpy_alias + ".")
-            return f"{target}(" + ", ".join(self._expr(arg) for arg in expression.arguments) + ")"
+            rendered_arguments = []
+            for position, argument in enumerate(expression.arguments):
+                text_argument = (
+                    name == "butter" and position >= 2
+                    or name == "rng" and position == 1
+                    or name in {"grid", "close"} and position == 0
+                    or name == "figure"
+                    or name in {"title", "xlabel", "ylabel"}
+                    or name in {"plot", "stem"} and position >= 2
+                    or name == "xline" and position >= 1
+                    or name == "fprintf" and position == 0
+                )
+                if text_argument and isinstance(argument, Literal) and argument.kind == "char_array":
+                    rendered_arguments.append(repr(self._literal_value(argument)))
+                else:
+                    rendered_arguments.append(self._expr(argument))
+            return f"{target}(" + ", ".join(rendered_arguments) + ")"
         if isinstance(expression, CommandCallExpression):
             if expression.name == "clc":
                 return "pass"
