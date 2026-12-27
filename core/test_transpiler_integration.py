@@ -112,7 +112,7 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertIn("import matplotlib.pyplot as _pt_pyplot", result["python_code"])
         self.assertNotIn("import numpy as np", result["python_code"])
         self.assertNotIn("from scipy import signal\n", result["python_code"])
-        self.assertIn("_pt_compat__fft", result["python_code"])
+        self.assertIn("def _pt_compat_fft", result["python_code"])
 
     def test_clear_command_removes_named_variables(self):
         result = run_matlab(
