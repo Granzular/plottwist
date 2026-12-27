@@ -101,6 +101,24 @@ class _CompatibilityTransformer(ast.NodeTransformer):
         return node
 
 
+class _ResolveCompatibilityCalls(ast.NodeTransformer):
+    def __init__(self, names):
+        self.names = names
+
+    def visit_Attribute(self, node):
+        if (
+            isinstance(node.value, ast.Name)
+            and node.value.id == "_mt"
+        ):
+            if node.attr not in self.names:
+                raise ValueError(f"Unknown compatibility helper {node.attr!r}.")
+            return ast.copy_location(
+                ast.Name(id=self.names[node.attr], ctx=ast.Load()),
+                node,
+            )
+        return self.generic_visit(node)
+
+
 class _RenameCompatibilityNames(ast.NodeTransformer):
     def __init__(self, names):
         self.names = names
@@ -205,6 +223,7 @@ def make_standalone(source: str, *, compat_source: str | None = None) -> str:
         helper_names.update(_target_names(node))
     renamed = {name: f"_pt_compat_{name.lstrip('_')}" for name in helper_names}
     if renamed:
+        tree = _ResolveCompatibilityCalls(renamed).visit(tree)
         tree = _RenameCompatibilityNames(renamed).visit(tree)
         helper_nodes = [_RenameCompatibilityNames(renamed).visit(node) for node in helper_nodes]
         ast.fix_missing_locations(tree)
