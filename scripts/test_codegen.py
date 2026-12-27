@@ -171,6 +171,69 @@ x(2:end-1) = 99;
 
 
 
+    native_source = """
+rng(42, 'twister');
+v = [1 2 3];
+dims = size(v);
+n1 = randn(dims);
+rng(42, 'twister');
+n2 = randn(dims);
+A = [1 2; 3 5];
+B = [2 1; 1 3];
+product = mtimes(A, B);
+power = mpower(A, 2);
+right = A / B;
+left = A \\ B;
+plain_transpose = transpose(A);
+conjugate_transpose = ctranspose(A);
+largest_dimension = length(v);
+power_of_two = nextpow2(9);
+column_maximum = max(A);
+all_true = all([1 1 1]);
+label = string(5);
+"""
+    native_code, _ = compile_source(native_source)
+    native_namespace = {}
+    exec(compile(native_code, "<native-semantic-lowering>", "exec"), native_namespace)
+    assert np.array_equal(native_namespace["n1"], native_namespace["n2"])
+    assert native_namespace["n1"].shape == (1, 3)
+    assert np.array_equal(native_namespace["product"], np.matmul([[1, 2], [3, 5]], [[2, 1], [1, 3]]))
+    assert np.array_equal(native_namespace["power"], np.linalg.matrix_power([[1, 2], [3, 5]], 2))
+    assert np.allclose(native_namespace["right"], np.linalg.solve(np.array([[2, 1], [1, 3]]).T, np.array([[1, 2], [3, 5]]).T).T)
+    assert np.allclose(native_namespace["left"], np.linalg.lstsq(np.array([[1, 2], [3, 5]]), np.array([[2, 1], [1, 3]]), rcond=None)[0])
+    assert native_namespace["plain_transpose"].shape == (2, 2)
+    assert native_namespace["conjugate_transpose"].shape == (2, 2)
+    assert native_namespace["largest_dimension"] == 3
+    assert native_namespace["power_of_two"] == 4
+    assert np.array_equal(native_namespace["column_maximum"], [[3, 5]])
+    assert bool(np.asarray(native_namespace["all_true"]).item())
+    assert native_namespace["label"] == "5"
+    assert "_pt_compat_" not in native_code and "_mt." not in native_code
+    print("PASS: native matrix, dimension, reduction, transpose and RNG lowering")
+
+    graphics_source = """
+figure();
+subplot(2, 1, 1);
+plot([0 1 2], [0 1 0]);
+grid('on');
+title('Native plot');
+xlabel('Time');
+ylabel('Amplitude');
+xline(1);
+xlim([0 2]);
+subplot(2, 1, 2);
+stem([0 1 2], [0 1 0]);
+zplane([1 -0.5], [1 -0.2]);
+close('all');
+"""
+    graphics_code, _ = compile_source(graphics_source)
+    graphics_namespace = {}
+    exec(compile(graphics_code, "<native-graphics-lowering>", "exec"), graphics_namespace)
+    assert "matplotlib.pyplot" in graphics_code
+    assert "_pt_compat_" not in graphics_code and "_mt." not in graphics_code
+    print("PASS: native Matplotlib lowering for plotting and pole-zero graphics")
+
+
 
 if __name__ == "__main__":
     main()
