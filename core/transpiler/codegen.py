@@ -186,8 +186,15 @@ class PythonGenerator:
             start = self._index_expr(expression.start, base, position, count)
             stop = self._index_expr(expression.end, base, position, count)
             step = self._index_expr(expression.step, base, position, count) if expression.step is not None else "1"
-            return f"np.arange({start}, ({stop}) + (1 if ({step}) > 0 else -1), {step}, dtype=int)"
-        return self._index_expr(expression, base, position, count)
+            index_value = f"np.arange({start}, ({stop}) + (1 if ({step}) > 0 else -1), {step}, dtype=int)"
+        else:
+            index_value = self._index_expr(expression, base, position, count)
+        shape = f"np.shape({base})"
+        if count == 1:
+            dimension_size = f"np.size({base})"
+        else:
+            dimension_size = f"({shape}[{position}] if {position} < {count - 1} and {position} < len({shape}) else int(np.prod({shape}[{position}:])) if {position} == {count - 1} and {position} < len({shape}) else 1)"
+        return f"(lambda __i, __n: (__i if ((__i.dtype == bool and __i.size == __n) or (__i.dtype != bool and np.all((__i >= 0) & (__i < __n)))) else (_ for _ in ()).throw(IndexError('MATLAB index exceeds array bounds.')))(np.asarray({index_value}), int({dimension_size})))"
 
     def _index_raw(
         self, expression: Expression, base: str, position: int, count: int
