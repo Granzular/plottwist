@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+from contextlib import redirect_stdout
+from io import StringIO
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -324,6 +326,20 @@ last = x(end*1);
     assert matlab_compat._plot_kwargs((np.array(list("r--"), ndmin=2),)) == {
         "color": "r", "linestyle": "--"
     }
+
+    output = StringIO()
+    with redirect_stdout(output):
+        written = matlab_compat.fprintf(r"value=%d\nrate=100%%", 7)
+    assert output.getvalue() == "value=7\nrate=100%"
+    assert written == len("value=7\nrate=100%")
+    output = StringIO()
+    with redirect_stdout(output):
+        matlab_compat.fprintf(
+            np.array(list("label=%s"), ndmin=2),
+            np.array(list("DSP"), ndmin=2),
+        )
+    assert output.getvalue() == "label=DSP"
+
 
     print("PASS: MATLAB concatenation, output arity, indexing and literal semantics")
     print("PASS: DSP options, reductions, empty ranges, linear algebra and graphics properties")
