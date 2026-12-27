@@ -391,6 +391,9 @@ class SemanticAnalyzer:
                         or name == "size" and not 1 <= argument_count <= 2
                         or name == "all" and argument_count != 1
                         or name in {"plot", "stem"} and argument_count < 1
+                        or name in {"close", "grid"} and argument_count > 1
+                        or name == "xlim" and argument_count != 1
+                        or name == "subplot" and argument_count != 3
                     )
                     if invalid_arity:
                         self._diagnostic(
