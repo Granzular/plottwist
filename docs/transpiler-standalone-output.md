@@ -12,7 +12,9 @@ It also retains the earlier workspace translation-method selector and shared fig
 - Generated source uses direct Python/library calls where the translation is known to preserve behaviour.
 - Remaining compatibility calls are resolved after code generation. Only referenced helper definitions, their transitive helper dependencies, and required module-level state are copied into the output.
 - Helper extraction is AST-based. It does not import or execute the compatibility module.
-- Copied helper names receive a private prefix to avoid collisions with names in the translated script.
+- Copied helper names receive a private prefix selected against identifiers in the translated script. If the preferred prefix collides, it is changed until the copied names are unique.
+- NumPy, SciPy signal, and Matplotlib aliases are selected against MATLAB identifiers before code generation. User variables named `np`, `signal`, `plt`, or a generated helper name do not shadow runtime dependencies.
+- Imports are emitted only when the generated body or retained helper closure needs them. Helpers with their own local imports do not force unrelated module-level imports.
 - The final source is parsed and compiled before it is returned. Unresolved compatibility references and Plottwist imports are rejected.
 - The execution runner must remain independent of the application import path.
 
@@ -32,11 +34,13 @@ It also retains the earlier workspace translation-method selector and shared fig
 
 The post-processor currently rewrites these simple wrapper calls:
 
-- Two-argument `plot` and `stem` calls to `plt.plot` and `plt.stem`, preserving the wrapper's NumPy squeeze behaviour.
-- `title`, `xlabel`, and `ylabel` to Matplotlib calls with string conversion.
-- Literal `grid('on')` and `grid('off')` states to `plt.grid(True/False)`.
-- No-argument `figure` to `plt.figure()`.
-- `close` calls to `plt.close`, with no-argument close retaining the compatibility behaviour of closing all figures.
+- Two-argument `plot` and `stem` calls to `plt.plot` and `plt.stem`, preserving the wrapper's NumPy squeeze behaviour. One-argument forms retain a small helper because MATLAB supplies the implicit 1-based x-axis.
+- `title`, `xlabel`, and `ylabel` calls without property/value arguments to direct Matplotlib calls. Calls with supported property/value arguments retain compatibility helpers.
+- `grid` states, including dynamic scalar states, to direct `plt.grid` calls.
+- No-argument `figure` to `plt.figure()`; named-figure options retain a helper.
+- `subplot` to direct `plt.subplot`.
+- `xlim` to direct `plt.xlim` with the MATLAB limits vector unpacked.
+- `close` calls to `plt.close`, with no-argument close retaining the behaviour of closing all figures.
 
 Calls with MATLAB graphics property arguments remain compatibility helpers for now. This avoids losing MATLAB style/property parsing.
 
@@ -50,27 +54,29 @@ Calls with MATLAB graphics property arguments remain compatibility helpers for n
 
 ## Current limitations
 
-- DSP operations, MATLAB indexing, colon/range handling, matrix semantics, vector orientation, and plotting calls with additional MATLAB properties still use compatibility helper definitions.
-- The generated file currently imports NumPy and SciPy's `signal` module unconditionally. This is valid with the declared dependencies, although import minimization can be considered separately.
-- Direct plotting rewrites intentionally cover only call forms whose argument and behaviour mapping is established.
-- This change removes Plottwist as a generated-source dependency; it does not claim that every MATLAB compatibility operation has been replaced by a native library equivalent.
+- The compatibility layer remains necessary for MATLAB-specific array construction/indexing, column-major linear indexing, row/column orientation, matrix operators, DSP output ordering and shape, random state, formatted output, and graphics operations without direct equivalents.
+- Full N-D indexing, indexed growth/expansion, and trailing-singleton shape rules remain unsupported and are rejected by the indexing helpers rather than silently passed to NumPy.
+- Plotting property/value support is bounded. `xline`, `zplane`, and some `fprintf` formats remain approximations rather than full MATLAB implementations.
+- The generated file imports NumPy, SciPy signal, and Matplotlib only when the emitted body or retained helper closure requires them.
+- The compatibility layer is deliberately small: forwarding helpers for `clear`, `clc`, `subplot`, `close`, `grid`, `xlim`, `index_range`, and `matlab_string` were removed. Their behaviour is emitted directly or folded into the remaining `string` implementation.
+- This change removes Plottwist as a generated-source dependency; it does not claim universal MATLAB compatibility.
 
 ## Verification plan and status
 
-Integration tests now cover:
+Focused tests now cover:
 
-- Helper-free native translation through the shared execution pipeline.
-- Direct plotting rewrites and the expected Matplotlib calls.
-- Recursive inclusion of the FFT helper dependency.
-- Inclusion of module-level random-generator state.
-- Rejection of Plottwist imports by the execution validator.
-- Execution of generated helper-based code through the isolated runner, which no longer adds the application root to `sys.path`.
+- Conditional dependency imports and collision-safe dependency/helper names.
+- Direct Matplotlib rewrites, bare `figure`, one-argument `plot`/`stem`, and supported property/value parsing.
+- Recursive inclusion of DSP/indexing helper dependencies and module-level RNG state.
+- MATLAB concatenation, single/multiple function outputs, indexing orientation, strict integer indices, assignment orientation/deletion, literals, contextual `end`, array conditions, function arity, `size`, `length`, `max`, Butterworth option order, and matrix operations.
+- Rejection of Plottwist imports and unsupported N-D indexing.
+- Execution of generated helper-based code through the isolated runner.
 
-The repository connection in this work session does not provide a local project runtime. GitHub Actions must therefore verify the committed tests. Browser verification of the workspace selector is a separate outstanding check.
+The repository connection in this work session does not provide a local project runtime. GitHub Actions is the execution environment for committed tests; GNU Octave/MATLAB parity remains unverified until the reference workflow completes.
 
 ## Next directions
 
-1. Run the feature-branch CI and fix any test or integration failures.
-2. Expand direct library mappings only when they preserve the compatibility helper's documented semantics.
-3. Add focused regression cases for helper dependency closure across indexing, matrix operations, DSP, graphics properties, and module-level state.
-4. Consider conditional import minimization after the output and behaviour tests are stable.
+1. Complete feature-branch CI and resolve transpiler-specific failures.
+2. Run the bounded core-language and DSP fixtures against GNU Octave when that runtime is available.
+3. Extend 2-D indexing, deletion, DSP options, and graphics properties only with explicit shape/arity contracts.
+4. Re-audit the compatibility layer whenever a new function mapping is added; direct Python/library output remains the default.
