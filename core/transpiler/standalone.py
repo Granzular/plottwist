@@ -31,6 +31,9 @@ class _CompatibilityTransformer(ast.NodeTransformer):
     def visit_Call(self, node):
         self.generic_visit(node)
         function = node.func
+        if isinstance(function, ast.Attribute) and isinstance(function.value, ast.Name) and function.value.id == "plt":
+            self.needs_pyplot = True
+            return node
         if not (
             isinstance(function, ast.Attribute)
             and isinstance(function.value, ast.Name)
