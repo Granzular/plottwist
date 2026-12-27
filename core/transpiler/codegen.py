@@ -237,6 +237,10 @@ class PythonGenerator:
 
     def _expr(self, expression: Expression) -> str:
         if isinstance(expression, Name):
+            if expression.value == "end":
+                raise ValueError("MATLAB 'end' is only valid inside an indexing expression.")
+            if expression.value in self._script_symbols:
+                return expression.value
             constants = {
                 "pi": f"{self._numpy_alias}.pi",
                 "eps": f"{self._numpy_alias}.finfo(float).eps",
@@ -245,8 +249,6 @@ class PythonGenerator:
                 "NaN": f"{self._numpy_alias}.nan",
                 "Inf": f"{self._numpy_alias}.inf",
             }
-            if expression.value == "end":
-                raise ValueError("MATLAB 'end' is only valid inside an indexing expression.")
             return constants.get(expression.value, expression.value)
         if isinstance(expression, Literal):
             if expression.kind in {"char_array", "string"}:
