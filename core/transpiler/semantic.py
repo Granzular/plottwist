@@ -320,6 +320,22 @@ class SemanticAnalyzer:
                         if isinstance(target, Name)
                     )
         for statement in _iter_statements(script.statements):
+            if (
+                isinstance(statement, Assignment)
+                and len(statement.targets) > 1
+                and isinstance(statement.value, ReferenceExpression)
+                and isinstance(statement.value.base, Name)
+            ):
+                function_name = statement.value.base.value
+                mapping = FUNCTION_MAPPINGS.get(function_name)
+                if mapping and not mapping.returns_multiple_values:
+                    self._diagnostic(
+                        "UNSUPPORTED_FUNCTION_OUTPUT_ARITY",
+                        f"MATLAB function '{function_name}' does not support multiple outputs in the native subset.",
+                        statement.value.location,
+                        severity=DiagnosticSeverity.ERROR,
+                        category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                    )
             if isinstance(statement, IfStatement):
                 for branch in statement.branches:
                     condition = branch.condition
