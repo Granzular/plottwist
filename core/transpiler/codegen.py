@@ -1,7 +1,7 @@
-"""Conservative Python generator for the first native DSP translation slice.
+"""Generate standalone native Python from semantically analyzed MATLAB IR.
 
-Only constructs with an implemented runtime mapping are emitted. This module
-never executes generated code.
+MATLAB-specific behaviour is lowered into Python, NumPy, SciPy and Matplotlib
+expressions/statements. The generated program does not import Plottwist modules.
 """
 from __future__ import annotations
 
