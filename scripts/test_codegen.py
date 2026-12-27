@@ -295,8 +295,8 @@ last = x(end*1);
         [[2, 0], [0, 3]],
     )
     assert np.allclose(
-        matlab_compat.mrdivide([[1, 2, 3]], [[1, 0], [0, 1], [1, 1]]),
-        [[1 / 3, 5 / 3]],
+        matlab_compat.mrdivide([[1, 2]], [[1, 0], [0, 1], [1, 1]]),
+        [[0, 1, 1]],
     )
     complex_right = matlab_compat.mrdivide(
         [[1 + 1j, 2]], [[1 + 1j, 0], [0, 1]]
