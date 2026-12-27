@@ -137,6 +137,28 @@ Z = ifft(X);
     assert "sin" in {item.function.matlab_name for item in control.references if item.function}
     assert not control.errors, control.errors
 
+
+    array_condition_tree, _ = assert_parses(
+        "x = [1 1]; if x; y = 1; end",
+        "array_condition.m",
+    )
+    array_condition = analyze_script(
+        MissHitAdapter().adapt(array_condition_tree, "array_condition.m")
+    )
+    assert any(
+        item.code == "ARRAY_CONDITION_UNSUPPORTED"
+        for item in array_condition.errors
+    )
+
+    invalid_arity_tree, _ = assert_parses("x = max();", "invalid_arity.m")
+    invalid_arity = analyze_script(
+        MissHitAdapter().adapt(invalid_arity_tree, "invalid_arity.m")
+    )
+    assert any(
+        item.code == "UNSUPPORTED_FUNCTION_ARITY"
+        for item in invalid_arity.errors
+    )
+
     print("PASS: script symbols and nested control-flow traversal")
     print("PASS: function-vs-index resolution uses explicit symbols and registry")
     print("PASS: DSP function registry maps butter/filter/freqz/fft/ifft")
