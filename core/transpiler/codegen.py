@@ -45,8 +45,6 @@ _FUNCTIONS = {
     "xline": "_mt.xline",
     "xlim": "_mt.xlim",
     "zplane": "_mt.zplane",
-    "clear": "_mt.clear",
-    "clc": "_mt.clc",
     "close": "_mt.close",
     "butter": "_mt.butter",
     "filter": "_mt.filter",
@@ -91,6 +89,7 @@ class PythonGenerator:
             used_names.add(alias)
             self._dependency_aliases[dependency] = alias
         self._numpy_alias = self._dependency_aliases["np"]
+        self._script_symbols = analysis.symbols
         try:
             body = self._statements(analysis.script.statements)
         except (ValueError, TypeError, SyntaxError) as exc:
@@ -144,7 +143,8 @@ class PythonGenerator:
             elif isinstance(statement, IfStatement):
                 for index, branch in enumerate(statement.branches):
                     keyword = "if" if index == 0 else "elif"
-                    output.append(f"{pad}{keyword} {self._expr(branch.condition)}:")
+                    condition = self._expr(branch.condition)
+                    output.append(f"{pad}{keyword} bool({self._numpy_alias}.asarray({condition}).item()):")
                     nested = self._statements(branch.body, indent + 1)
                     output.extend(nested or [pad + "    pass"])
                 if statement.else_body:
@@ -219,6 +219,17 @@ class PythonGenerator:
             return f"({mapping.python_operator}{operand})"
         return self._expr(expression)
 
+    @staticmethod
+    def _literal_value(expression: Literal):
+        raw = expression.raw
+        if expression.kind in {"char_array", "string"}:
+            if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in {"'", '"'}:
+                return raw[1:-1].replace(raw[0] * 2, raw[0])
+        try:
+            return ast.literal_eval(raw)
+        except (ValueError, SyntaxError):
+            return raw
+
     def _expr(self, expression: Expression) -> str:
         if isinstance(expression, Name):
             constants = {
@@ -234,17 +245,9 @@ class PythonGenerator:
             return constants.get(expression.value, expression.value)
         if isinstance(expression, Literal):
             if expression.kind in {"char_array", "string"}:
-                raw = expression.raw
-                try:
-                    parsed = ast.literal_eval(raw)
-                except (ValueError, SyntaxError):
-                    parsed = raw
-                if isinstance(parsed, str):
-                    value = parsed
-                elif len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in {"'", '"'}:
-                    value = raw[1:-1].replace(raw[0] * 2, raw[0])
-                else:
-                    value = str(parsed)
+                value = self._literal_value(expression)
+                if not isinstance(value, str):
+                    value = str(value)
                 if expression.kind == "char_array":
                     return f"{self._numpy_alias}.array(list({value!r}), ndmin=2)"
                 return repr(value)
@@ -337,6 +340,27 @@ class PythonGenerator:
             target = target.replace("np.", self._numpy_alias + ".")
             return f"{target}(" + ", ".join(self._expr(arg) for arg in expression.arguments) + ")"
         if isinstance(expression, CommandCallExpression):
+            if expression.name == "clc":
+                return "pass"
+            if expression.name == "clear":
+                names = []
+                if not expression.arguments or (
+                    len(expression.arguments) == 1
+                    and isinstance(expression.arguments[0], Literal)
+                    and self._literal_value(expression.arguments[0]) == "all"
+                ):
+                    names = sorted(self._script_symbols)
+                else:
+                    for argument in expression.arguments:
+                        if isinstance(argument, Literal):
+                            names.append(str(self._literal_value(argument)))
+                        elif isinstance(argument, Name):
+                            names.append(argument.value)
+                        else:
+                            raise ValueError("clear only supports explicit variable names or clear all.")
+                return "\n".join(
+                    f"globals().pop({name!r}, None)" for name in names
+                ) or "pass"
             target = _FUNCTIONS.get(expression.name)
             if target is None:
                 raise ValueError(f"Command-form function '{expression.name}' has no implemented mapping.")
