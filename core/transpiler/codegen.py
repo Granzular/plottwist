@@ -164,19 +164,6 @@ class PythonGenerator:
                 raise ValueError(f"Unsupported statement type: {type(statement).__name__}")
         return output
 
-    def _contains_end(self, expression: Expression) -> bool:
-        if isinstance(expression, Name):
-            return expression.value == "end"
-        if isinstance(expression, BinaryExpression):
-            return self._contains_end(expression.left) or self._contains_end(expression.right)
-        if isinstance(expression, RangeExpression):
-            return self._contains_end(expression.start) or self._contains_end(expression.end) or (
-                expression.step is not None and self._contains_end(expression.step)
-            )
-        if isinstance(expression, UnaryExpression):
-            return self._contains_end(expression.operand)
-        return False
-
     def _index_argument(
         self, expression: Expression, base: str, position: int, count: int
     ) -> str:
@@ -205,6 +192,12 @@ class PythonGenerator:
             right = self._index_expr(expression.right, base, position, count)
             if mapping.reverse_operands:
                 return f"({right} {mapping.python_operator} {left})"
+            if mapping.meaning == "matrix_multiplication":
+                return f"({left} * {right})"
+            if mapping.meaning == "matrix_power":
+                return f"({left} ** {right})"
+            if mapping.meaning == "matrix_left_division":
+                return f"({right} / {left})"
             if mapping.meaning == "elementwise_logical_and":
                 return f"{self._numpy_alias}.logical_and({left}, {right})"
             if mapping.meaning == "elementwise_logical_or":
