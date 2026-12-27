@@ -91,11 +91,7 @@ class PythonGenerator:
                 False, "", "No executable statements were generated.",
                 analysis.diagnostics,
             )
-        imports = [
-            "import numpy as np",
-            "from scipy import signal",
-        ]
-        code = "\n".join(imports) + "\n\n" + "\n".join(body) + "\n"
+        code = "\n".join(body) + "\n"
         try:
             code = make_standalone(code)
             ast.parse(code)
