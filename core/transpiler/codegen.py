@@ -159,19 +159,31 @@ class PythonGenerator:
             elif isinstance(statement, ExpressionStatement):
                 output.append(f"{pad}{self._expr(statement.expression)}")
             elif isinstance(statement, IfStatement):
+                incoming = (self._static_values.copy(), self._static_kinds.copy(), self._static_strings.copy())
+                branch_states = []
                 for index, branch in enumerate(statement.branches):
+                    self._static_values, self._static_kinds, self._static_strings = (incoming[0].copy(), incoming[1].copy(), incoming[2].copy())
                     keyword = "if" if index == 0 else "elif"
                     output.append(f"{pad}{keyword} {self._expr(branch.condition)}:")
                     nested = self._statements(branch.body, indent + 1)
                     output.extend(nested or [pad + "    pass"])
+                    branch_states.append((self._static_values.copy(), self._static_kinds.copy(), self._static_strings.copy()))
                 if statement.else_body:
+                    self._static_values, self._static_kinds, self._static_strings = (incoming[0].copy(), incoming[1].copy(), incoming[2].copy())
                     output.append(f"{pad}else:")
                     nested = self._statements(statement.else_body, indent + 1)
                     output.extend(nested or [pad + "    pass"])
-                # Branch assignments are not definite at compile time.
-                self._static_values.clear()
-                self._static_kinds.clear()
-                self._static_strings.clear()
+                    branch_states.append((self._static_values.copy(), self._static_kinds.copy(), self._static_strings.copy()))
+                else:
+                    branch_states.append(incoming)
+                def common_facts(index):
+                    common = branch_states[0][index].copy()
+                    for state in branch_states[1:]:
+                        common = {key: value for key, value in common.items() if key in state[index] and state[index][key] == value}
+                    return common
+                self._static_values = common_facts(0)
+                self._static_kinds = common_facts(1)
+                self._static_strings = common_facts(2)
             elif isinstance(statement, ForStatement):
                 if not isinstance(statement.iterable, RangeExpression):
                     raise ValueError("Only MATLAB colon ranges are supported as for-loop iterables.")
@@ -322,11 +334,13 @@ class PythonGenerator:
             n_arg = f", n=int({args[1]})" if len(args) > 1 else ""
             if fact is not None and fact.kind == "scalar":
                 if len(args) == 1:
-                    return f"np.asarray({args[0]})"
+                    return f"np.asarray({args[0]}).reshape(1, 1)"
                 return f"np.fft.{name}(np.asarray({args[0]}).reshape(1, 1), n=int({args[1]}), axis=1)"
             if known_axis is not None:
                 return f"np.fft.{name}({args[0]}{n_arg}, axis={known_axis})"
             axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            if fact is not None and fact.kind == "array":
+                return f"np.fft.{name}({args[0]}{n_arg}, axis={axis})"
             return f"(np.asarray({args[0]}) if np.ndim({args[0]}) == 0 else np.fft.{name}({args[0]}{n_arg}, axis={axis}))"
         if name == "butter":
             if not 2 <= len(args) <= 4:
@@ -369,6 +383,8 @@ class PythonGenerator:
             if known_axis is not None:
                 return f"signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={known_axis})"
             axis = f"next((i for i, n in enumerate(np.shape({args[2]})) if n != 1), 0)"
+            if source_fact is not None and source_fact.kind == "array":
+                return f"signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={axis})"
             return f"(np.asarray({args[2]}) * np.asarray({args[0]}).ravel()[0] / np.asarray({args[1]}).ravel()[0] if np.ndim({args[2]}) == 0 else signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={axis}))"
         if name == "freqz":
             if not 2 <= len(args) <= 4:
@@ -643,6 +659,12 @@ class PythonGenerator:
                 return value if isinstance(value, (int, float)) and abs(value) != float("inf") else None
             except (ArithmeticError, OverflowError, ValueError):
                 return None
+        if isinstance(expression, ReferenceExpression) and isinstance(expression.base, Name) and expression.base.value == "size" and len(expression.arguments) == 2:
+            source_fact = self._operand_facts.get(id(expression.arguments[0]))
+            dimension = self._constant_number(expression.arguments[1])
+            if source_fact is not None and source_fact.shape is not None and dimension is not None and float(dimension).is_integer() and dimension > 0:
+                index = int(dimension) - 1
+                return source_fact.shape[index] if index < len(source_fact.shape) else 1
         return None
 
     def _remember_assignment(self, target: Name, value: Expression) -> None:
