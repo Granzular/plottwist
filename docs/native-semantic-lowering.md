@@ -75,7 +75,7 @@ This is not a general MATLAB compiler. The following remain outside the verified
 - Nonzero filter initial conditions and arbitrary filter dimensions.
 - Every `freqz` and `impz` calling convention, nonzero filter initial conditions, arbitrary filter dimensions, and all possible Butterworth options. Only the documented bounded signatures are accepted; extra or unsupported arguments fail closed.
 - Full MATLAB graphics state, handles, axes semantics, property names, and every `plot`/`stem` option. `xline` name-value properties and advanced `xlim` modes remain unsupported.
-- `fprintf` supports bounded scalar formatting through `sys.stdout.write` and returns the number of written characters. Full MATLAB format cycling, array cycling, file identifiers, and all file-output forms remain unsupported.
+- `fprintf` supports bounded scalar formatting through Python's built-in `print(..., end='')`, keeping generated code compatible with the execution sandbox. MATLAB's returned character count, full format cycling, array cycling, file identifiers, and file-output forms remain unsupported.
 - `string` supports scalar conversion and basic logical/numeric string arrays. Full MATLAB string-array missing-value, categorical, and formatting semantics remain unsupported.
 - Exact MATLAB random-number sequences.
 - Exact numerical equivalence for singular or ill-conditioned matrix-division cases.
