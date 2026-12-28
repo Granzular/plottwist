@@ -460,6 +460,70 @@ mode = 'low';
     print("PASS: scalar DSP shapes and statically known Butterworth analog flags")
     print("PASS: statically known FFT/filter axes and Butterworth options are lowered at compile time")
 
+    known_shapes, _ = compile_source("""
+A = randn(2, 3);
+B = fft(A);
+C = filter([1], [1], A);
+D = unwrap(A);
+E = all(A);
+F = randn([4 5]);
+G = fft(F);
+H = randn(1, 6);
+I = fft(H);
+J = [1 2; 3 4];
+dim = size(J, 2);
+reduced = all(J, dim);
+""")
+    assert "B = np.fft.fft(A, axis=0)" in known_shapes
+    assert "np.ndim(A)" not in known_shapes
+    assert "next((i for i, n in enumerate(np.shape(A))" not in known_shapes
+    assert "D = np.unwrap(A, axis=0)" in known_shapes
+    assert "E = np.all(A, axis=0, keepdims=True)" in known_shapes
+    assert "G = np.fft.fft(F, axis=1)" in known_shapes
+    assert "I = np.fft.fft(H, axis=1)" in known_shapes
+    assert "reduced = np.all(J, axis=1, keepdims=True)" in known_shapes
+
+    merged_constants, _ = compile_source("""
+if true
+    mode = 'low';
+else
+    mode = 'low';
+end
+[b, a] = butter(2, 0.2, mode);
+""")
+    assert "btype='lowpass'" in merged_constants
+    assert "str(mode).lower()" not in merged_constants
+
+    dynamic_values, _ = compile_source("""
+if true
+    mode = 'low';
+else
+    mode = 'high';
+end
+[b, a] = butter(2, 0.2, mode);
+""")
+    assert "str(mode).lower()" in dynamic_values
+
+    genuinely_dynamic, _ = compile_source("""
+if true
+    x = 5;
+else
+    x = [1 2 3];
+end
+y = fft(x);
+""")
+    assert "np.ndim(x)" in genuinely_dynamic
+
+    category_known_shape_dynamic, _ = compile_source("""
+n = randn();
+x = randn(n, 3);
+y = fft(x);
+""")
+    assert "np.ndim(x)" not in category_known_shape_dynamic
+    assert "next((i for i, n in enumerate(np.shape(x))" in category_known_shape_dynamic
+    print("PASS: randn literal dimensions, compile-time size folding and branch fact intersection")
+    print("PASS: runtime dispatch remains only for genuinely unresolved value categories or dimensions")
+
 
 if __name__ == "__main__":
     main()
