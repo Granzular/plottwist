@@ -344,6 +344,8 @@ right_call = mrdivide(R, S);
 scalar = length(A);
 scaled = A / scalar;
 labels = string([true false]);
+text_label = string('DSP');
+scalar_power = mpower(2, 3);
 written = fprintf('n=%d\\n', 5);
 step = length([1 2]) / 20;
 stop = length([1 2 3]) / 10;
@@ -375,6 +377,8 @@ reduced = (folded + 0) * 1;
     assert np.allclose(namespace["right_call"], expected_right)
     assert np.allclose(namespace["scaled"], np.array([[1, 0], [0, 1], [1, 1]]) / 3)
     assert np.array_equal(namespace["labels"], np.array([["true", "false"]]))
+    assert namespace["text_label"] == "DSP"
+    assert namespace["scalar_power"] == 8
     assert namespace["written"] == len("n=5\n")
     assert np.allclose(namespace["values"], [[0, 0.1, 0.2, 0.3]])
     assert namespace["folded"] == 5 and namespace["reduced"] == 5
@@ -385,6 +389,14 @@ reduced = (folded + 0) * 1;
     assert "sys.stdout.write(" in code
     assert "import sys" in code
     assert "folded = 5" in code and "reduced = folded" in code
+
+    unresolved, _ = assert_parses("if true\n x = 1;\nelse\n x = [1 2];\nend\ny = x * 2;", "unresolved_operand.m")
+    unresolved_script = MissHitAdapter().adapt(unresolved, "unresolved_operand.m")
+    from core.transpiler.semantic import analyze_script
+    unresolved_analysis = analyze_script(unresolved_script)
+    unresolved_result = generate_python(unresolved_analysis)
+    assert not unresolved_result.success
+    assert any(item.code == "UNRESOLVED_MATRIX_OPERAND_KIND" for item in unresolved_result.diagnostics)
 
     invalid_index, _ = compile_source("x = [1 2 3]; y = x(1.5);")
     try:
