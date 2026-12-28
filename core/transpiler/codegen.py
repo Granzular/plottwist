@@ -522,12 +522,24 @@ class PythonGenerator:
         if isinstance(expression, (MatrixExpression, RangeExpression)):
             return "array"
         if isinstance(expression, Name):
-            return self._static_kinds.get(expression.value)
-        if isinstance(expression, UnaryExpression) and expression.operator in {"'", ".'"}:
-            return "array"
+            return "scalar" if expression.value == "end" else self._static_kinds.get(expression.value)
+        if isinstance(expression, UnaryExpression):
+            if expression.operator in {"'", ".'"}:
+                return "array"
+            return self._operand_kind(expression.operand)
+        if isinstance(expression, BinaryExpression):
+            left = self._operand_kind(expression.left)
+            right = self._operand_kind(expression.right)
+            if left is not None and right is not None:
+                return "scalar" if left == right == "scalar" else "array"
         if isinstance(expression, ReferenceExpression):
             if not isinstance(expression.base, Name):
                 return None
+            resolution = self._references.get(id(expression))
+            if resolution is not None and resolution.kind == ReferenceKind.ARRAY_INDEX:
+                if expression.arguments and all(self._operand_kind(item) == "scalar" for item in expression.arguments):
+                    return "scalar"
+                return "array"
             name = expression.base.value
             if name == "length" or (name == "size" and len(expression.arguments) == 2):
                 return "scalar"
