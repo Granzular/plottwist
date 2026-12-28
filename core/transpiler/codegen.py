@@ -146,7 +146,18 @@ class PythonGenerator:
                         output.append(f"{pad}{target.base.value} = {temporary}")
                 elif all(isinstance(target, Name) for target in statement.targets):
                     lhs = ", ".join(target.value for target in statement.targets)
-                    output.append(f"{pad}{lhs} = {self._expr(statement.value)}")
+                    static_size = (
+                        self._constant_number(statement.value)
+                        if isinstance(statement.value, ReferenceExpression)
+                        and isinstance(statement.value.base, Name)
+                        and statement.value.base.value == "size"
+                        and len(statement.value.arguments) == 2
+                        else None
+                    )
+                    if len(statement.targets) == 1 and static_size is not None:
+                        output.append(f"{pad}{lhs} = {static_size!r}")
+                    else:
+                        output.append(f"{pad}{lhs} = {self._expr(statement.value)}")
                     if len(statement.targets) == 1:
                         self._remember_assignment(statement.targets[0], statement.value)
                     else:
