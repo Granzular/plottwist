@@ -263,18 +263,24 @@ class PythonGenerator:
     ) -> str:
         raw = self._index_raw(expression, base, position, count)
         array = f"np.asarray({raw})"
-        if count == 1:
+        fact = self._operand_facts.get(id(expression))
+        scalar = bool(
+            fact is not None
+            and fact.shape == (1, 1)
+            and fact.kind in {"scalar", "logical"}
+        )
+        if count == 1 and not scalar:
             return (
-                f"(lambda __pt_i: (__pt_i.ravel(order='F') if __pt_i.dtype == bool else "
-                f"(int(__pt_i) - 1 if __pt_i.ndim == 0 and float(__pt_i).is_integer() else "
-                f"(np.asarray(__pt_i, dtype=int).ravel(order='F') - 1 if np.all(np.equal(__pt_i, np.floor(__pt_i))) "
-                f"else (_ for _ in ()).throw(IndexError('MATLAB indices must be integers'))))))({array})"
+                f"({array}.ravel(order='F') if {array}.dtype == bool else "
+                f"(np.asarray({array}, dtype=int).ravel(order='F') - 1 "
+                f"if np.all(np.equal({array}, np.floor({array}))) "
+                f"else np.full({array}.shape, np.nan).ravel(order='F')))"
             )
         return (
-            f"(lambda __pt_i: (__pt_i if __pt_i.dtype == bool else "
-            f"(int(__pt_i) - 1 if __pt_i.ndim == 0 and float(__pt_i).is_integer() else "
-            f"(np.asarray(__pt_i, dtype=int) - 1 if np.all(np.equal(__pt_i, np.floor(__pt_i))) "
-            f"else (_ for _ in ()).throw(IndexError('MATLAB indices must be integers'))))))({array})"
+            f"({array} if {array}.dtype == bool else "
+            f"(np.asarray({array}, dtype=int) - 1 "
+            f"if np.all(np.equal({array}, np.floor({array}))) "
+            f"else np.full({array}.shape, np.nan)))"
         )
 
     def _function_call(self, name: str, arguments: tuple[Expression, ...]) -> str:
@@ -414,9 +420,9 @@ class PythonGenerator:
             ):
                 raise ValueError("MATLAB fprintf currently supports scalar format values only.")
             if len(args) == 1:
-                return f"sys.stdout.write(str({args[0]}))"
+                return f"print(str({args[0]}), end='')"
             values = ", ".join(args[1:])
-            return f"sys.stdout.write(str({args[0]}) % tuple(np.asarray(v).item() if np.asarray(v).size == 1 else v for v in ({values},)))"
+            return f"print(str({args[0]}) % tuple(np.asarray(v).item() if np.asarray(v).size == 1 else v for v in ({values},)), end='')"
         if name == "zplane":
             if len(args) != 2:
                 raise ValueError("MATLAB zplane requires numerator and denominator coefficient vectors.")
