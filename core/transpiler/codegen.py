@@ -330,9 +330,16 @@ class PythonGenerator:
             if len(args) > 1:
                 raise ValueError("Only the zero-argument and single-state MATLAB grid forms are supported.")
             if args:
+                state = args[0].strip("'\\\"").lower()
+                if state not in {"on", "off", "true", "false", "1", "0"}:
+                    raise ValueError("Only MATLAB grid states on/off are supported.")
                 enabled = f"(str({args[0]}).lower() not in ('off', 'false', '0'))"
                 return f"plt.grid({enabled})"
             return "plt.grid()"
+        if name == "close":
+            if len(args) > 1:
+                raise ValueError("MATLAB close accepts at most one figure selector in this subset.")
+            return f"plt.close({args[0]})" if args else "plt.close()"
         if name == "subplot":
             if len(args) != 3:
                 raise ValueError("Only subplot(m, n, p) is supported.")
