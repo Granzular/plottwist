@@ -365,8 +365,8 @@ reduced = (folded + 0) * 1;
         rcond=None,
     )[0]
     expected_right = np.linalg.lstsq(
-        np.array([[1, 0, 1, 2], [2, 1, 1, 1], [3, 4, 2, 3]], dtype=float),
-        np.array([[1, 2], [2, 1]], dtype=float),
+        np.array([[1, 0, 1, 2], [0, 1, 1, 1], [1, 1, 2, 3]], dtype=float),
+        np.array([[1, 2], [2, 1], [3, 4]], dtype=float),
         rcond=None,
     )[0].T
     assert np.allclose(namespace["left"], expected_left)
@@ -375,7 +375,7 @@ reduced = (folded + 0) * 1;
     assert np.allclose(namespace["right_call"], expected_right)
     assert np.allclose(namespace["scaled"], np.array([[1, 0], [0, 1], [1, 1]]) / 3)
     assert np.array_equal(namespace["labels"], np.array([["true", "false"]]))
-    assert namespace["written"] == len("n=5\\n")
+    assert namespace["written"] == len("n=5\n")
     assert np.allclose(namespace["values"], [[0, 0.1, 0.2, 0.3]])
     assert namespace["folded"] == 5 and namespace["reduced"] == 5
     assert any(fact.kind == "scalar" and fact.shape == (1, 1) for fact in analysis.operand_facts)
