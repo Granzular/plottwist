@@ -467,7 +467,7 @@ class SemanticAnalyzer:
                         elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
                             if left.shape[0] == right.shape[0]:
                                 shape = (left.shape[1], right.shape[1])
-                    elif expression.operator in {".*", "./", ".\\", ".^", "+", "-"}:
+                    elif expression.operator in {".*", "./", ".\\", ".^", "+", "-", "<", ">", "<=", ">=", "==", "~="}:
                         if left.kind == "array" and right.kind == "scalar":
                             shape = left.shape
                         elif left.kind == "scalar" and right.kind == "array":
