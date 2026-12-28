@@ -435,6 +435,25 @@ filtered = filter([1], [1], x);
     assert "analog=False" in code
     assert "str('low').lower()" not in code
     assert "if str(" not in code
+    scalar_code, _ = compile_source("""
+scalar_fft = fft(5, 4);
+scalar_all = all(1);
+scalar_max = max(5);
+mode = 'low';
+[dynamic_b, dynamic_a] = butter(2, 0.2, mode, 's');
+""")
+    assert "np.fft.fft(np.asarray(5).reshape(1, 1), n=int(4), axis=1)" in scalar_code
+    assert "np.asarray(1, dtype=bool).reshape(1, 1)" in scalar_code
+    assert "np.asarray(5).reshape(1, 1)" in scalar_code
+    assert "analog=True" in scalar_code
+    assert "str('s').lower()" not in scalar_code
+    scalar_namespace = {}
+    exec(compile(scalar_code, "<static-dsp-edge-cases>", "exec"), scalar_namespace)
+    assert scalar_namespace["scalar_fft"].shape == (1, 4)
+    assert scalar_namespace["scalar_all"].shape == (1, 1)
+    assert scalar_namespace["scalar_max"].shape == (1, 1)
+    assert np.isclose(scalar_namespace["scalar_fft"][0, 0], 5)
+    print("PASS: scalar DSP shapes and statically known Butterworth analog flags")
     print("PASS: statically known FFT/filter axes and Butterworth options are lowered at compile time")
 
 
