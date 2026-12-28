@@ -624,7 +624,7 @@ class SemanticAnalyzer:
                     if left is None or right is None or left.kind not in required or right.kind not in required:
                         self._diagnostic(
                             "UNRESOLVED_MATRIX_OPERAND_KIND",
-                            f"Cannot statically determine scalar/array semantics for MATLAB operator '{expression.operator}'.",
+                            f"Cannot statically determine scalar/array semantics for MATLAB operator '{expression.operator}' (left={left.kind if left else 'unknown'} {left.shape if left else None}, right={right.kind if right else 'unknown'} {right.shape if right else None}).",
                             expression.location,
                             severity=DiagnosticSeverity.ERROR,
                             category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
