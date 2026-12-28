@@ -100,7 +100,7 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertTrue(result["success"], result["error"])
         code = result["python_code"]
         self.assertIn("np.random.seed(42)", code)
-        self.assertIn("np.random.standard_normal((2, 2))", code)
+        self.assertIn("np.random.standard_normal((int(2), int(2)))", code)
         self.assertNotIn("_pt_compat_", code)
         self.assertNotIn("_mt.", code)
 
