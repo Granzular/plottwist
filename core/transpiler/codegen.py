@@ -391,12 +391,20 @@ class PythonGenerator:
             value = args[0]
             fact = self._operand_facts.get(id(arguments[0]))
             kind = fact.kind if fact is not None else "unknown"
-            if kind == "scalar":
+            if kind in {"scalar", "string"}:
                 return f"(str(np.asarray({value}).item()).lower() if np.asarray({value}).dtype == bool else str(np.asarray({value}).item()))"
             if kind in {"array", "string_array"}:
                 return f"(np.where(np.asarray({value}, dtype=bool), 'true', 'false') if np.asarray({value}).dtype == bool else np.char.mod('%s', np.asarray({value})))"
             raise ValueError("MATLAB string input type cannot be established statically in this subset.")
         if name == "fprintf" and args:
+            if not arguments or self._operand_facts.get(id(arguments[0]), None) is None or self._operand_facts[id(arguments[0])].kind != "string":
+                raise ValueError("MATLAB fprintf requires a statically known scalar format string in this subset.")
+            if any(
+                self._operand_facts.get(id(argument)) is None
+                or self._operand_facts[id(argument)].kind not in {"scalar", "string"}
+                for argument in arguments[1:]
+            ):
+                raise ValueError("MATLAB fprintf currently supports scalar format values only.")
             if len(args) == 1:
                 return f"sys.stdout.write(str({args[0]}))"
             values = ", ".join(args[1:])
@@ -404,6 +412,8 @@ class PythonGenerator:
         if name == "zplane":
             if len(args) != 2:
                 raise ValueError("MATLAB zplane requires numerator and denominator coefficient vectors.")
+            if any(self._operand_kind(argument) != "array" for argument in arguments):
+                raise ValueError("MATLAB zplane requires statically known coefficient arrays in this subset.")
             circle = "np.linspace(0, 2 * np.pi, 512)"
             roots = f"signal.tf2zpk(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel())"
             return f"(lambda __pt_roots: (plt.plot(np.cos({circle}), np.sin({circle}), 'k--', linewidth=0.8), plt.plot(__pt_roots[0].real, __pt_roots[0].imag, 'ob', markerfacecolor='none'), plt.plot(__pt_roots[1].real, __pt_roots[1].imag, 'xr'), plt.axhline(0, color='black', linewidth=0.5), plt.axvline(0, color='black', linewidth=0.5), plt.gca().set_aspect('equal', adjustable='box'), plt.xlabel('Real'), plt.ylabel('Imaginary'), plt.gca()))({roots})"
