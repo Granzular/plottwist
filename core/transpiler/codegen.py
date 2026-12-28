@@ -502,11 +502,14 @@ class PythonGenerator:
         if name == "length":
             if len(args) != 1:
                 raise ValueError("MATLAB length accepts exactly one input.")
-            return f"(max(np.shape({args[0]})) if np.ndim({args[0]}) else 1)"
+            kind = self._operand_kind(arguments[0])
+            return "1" if kind == "scalar" else f"max(np.shape({args[0]}))" if kind == "array" else f"(max(np.shape({args[0]})) if np.ndim({args[0]}) else 1)"
         if name == "nextpow2":
             if len(args) != 1:
                 raise ValueError("MATLAB nextpow2 accepts exactly one input.")
-            return f"(lambda __pt_value: np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.maximum(np.abs(__pt_value), 1)))).item() if np.ndim(__pt_value) == 0 else np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.maximum(np.abs(__pt_value), 1))))) (np.asarray({args[0]}))"
+            if self._operand_kind(arguments[0]) == "scalar":
+                return f"int(np.ceil(np.log2(max(abs({args[0]}), 1))))"
+            return f"np.where(np.abs({args[0]}) <= 1, 0, np.ceil(np.log2(np.maximum(np.abs({args[0]}), 1))))"
         if name == "ctranspose":
             if len(args) != 1:
                 raise ValueError("MATLAB ctranspose accepts exactly one input.")
@@ -552,7 +555,10 @@ class PythonGenerator:
             axis = f"(int({args[1]}) - 1)" if len(args) > 1 else (str(known_axis) if known_axis is not None else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)")
             if len(args) > 1:
                 return f"(lambda __pt_dim: (np.asarray({args[0]}, dtype=bool) if int(__pt_dim) > np.ndim({args[0]}) else (np.all({args[0]}, axis=int(__pt_dim) - 1, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis=int(__pt_dim) - 1, keepdims=True))) if float(__pt_dim).is_integer() and int(__pt_dim) > 0 else (_ for _ in ()).throw(ValueError('MATLAB all dimension must be a positive integer')))({args[1]})"
-            return f"(np.all({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis={axis}, keepdims=True))"
+            fact = self._operand_facts.get(id(arguments[0]))
+            vector = fact is not None and fact.shape in {(1, None), (None, 1), (1, 1)}
+            reduction = f"np.all({args[0]}, axis={axis}, keepdims=True)"
+            return f"{reduction}.reshape(1, 1)" if vector else reduction
         if name == "max":
             if len(args) == 1:
                 known_axis = self._known_default_axis(arguments[0])
