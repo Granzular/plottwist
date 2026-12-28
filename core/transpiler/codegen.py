@@ -307,7 +307,7 @@ class PythonGenerator:
             if not 2 <= len(args) <= 3:
                 raise ValueError("MATLAB impz supports b, a, and an optional finite sample count in this subset.")
             count = f"int({args[2]})" if len(args) > 2 else "64"
-            return f"(signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), np.r_[1.0, np.zeros({count} - 1)]).reshape(-1, 1), np.arange({count}).reshape(-1, 1))"
+            return f"(signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), np.r_[1.0, np.zeros({count} - 1)]).reshape(-1, 1), np.arange({count}).reshape(1, -1))"
         if name == "bilinear":
             if len(args) != 3:
                 raise ValueError("MATLAB bilinear requires numerator, denominator, and sample rate in this subset.")
