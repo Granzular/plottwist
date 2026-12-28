@@ -444,7 +444,7 @@ class SemanticAnalyzer:
                     elif expression.operator == "/" and left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
                         if left.shape[1] == right.shape[1]:
                             shape = (left.shape[0], right.shape[0])
-                    elif expression.operator == "\\\\" and left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
+                    elif expression.operator == "\\" and left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
                         if left.shape[0] == right.shape[0]:
                             shape = (left.shape[1], right.shape[1])
                     elif expression.operator == "^":
