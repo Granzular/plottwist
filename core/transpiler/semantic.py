@@ -627,6 +627,31 @@ class SemanticAnalyzer:
                         environment[name] = OperandFact(Name(name), "unknown", None)
 
         visit(script.statements)
+        # Preserve facts for parser nodes that appear in nested command-call trees.
+        for root in _statement_expressions(script.statements):
+            for expression in _walk_expression(root):
+                if id(expression) in facts:
+                    continue
+                if isinstance(expression, Literal):
+                    try:
+                        float(expression.raw)
+                        remember(expression, "scalar", (1, 1))
+                    except (TypeError, ValueError):
+                        remember(
+                            expression,
+                            "string" if expression.kind in {"char_array", "string"} else "unknown",
+                            (1, 1) if expression.kind in {"char_array", "string"} else None,
+                        )
+                elif isinstance(expression, Name):
+                    if expression.value in {"pi", "end"}:
+                        remember(expression, "scalar", (1, 1))
+                    elif expression.value in {"true", "false"}:
+                        remember(expression, "logical", (1, 1))
+                    elif expression.value in environment:
+                        known = environment[expression.value]
+                        remember(expression, known.kind, known.shape)
+                    else:
+                        remember(expression, "unknown", None)
         return tuple(facts.values())
 
 
