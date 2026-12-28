@@ -347,7 +347,7 @@ scaled = A / scalar;
 labels = string([true false]);
 text_label = string('DSP');
 scalar_power = mpower(2, 3);
-written = fprintf('n=%d\\n', 5);
+fprintf('n=%d\\n', 5);
 step = length([1 2]) / 20;
 stop = length([1 2 3]) / 10;
 values = 0:step:stop;
@@ -381,7 +381,7 @@ reduced = (folded + 0) * 1;
     assert np.array_equal(namespace["labels"], np.array([["true", "false"]]))
     assert namespace["text_label"] == "DSP"
     assert namespace["scalar_power"] == 8
-    assert namespace["written"] == len("n=5\n")
+    assert stream.getvalue() == "n=5\n"
     assert np.allclose(namespace["values"], [[0, 0.1, 0.2, 0.3]])
     assert namespace["folded"] == 5 and namespace["reduced"] == 5
     assert any(fact.kind == "scalar" and fact.shape == (1, 1) for fact in analysis.operand_facts)
@@ -391,8 +391,8 @@ reduced = (folded + 0) * 1;
     assert any(getattr(fact.expression, "operator", None) == "/" and fact.shape == (2, 4) for fact in analysis.operand_facts)
     assert "np.linalg.solve(" not in code
     assert "np.linalg.lstsq(" in code
-    assert "sys.stdout.write(" in code
-    assert "import sys" in code
+    assert "print(" in code
+    assert "import sys" not in code
     assert "folded = 5" in code and "reduced = folded" in code
 
     unresolved, _ = assert_parses("if true\n x = 1;\nelse\n x = [1 2];\nend\ny = x * 2;", "unresolved_operand.m")
