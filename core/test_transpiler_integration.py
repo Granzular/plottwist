@@ -1,4 +1,6 @@
 import ast
+import json
+from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
@@ -25,6 +27,26 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertEqual(result["stage"], "complete")
         self.assertEqual(result["warnings"], [])
         self.assertNotIn("_mt.", result["python_code"])
+
+
+    def test_unexpected_native_translation_errors_reach_workflow_logger(self):
+        with patch(
+            "core.transpiler.engine.translate_script",
+            side_effect=RuntimeError("internal native translation failure"),
+        ):
+            with self.assertLogs("core.workflow", level="ERROR") as captured:
+                result = run_matlab("x = 1;", engine="native")
+
+        self.assertFalse(result["success"])
+        self.assertEqual(result["error_code"], "translation_failed")
+        self.assertEqual(result["error"], "Translation is unavailable. Try again later.")
+
+        event = json.loads(captured.output[0].split(":", 1)[-1].strip())
+        self.assertEqual(event["event"], "workflow.service_error")
+        self.assertEqual(event["stage"], "translation")
+        self.assertEqual(event["exception_class"], "RuntimeError")
+        self.assertTrue(event["stack"])
+        self.assertNotIn("internal native translation failure", captured.output[0])
 
     def test_native_engine_fails_closed_on_unsupported_construct(self):
         result = translate_matlab_native("while true\n    x = 1;\nend")
