@@ -181,6 +181,7 @@ class PythonGenerator:
                 # Loop bodies may execute zero or multiple times.
                 self._static_values.clear()
                 self._static_kinds.clear()
+                self._static_strings.clear()
             elif isinstance(statement, UnsupportedStatement):
                 raise ValueError(f"Unsupported MATLAB statement: {statement.node_type}")
             else:
