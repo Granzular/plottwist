@@ -521,6 +521,37 @@ class SemanticAnalyzer:
         required = {"scalar", "array"}
         for root in _statement_expressions(script.statements):
             for expression in _walk_expression(root):
+                if isinstance(expression, RangeExpression):
+                    parts = [expression.start, expression.end]
+                    if expression.step is not None:
+                        parts.append(expression.step)
+                    if any(
+                        facts.get(id(part)) is None or facts[id(part)].kind != "scalar"
+                        for part in parts
+                    ):
+                        self._diagnostic(
+                            "UNRESOLVED_COLON_OPERAND_KIND",
+                            "MATLAB colon range bounds and step must be statically known scalars in this subset.",
+                            expression.location,
+                            severity=DiagnosticSeverity.ERROR,
+                            category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                        )
+                elif isinstance(expression, ReferenceExpression):
+                    resolution = {id(item.expression): item for item in self._references}.get(id(expression))
+                    if resolution and resolution.kind == ReferenceKind.ARRAY_INDEX:
+                        base_fact = facts.get(id(expression.base))
+                        index_facts = [facts.get(id(argument)) for argument in expression.arguments]
+                        if base_fact is None or base_fact.kind != "array" or any(
+                            item is None or item.kind not in {"scalar", "array", "logical"}
+                            for item in index_facts
+                        ):
+                            self._diagnostic(
+                                "UNRESOLVED_INDEX_SEMANTICS",
+                                "MATLAB indexing requires a statically known array base and supported scalar/array subscripts.",
+                                expression.location,
+                                severity=DiagnosticSeverity.ERROR,
+                                category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                            )
                 if isinstance(expression, BinaryExpression) and expression.operator in {"*", "/", "\\", "^"}:
                     left = facts.get(id(expression.left))
                     right = facts.get(id(expression.right))
