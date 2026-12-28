@@ -387,7 +387,7 @@ reduced = (folded + 0) * 1;
     assert any(fact.kind == "scalar" and fact.shape == (1, 1) for fact in analysis.operand_facts)
     assert any(fact.kind == "array" and fact.shape == (3, 2) for fact in analysis.operand_facts)
     assert any(getattr(fact.expression, "operator", None) == "*" and fact.shape == (3, 1) for fact in analysis.operand_facts)
-    assert any(getattr(fact.expression, "operator", None) == "\\\\" and fact.shape == (2, 2) for fact in analysis.operand_facts)
+    assert any(getattr(fact.expression, "operator", None) == "\\" and fact.shape == (2, 2) for fact in analysis.operand_facts)
     assert any(getattr(fact.expression, "operator", None) == "/" and fact.shape == (2, 4) for fact in analysis.operand_facts)
     assert "np.linalg.solve(" not in code
     assert "np.linalg.lstsq(" in code
