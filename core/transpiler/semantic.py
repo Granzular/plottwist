@@ -542,7 +542,7 @@ class SemanticAnalyzer:
                     if resolution and resolution.kind == ReferenceKind.ARRAY_INDEX:
                         base_fact = facts.get(id(expression.base))
                         index_facts = [facts.get(id(argument)) for argument in expression.arguments]
-                        if base_fact is None or base_fact.kind != "array" or any(
+                        if base_fact is None or base_fact.kind not in {"array", "scalar"} or any(
                             item is None or item.kind not in {"scalar", "array", "logical"}
                             for item in index_facts
                         ):
