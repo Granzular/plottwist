@@ -557,9 +557,17 @@ class PythonGenerator:
     def _operand_kind(self, expression: Expression) -> str | None:
         """Read operand classification produced by semantic analysis."""
         fact = self._operand_facts.get(id(expression))
-        if fact is None or fact.kind not in {"scalar", "array"}:
-            return None
-        return fact.kind
+        if fact is not None and fact.kind in {"scalar", "array"}:
+            return fact.kind
+        if isinstance(expression, Literal):
+            try:
+                float(expression.raw)
+                return "scalar"
+            except (TypeError, ValueError):
+                return None
+        if isinstance(expression, Name) and expression.value in {"pi", "end"}:
+            return "scalar"
+        return None
 
     def _constant_range(self, expression: RangeExpression):
         start = self._constant_number(expression.start)
