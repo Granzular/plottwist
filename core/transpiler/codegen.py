@@ -221,9 +221,12 @@ class PythonGenerator:
             index_value = f"np.arange({start_expr}, ({stop_expr}) + (1 if ({step_expr}) > 0 else -1), {step_expr}, dtype=int)"
         else:
             fact = self._operand_facts.get(id(expression))
-            if fact is not None and fact.kind in {"scalar", "logical"}:
+            if fact is not None and fact.kind == "scalar":
                 raw = self._index_raw(expression, base, position, count)
-                return f"int({raw}) - 1"
+                # Dynamic scalar indices still need MATLAB's positive-integer
+                # validation. Route invalid values to an out-of-range index so
+                # NumPy raises IndexError instead of accepting Python negatives.
+                return f"(lambda __i: int(__i) - 1 if float(__i).is_integer() and __i >= 1 else np.size({base}))({raw})"
             index_value = self._index_expr(expression, base, position, count)
 
         shape = f"np.shape({base})"
