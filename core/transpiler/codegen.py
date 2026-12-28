@@ -624,7 +624,7 @@ class PythonGenerator:
             start = self._expr(expression.start)
             end = self._expr(expression.end)
             step = self._expr(expression.step) if expression.step is not None else "1"
-            return f"(lambda __s, __d, __e: (__s + __d * np.arange(max(0, int(np.floor((__e - __s) / __d + 1e-12 * max(1.0, abs((__e - __s) / __d))))), dtype=float)).reshape(1, -1) if __d != 0 else (_ for _ in ()).throw(ValueError('MATLAB colon step cannot be zero')))({start}, {step}, {end})"
+            return f"(lambda __s, __d, __e: (__s + __d * np.arange(max(0, int(np.floor((__e - __s) / __d + 1e-12 * max(1.0, abs((__e - __s) / __d)))) + 1), dtype=float)).reshape(1, -1) if __d != 0 else (_ for _ in ()).throw(ValueError('MATLAB colon step cannot be zero')))({start}, {step}, {end})"
         if isinstance(expression, ColonExpression):
             raise ValueError("Standalone colon indexing is not supported by this code-generation slice.")
         if isinstance(expression, UnaryExpression):
