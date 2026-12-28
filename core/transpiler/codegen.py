@@ -389,10 +389,11 @@ class PythonGenerator:
             if len(args) != 1:
                 raise ValueError("MATLAB string supports exactly one input in this subset.")
             value = args[0]
-            kind = self._operand_kind(arguments[0])
+            fact = self._operand_facts.get(id(arguments[0]))
+            kind = fact.kind if fact is not None else "unknown"
             if kind == "scalar":
                 return f"(str(np.asarray({value}).item()).lower() if np.asarray({value}).dtype == bool else str(np.asarray({value}).item()))"
-            if kind == "array":
+            if kind in {"array", "string_array"}:
                 return f"(np.where(np.asarray({value}, dtype=bool), 'true', 'false') if np.asarray({value}).dtype == bool else np.char.mod('%s', np.asarray({value})))"
             raise ValueError("MATLAB string input type cannot be established statically in this subset.")
         if name == "fprintf" and args:
