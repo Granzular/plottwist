@@ -351,10 +351,10 @@ class SemanticAnalyzer:
         environment: dict[str, OperandFact] = {}
 
         def number(expression: Expression):
-            if isinstance(expression, Literal) and expression.kind == "number":
+            if isinstance(expression, Literal):
                 try:
                     return float(expression.raw)
-                except ValueError:
+                except (TypeError, ValueError):
                     return None
             if isinstance(expression, Name) and expression.value == "pi":
                 import math
@@ -389,7 +389,11 @@ class SemanticAnalyzer:
             if isinstance(expression, Literal):
                 if expression.kind in {"char_array", "string"}:
                     return remember(expression, "string", (1, 1))
-                return remember(expression, "unknown", None)
+                try:
+                    float(expression.raw)
+                    return remember(expression, "scalar", (1, 1))
+                except (TypeError, ValueError):
+                    return remember(expression, "unknown", None)
             if isinstance(expression, Name):
                 if expression.value == "pi":
                     return remember(expression, "scalar", (1, 1))
