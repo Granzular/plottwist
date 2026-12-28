@@ -22,6 +22,7 @@ from .ir import (
     ExpressionStatement,
     ForStatement,
     IfStatement,
+    Literal,
     MatrixExpression,
     Name,
     RangeExpression,
