@@ -349,7 +349,9 @@ class PythonGenerator:
             operator = "*" if left_kind == "scalar" or right_kind == "scalar" else "@"
             return f"({args[0]} {operator} {args[1]})"
         if name == "mpower" and len(args) == 2:
-            return f"(({args[0]}) ** ({args[1]}) if np.ndim({args[0]}) == 0 else np.linalg.matrix_power({args[0]}, {args[1]}))"
+            if self._operand_kind(arguments[0]) == "scalar":
+                return f"({args[0]} ** {args[1]})"
+            return f"np.linalg.matrix_power({args[0]}, int({args[1]}))"
         if name == "all" and args:
             axis = f"({args[1]} - 1)" if len(args) > 1 else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             return f"np.all({args[0]}, axis={axis}, keepdims=True)"
