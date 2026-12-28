@@ -403,7 +403,7 @@ class PythonGenerator:
         if name == "nextpow2":
             if len(args) != 1:
                 raise ValueError("MATLAB nextpow2 accepts exactly one input.")
-            return f"(lambda __pt_value: np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.maximum(np.abs(__pt_value), 1)))).item() if np.ndim(__pt_value) == 0 else np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.abs(__pt_value))))) (np.asarray({args[0]}))"
+            return f"(lambda __pt_value: np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.maximum(np.abs(__pt_value), 1)))).item() if np.ndim(__pt_value) == 0 else np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.maximum(np.abs(__pt_value), 1))))) (np.asarray({args[0]}))"
         if name == "ctranspose":
             if len(args) != 1:
                 raise ValueError("MATLAB ctranspose accepts exactly one input.")
