@@ -537,9 +537,65 @@ class SemanticAnalyzer:
                     return remember(expression, "array", shape)
                 return remember(expression, "array", None)
             if isinstance(expression, CommandCallExpression):
-                for argument in expression.arguments:
-                    infer(argument)
-                return remember(expression, "scalar" if expression.name == "fprintf" else "unknown", None)
+                arguments = [infer(item) for item in expression.arguments]
+                name = expression.name
+                if name in {"length", "fprintf"}:
+                    return remember(expression, "scalar", (1, 1))
+                if name == "size":
+                    base_shape = arguments[0].shape if arguments else None
+                    return remember(expression, "array" if len(arguments) == 1 else "scalar",
+                                    (1, len(base_shape)) if len(arguments) == 1 and base_shape else
+                                    ((1, None) if len(arguments) == 1 else (1, 1)))
+                if name == "string":
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    return remember(expression, "string_array" if source.kind == "array" else "string",
+                                    source.shape)
+                if name == "nextpow2":
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    return remember(expression, source.kind, source.shape)
+                if name in {"fft", "ifft"}:
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    return remember(expression, source.kind, source.shape)
+                if name == "filter":
+                    source = arguments[2] if len(arguments) > 2 else OperandFact(expression, "unknown")
+                    return remember(expression, source.kind, source.shape)
+                if name == "mpower":
+                    base = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    return remember(expression, "scalar" if base.kind == "scalar" else "array",
+                                    (1, 1) if base.kind == "scalar" else base.shape)
+                if name in {"mrdivide", "mldivide", "mtimes"}:
+                    kind = "scalar" if len(arguments) == 2 and all(item.kind == "scalar" for item in arguments) else "array"
+                    shape = (1, 1) if kind == "scalar" else None
+                    if len(arguments) == 2 and kind == "array":
+                        left, right = arguments
+                        if name == "mtimes":
+                            if left.kind == "array" and right.kind == "scalar": shape = left.shape
+                            elif left.kind == "scalar" and right.kind == "array": shape = right.shape
+                            elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2 and left.shape[1] == right.shape[0]:
+                                shape = (left.shape[0], right.shape[1])
+                        elif name == "mrdivide":
+                            if right.kind == "scalar": shape = left.shape
+                            elif left.kind == "scalar" and right.shape and len(right.shape) == 2: shape = (right.shape[1], right.shape[0])
+                            elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2 and left.shape[1] == right.shape[1]:
+                                shape = (left.shape[0], right.shape[0])
+                        else:
+                            if left.kind == "scalar": shape = right.shape
+                            elif right.kind == "scalar" and left.shape and len(left.shape) == 2: shape = (left.shape[1], left.shape[0])
+                            elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2 and left.shape[0] == right.shape[0]:
+                                shape = (left.shape[1], right.shape[1])
+                    return remember(expression, kind, shape)
+                if name in {"sin", "cos", "tan", "abs", "angle", "log10", "unwrap", "max", "all"}:
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    if name == "max" and len(arguments) == 2:
+                        return remember(expression, "array" if "array" in {item.kind for item in arguments} else "scalar", None)
+                    return remember(expression, source.kind, source.shape)
+                if name == "randn":
+                    return remember(expression, "scalar" if not arguments else "array", None)
+                if name in {"transpose", "ctranspose"}:
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    shape = tuple(reversed(source.shape)) if source.shape and len(source.shape) == 2 else source.shape
+                    return remember(expression, "array", shape)
+                return remember(expression, "unknown", None)
             return remember(expression, "unknown", None)
 
         def visit(statements: tuple):
@@ -661,6 +717,26 @@ class SemanticAnalyzer:
                                     severity=DiagnosticSeverity.ERROR,
                                     category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
                                 )
+                elif isinstance(expression, CommandCallExpression) and expression.name in {"mtimes", "mrdivide", "mldivide", "mpower"}:
+                    argument_facts = [facts.get(id(argument)) for argument in expression.arguments]
+                    if len(argument_facts) != 2 or any(
+                        item is None or item.kind not in required for item in argument_facts
+                    ):
+                        self._diagnostic(
+                            "UNRESOLVED_MATRIX_FUNCTION_OPERAND_KIND",
+                            f"Cannot statically determine scalar/array semantics for MATLAB {expression.name}().",
+                            expression.location,
+                            severity=DiagnosticSeverity.ERROR,
+                            category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                        )
+                    elif expression.name == "mpower" and argument_facts[1].kind != "scalar":
+                        self._diagnostic(
+                            "NONSCALAR_MATRIX_EXPONENT",
+                            "MATLAB matrix power requires a statically scalar exponent in this subset.",
+                            expression.location,
+                            severity=DiagnosticSeverity.ERROR,
+                            category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                        )
 
     def _diagnostic(
         self,
