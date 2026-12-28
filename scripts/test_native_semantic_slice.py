@@ -62,6 +62,21 @@ scalar_left = 2 \\ A;
     print("PASS: compile-time scalar/matrix operation selection")
     print("PASS: mtimes, mpower, mrdivide, and mldivide numerical semantics")
     print("PASS: compile-time colon evaluation and MATLAB row-vector shape")
+    # Unit-stride MATLAB ranges should lower to Python slices at compile time.
+    range_source = """
+N = 4096;
+X = 1:N;
+P2 = abs(fft(X, N) / N);
+P1 = P2(1:N/2+1);
+P1_inner = P1(2:end-1);
+"""
+    range_code, _ = compile_source(range_source)
+    assert len(range_code.encode("utf-8")) < 12000, len(range_code)
+    assert "np.arange(" not in range_code
+    assert "np.where(" not in range_code
+    assert "slice(None, int(" in range_code
+    assert "slice(1, int(" in range_code
+
     print("PASS: generated Python contains no MATLAB division function names")
 
 
