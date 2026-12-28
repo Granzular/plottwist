@@ -431,22 +431,37 @@ class SemanticAnalyzer:
                 )
                 shape = (1, 1) if kind == "scalar" else None
                 if kind == "array":
-                    if expression.operator in {"*", ".*", "./", ".\\", ".^", "+", "-"}:
+                    if expression.operator == "*":
+                        if left.kind == "array" and right.kind == "scalar":
+                            shape = left.shape
+                        elif left.kind == "scalar" and right.kind == "array":
+                            shape = right.shape
+                        elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
+                            if left.shape[1] == right.shape[0]:
+                                shape = (left.shape[0], right.shape[1])
+                    elif expression.operator == "/":
+                        if right.kind == "scalar":
+                            shape = left.shape
+                        elif left.kind == "scalar" and right.shape and len(right.shape) == 2:
+                            shape = (right.shape[1], right.shape[0])
+                        elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
+                            if left.shape[1] == right.shape[1]:
+                                shape = (left.shape[0], right.shape[0])
+                    elif expression.operator == "\\":
+                        if left.kind == "scalar":
+                            shape = right.shape
+                        elif right.kind == "scalar" and left.shape and len(left.shape) == 2:
+                            shape = (left.shape[1], left.shape[0])
+                        elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
+                            if left.shape[0] == right.shape[0]:
+                                shape = (left.shape[1], right.shape[1])
+                    elif expression.operator in {".*", "./", ".\\", ".^", "+", "-"}:
                         if left.kind == "array" and right.kind == "scalar":
                             shape = left.shape
                         elif left.kind == "scalar" and right.kind == "array":
                             shape = right.shape
                         elif left.shape == right.shape:
                             shape = left.shape
-                    elif expression.operator == "*" and left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
-                        if left.shape[1] == right.shape[0]:
-                            shape = (left.shape[0], right.shape[1])
-                    elif expression.operator == "/" and left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
-                        if left.shape[1] == right.shape[1]:
-                            shape = (left.shape[0], right.shape[0])
-                    elif expression.operator == "\\" and left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
-                        if left.shape[0] == right.shape[0]:
-                            shape = (left.shape[1], right.shape[1])
                     elif expression.operator == "^":
                         shape = left.shape
                 return remember(expression, kind, shape)
