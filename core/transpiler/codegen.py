@@ -530,13 +530,22 @@ class PythonGenerator:
         if name == "all":
             if not 1 <= len(args) <= 2:
                 raise ValueError("MATLAB all supports an input and optional dimension in this subset.")
-            axis = f"(int({args[1]}) - 1)" if len(args) > 1 else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            known_axis = self._known_axis(arguments[0])
+            if len(args) > 1:
+                dimension = self._constant_number(arguments[1])
+                axis = str(int(dimension) - 1) if dimension is not None and dimension > 0 and float(dimension).is_integer() else f"(int({args[1]}) - 1)"
+            else:
+                axis = str(known_axis) if known_axis is not None else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             if len(args) > 1:
                 return f"(lambda __pt_dim: (np.asarray({args[0]}, dtype=bool) if int(__pt_dim) > np.ndim({args[0]}) else (np.all({args[0]}, axis=int(__pt_dim) - 1, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis=int(__pt_dim) - 1, keepdims=True))) if float(__pt_dim).is_integer() and int(__pt_dim) > 0 else (_ for _ in ()).throw(ValueError('MATLAB all dimension must be a positive integer')))({args[1]})"
             return f"(np.all({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis={axis}, keepdims=True))"
         if name == "max":
             if len(args) == 1:
-                axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+                known_axis = self._known_axis(arguments[0])
+                axis = str(known_axis) if known_axis is not None else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+                fact = self._operand_facts.get(id(arguments[0]))
+                if fact is not None and fact.shape is not None and len(fact.shape) == 2:
+                    return f"np.max({args[0]}, axis={axis}, keepdims=True)"
                 return f"(np.max({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.max({args[0]}, axis={axis}, keepdims=True))"
             if len(args) == 2:
                 return f"np.maximum({args[0]}, {args[1]})"
