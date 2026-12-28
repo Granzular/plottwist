@@ -85,6 +85,8 @@ class PythonGenerator:
                 analysis.diagnostics,
             )
         self._temp_counter = 0
+        self._static_values = {}
+        self._static_kinds = {}
         self._references = {id(item.expression): item for item in analysis.references}
         self._operators = {id(item.expression): item.mapping for item in analysis.operators}
         try:
@@ -138,6 +140,12 @@ class PythonGenerator:
                 elif all(isinstance(target, Name) for target in statement.targets):
                     lhs = ", ".join(target.value for target in statement.targets)
                     output.append(f"{pad}{lhs} = {self._expr(statement.value)}")
+                    if len(statement.targets) == 1:
+                        self._remember_assignment(statement.targets[0], statement.value)
+                    else:
+                        for target in statement.targets:
+                            self._static_values.pop(target.value, None)
+                            self._static_kinds.pop(target.value, None)
                 else:
                     raise ValueError("This indexed/destructuring assignment form is not supported.")
             elif isinstance(statement, ExpressionStatement):
@@ -328,7 +336,10 @@ class PythonGenerator:
         if name == "transpose" and args:
             return f"np.asarray({args[0]}).T"
         if name == "mtimes" and len(args) == 2:
-            return f"(({args[0]}) * ({args[1]}) if np.ndim({args[0]}) == 0 or np.ndim({args[1]}) == 0 else np.matmul({args[0]}, {args[1]}))"
+            left_kind = self._operand_kind(arguments[0])
+            right_kind = self._operand_kind(arguments[1])
+            operator = "*" if left_kind == "scalar" or right_kind == "scalar" else "@"
+            return f"({args[0]} {operator} {args[1]})"
         if name == "mpower" and len(args) == 2:
             return f"(({args[0]}) ** ({args[1]}) if np.ndim({args[0]}) == 0 else np.linalg.matrix_power({args[0]}, {args[1]}))"
         if name == "all" and args:
@@ -354,6 +365,81 @@ class PythonGenerator:
             raise ValueError(f"Function '{name}' has no implemented code-generation mapping.")
         return f"{target}({joined})"
 
+    def _constant_number(self, expression: Expression):
+        """Evaluate only side-effect-free numeric expressions known at translation time."""
+        import operator
+        binary = {
+            "+": operator.add, "-": operator.sub, "*": operator.mul,
+            ".*": operator.mul, "/": operator.truediv, "./": operator.truediv,
+            "^": operator.pow, ".^": operator.pow,
+        }
+        if isinstance(expression, Literal):
+            try:
+                value = ast.literal_eval(expression.raw)
+                return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+            except (ValueError, SyntaxError):
+                return None
+        if isinstance(expression, Name):
+            if expression.value == "pi":
+                import math
+                return math.pi
+            return self._static_values.get(expression.value)
+        if isinstance(expression, UnaryExpression):
+            value = self._constant_number(expression.operand)
+            if value is None:
+                return None
+            return -value if expression.operator == "-" else value if expression.operator == "+" else None
+        if isinstance(expression, BinaryExpression) and expression.operator in binary:
+            left = self._constant_number(expression.left)
+            right = self._constant_number(expression.right)
+            if left is None or right is None:
+                return None
+            try:
+                value = binary[expression.operator](left, right)
+                return value if isinstance(value, (int, float)) and abs(value) != float("inf") else None
+            except (ArithmeticError, OverflowError, ValueError):
+                return None
+        return None
+
+    def _remember_assignment(self, target: Name, value: Expression) -> None:
+        constant = self._constant_number(value)
+        if constant is not None:
+            self._static_values[target.value] = constant
+            self._static_kinds[target.value] = "scalar"
+        elif isinstance(value, (MatrixExpression, RangeExpression)):
+            self._static_values.pop(target.value, None)
+            self._static_kinds[target.value] = "array"
+        elif isinstance(value, UnaryExpression) and value.operator in {"'", ".'"}:
+            self._static_values.pop(target.value, None)
+            self._static_kinds[target.value] = "array"
+        else:
+            self._static_values.pop(target.value, None)
+            self._static_kinds.pop(target.value, None)
+
+    def _operand_kind(self, expression: Expression) -> str | None:
+        if self._constant_number(expression) is not None:
+            return "scalar"
+        if isinstance(expression, (MatrixExpression, RangeExpression)):
+            return "array"
+        if isinstance(expression, Name):
+            return self._static_kinds.get(expression.value)
+        if isinstance(expression, UnaryExpression) and expression.operator in {"'", ".'"}:
+            return "array"
+        return None
+
+    def _constant_range(self, expression: RangeExpression):
+        start = self._constant_number(expression.start)
+        stop = self._constant_number(expression.end)
+        step = self._constant_number(expression.step) if expression.step is not None else 1
+        if start is None or stop is None or step is None or step == 0:
+            return None
+        if (step > 0 and start > stop) or (step < 0 and start < stop):
+            return []
+        count = max(0, int(__import__("math").floor((stop - start) / step + 1e-12)) + 1)
+        values = [start + step * index for index in range(count)]
+        tolerance = 1e-12 * max(1.0, abs(start), abs(stop))
+        return [value for value in values if value <= stop + tolerance] if step > 0 else [value for value in values if value >= stop - tolerance]
+
     def _expr(self, expression: Expression) -> str:
         if isinstance(expression, Name):
             constants = {"pi": "np.pi", "eps": "np.finfo(float).eps", "true": "True", "false": "False"}
@@ -378,10 +464,13 @@ class PythonGenerator:
                 return "np.array(" + rows[0] + ", ndmin=2)"
             return "np.array([" + ", ".join(rows) + "], ndmin=2)"
         if isinstance(expression, RangeExpression):
+            folded = self._constant_range(expression)
+            if folded is not None:
+                return "np.array([" + ", ".join(repr(value) for value in folded) + "], dtype=float).reshape(1, -1)"
             start = self._expr(expression.start)
             end = self._expr(expression.end)
             step = self._expr(expression.step) if expression.step is not None else "1"
-            return f"({start} + ({step}) * np.arange(max(0, int(np.floor((({end}) - ({start})) / ({step}) + 1e-12)) + 1), dtype=float)).reshape(1, -1)"
+            return f"np.arange({start}, ({end}) + ({step}) * 1e-12, {step}, dtype=float).reshape(1, -1)"
         if isinstance(expression, ColonExpression):
             raise ValueError("Standalone colon indexing is not supported by this code-generation slice.")
         if isinstance(expression, UnaryExpression):
@@ -401,14 +490,28 @@ class PythonGenerator:
             if mapping is None:
                 raise ValueError(f"Unresolved binary operator: {expression.operator}")
             left, right = self._expr(expression.left), self._expr(expression.right)
+            left_kind = self._operand_kind(expression.left)
+            right_kind = self._operand_kind(expression.right)
             if mapping.meaning == "matrix_multiplication":
-                return f"(({left}) * ({right}) if np.ndim({left}) == 0 or np.ndim({right}) == 0 else np.matmul({left}, {right}))"
+                if left_kind == "scalar" or right_kind == "scalar":
+                    return f"({left} * {right})"
+                return f"({left} @ {right})"
             if mapping.meaning == "matrix_power":
-                return f"(({left}) ** ({right}) if np.ndim({left}) == 0 else np.linalg.matrix_power({left}, int({right})))"
+                if left_kind == "scalar":
+                    return f"({left} ** {right})"
+                return f"np.linalg.matrix_power({left}, int({right}))"
             if mapping.meaning == "matrix_right_division":
-                return f"(np.asarray({left}) / ({right}) if np.ndim({right}) == 0 else (np.asarray({left}) * np.linalg.inv({right}) if np.ndim({left}) == 0 else np.linalg.lstsq(np.asarray({right}).conj().T, np.asarray({left}).conj().T, rcond=None)[0].conj().T))"
+                if right_kind == "scalar":
+                    return f"({left} / {right})"
+                if left_kind == "scalar":
+                    return f"({left} * np.linalg.inv({right}))"
+                return f"np.linalg.solve(np.asarray({right}).T, np.asarray({left}).T).T"
             if mapping.meaning == "matrix_left_division":
-                return f"(({right}) / ({left}) if np.ndim({left}) == 0 else (np.linalg.inv({left}) * ({right}) if np.ndim({right}) == 0 else np.linalg.lstsq(np.asarray({left}), np.asarray({right}), rcond=None)[0]))"
+                if left_kind == "scalar":
+                    return f"({right} / {left})"
+                if right_kind == "scalar":
+                    return f"(np.linalg.inv({left}) * {right})"
+                return f"np.linalg.solve({left}, {right})"
             if mapping.reverse_operands:
                 return f"({right} {mapping.python_operator} {left})"
             if mapping.meaning == "elementwise_logical_and":
