@@ -73,8 +73,8 @@ P1_inner = P1(2:end-1);
     range_code, _ = compile_source(range_source)
     assert len(range_code.encode("utf-8")) < 12000, len(range_code)
     assert "np.where(" not in range_code
-    assert "slice(None, int(" in range_code
-    assert "slice(1, int(" in range_code
+    assert "slice(None, max(" in range_code
+    assert "slice(1, max(" in range_code
 
     print("PASS: generated Python contains no MATLAB division function names")
 
