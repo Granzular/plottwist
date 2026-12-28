@@ -430,16 +430,39 @@ class SemanticAnalyzer:
                     "array" if left.kind in {"scalar", "array"} and right.kind in {"scalar", "array"} else "unknown"
                 )
                 shape = (1, 1) if kind == "scalar" else None
+                if kind == "array":
+                    if expression.operator in {"*", ".*", "./", ".\\", ".^", "+", "-"}:
+                        if left.kind == "array" and right.kind == "scalar":
+                            shape = left.shape
+                        elif left.kind == "scalar" and right.kind == "array":
+                            shape = right.shape
+                        elif left.shape == right.shape:
+                            shape = left.shape
+                    elif expression.operator == "*" and left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
+                        if left.shape[1] == right.shape[0]:
+                            shape = (left.shape[0], right.shape[1])
+                    elif expression.operator == "/" and left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
+                        if left.shape[1] == right.shape[1]:
+                            shape = (left.shape[0], right.shape[0])
+                    elif expression.operator == "\\\\" and left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
+                        if left.shape[0] == right.shape[0]:
+                            shape = (left.shape[1], right.shape[1])
+                    elif expression.operator == "^":
+                        shape = left.shape
                 return remember(expression, kind, shape)
             if isinstance(expression, ReferenceExpression):
-                infer(expression.base)
+                base_fact = infer(expression.base)
                 arguments = [infer(item) for item in expression.arguments]
                 resolution = resolutions.get(id(expression))
                 if resolution and resolution.kind == ReferenceKind.ARRAY_INDEX:
-                    if len(expression.arguments) == 1 and expression.arguments[0].__class__ is ColonExpression:
-                        return remember(expression, "array", (None, 1))
                     if arguments and all(item.kind == "scalar" for item in arguments):
                         return remember(expression, "scalar", (1, 1))
+                    if len(expression.arguments) == 1:
+                        if expression.arguments[0].__class__ is ColonExpression:
+                            return remember(expression, "array", (None, 1))
+                        if base_fact.shape and len(base_fact.shape) == 2 and base_fact.shape[0] == 1:
+                            return remember(expression, "array", (1, None))
+                        return remember(expression, "array", (None, 1))
                     return remember(expression, "array", None)
                 name = expression.base.value if isinstance(expression.base, Name) else ""
                 if name in {"length", "fprintf"}:
