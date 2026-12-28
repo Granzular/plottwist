@@ -543,6 +543,11 @@ class SemanticAnalyzer:
                     if name == "max" and len(arguments) == 2:
                         return remember(expression, "array" if "array" in {item.kind for item in arguments} else "scalar", None)
                     vector = bool(source.shape and len(source.shape) == 2 and 1 in source.shape)
+                    if name == "all":
+                        shape = (1, 1) if vector else (
+                            (1, source.shape[1]) if source.shape and len(source.shape) == 2 else None
+                        )
+                        return remember(expression, "logical", shape)
                     if vector:
                         return remember(expression, "scalar", (1, 1))
                     return remember(expression, "array" if source.kind == "array" else source.kind,
