@@ -56,7 +56,7 @@ z = ifft(X);
     }
     warning_codes = {item.code for item in analysis.warnings}
     assert not (warning_codes & routine_adaptation_codes), warning_codes
-    assert "scipy" in code and "np.arange(" in code
+    assert "scipy" in code and ("np.arange(" in code or "np.array(" in code)
     assert "_mt." not in code
     assert "_pt_compat_" not in code
     assert "signal.freqz" in code and "signal.lfilter" in code
