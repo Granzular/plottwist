@@ -30,6 +30,8 @@ class CodeGenerationResult:
 
 _FUNCTIONS = {
     "mtimes": "np.matmul",
+    "mrdivide": "MATLAB right matrix division",
+    "mldivide": "MATLAB left matrix division",
     "mpower": "np.linalg.matrix_power",
     "ctranspose": "np.conjugate",
     "transpose": "np.transpose",
@@ -89,6 +91,7 @@ class PythonGenerator:
         self._static_kinds = {}
         self._references = {id(item.expression): item for item in analysis.references}
         self._operators = {id(item.expression): item.mapping for item in analysis.operators}
+        self._operand_facts = {id(item.expression): item for item in analysis.operand_facts}
         try:
             body = self._statements(analysis.script.statements)
         except (ValueError, TypeError, SyntaxError) as exc:
@@ -264,7 +267,7 @@ class PythonGenerator:
             logical = f"{array}.ravel(order='F')"
         else:
             logical = array
-        return f"({logical} if {array}.dtype == bool else np.asarray({raw}, dtype=int) - 1)"
+        return f"(lambda __pt_i: __pt_i if __pt_i.dtype == bool else (np.asarray(__pt_i, dtype=int) - 1 if np.all(np.equal(__pt_i, np.floor(__pt_i))) else (_ for _ in ()).throw(IndexError('MATLAB indices must be integers'))))({logical})"
 
     def _function_call(self, name: str, arguments: tuple[Expression, ...]) -> str:
         args = [self._expr(arg) for arg in arguments]
@@ -383,13 +386,20 @@ class PythonGenerator:
                 raise ValueError("Only xlim([xmin, xmax]) and xlim('auto'|'tight') are supported.")
             return f"(plt.autoscale(enable=True, axis='x') if str({args[0]}).lower() == 'auto' else (plt.margins(x=0) if str({args[0]}).lower() == 'tight' else (plt.xlim(*np.asarray({args[0]}).ravel()) if np.asarray({args[0]}).size == 2 else (_ for _ in ()).throw(ValueError('Unsupported MATLAB xlim mode or limit shape')))))"
         if name == "string" and args:
+            if len(args) != 1:
+                raise ValueError("MATLAB string supports exactly one input in this subset.")
             value = args[0]
-            return f"(str(np.asarray({value}).item()).lower() if np.asarray({value}).size == 1 and np.asarray({value}).dtype == bool else (str(np.asarray({value}).item()) if np.asarray({value}).size == 1 else str({value})))"
+            kind = self._operand_kind(arguments[0])
+            if kind == "scalar":
+                return f"(str(np.asarray({value}).item()).lower() if np.asarray({value}).dtype == bool else str(np.asarray({value}).item()))"
+            if kind == "array":
+                return f"(np.where(np.asarray({value}, dtype=bool), 'true', 'false') if np.asarray({value}).dtype == bool else np.char.mod('%s', np.asarray({value})))"
+            raise ValueError("MATLAB string input type cannot be established statically in this subset.")
         if name == "fprintf" and args:
             if len(args) == 1:
-                return f"print(str({args[0]}), end='')"
+                return f"sys.stdout.write(str({args[0]}))"
             values = ", ".join(args[1:])
-            return f"print(str({args[0]}) % tuple(np.asarray(v).item() if np.asarray(v).size == 1 else v for v in ({values},)), end='')"
+            return f"sys.stdout.write(str({args[0]}) % tuple(np.asarray(v).item() if np.asarray(v).size == 1 else v for v in ({values},)))"
         if name == "zplane":
             if len(args) != 2:
                 raise ValueError("MATLAB zplane requires numerator and denominator coefficient vectors.")
@@ -412,6 +422,23 @@ class PythonGenerator:
             if len(args) != 1:
                 raise ValueError("MATLAB transpose accepts exactly one input.")
             return f"np.asarray({args[0]}).T"
+        if name in {"mrdivide", "mldivide"}:
+            if len(args) != 2:
+                raise ValueError(f"MATLAB {name} requires exactly two inputs.")
+            left_kind = self._operand_kind(arguments[0])
+            right_kind = self._operand_kind(arguments[1])
+            left, right = args
+            if name == "mrdivide":
+                if right_kind == "scalar":
+                    return f"({left} / {right})"
+                if left_kind == "scalar":
+                    return f"({left} * np.linalg.pinv({right}))"
+                return f"np.linalg.lstsq(np.asarray({right}).conj().T, np.asarray({left}).conj().T, rcond=None)[0].conj().T"
+            if left_kind == "scalar":
+                return f"({right} / {left})"
+            if right_kind == "scalar":
+                return f"(np.linalg.pinv({left}) * {right})"
+            return f"np.linalg.lstsq({left}, {right}, rcond=None)[0]"
         if name == "mtimes":
             if len(args) != 2:
                 raise ValueError("MATLAB mtimes requires exactly two inputs.")
@@ -517,52 +544,11 @@ class PythonGenerator:
                 self._static_kinds[target.value] = kind
 
     def _operand_kind(self, expression: Expression) -> str | None:
-        if self._constant_number(expression) is not None:
-            return "scalar"
-        if isinstance(expression, (MatrixExpression, RangeExpression)):
-            return "array"
-        if isinstance(expression, Name):
-            return "scalar" if expression.value == "end" else self._static_kinds.get(expression.value)
-        if isinstance(expression, UnaryExpression):
-            if expression.operator in {"'", ".'"}:
-                return "array"
-            return self._operand_kind(expression.operand)
-        if isinstance(expression, BinaryExpression):
-            left = self._operand_kind(expression.left)
-            right = self._operand_kind(expression.right)
-            if left is not None and right is not None:
-                return "scalar" if left == right == "scalar" else "array"
-        if isinstance(expression, ReferenceExpression):
-            if not isinstance(expression.base, Name):
-                return None
-            resolution = self._references.get(id(expression))
-            if resolution is not None and resolution.kind == ReferenceKind.ARRAY_INDEX:
-                if expression.arguments and all(self._operand_kind(item) == "scalar" for item in expression.arguments):
-                    return "scalar"
-                return "array"
-            name = expression.base.value
-            if name == "length" or (name == "size" and len(expression.arguments) == 2):
-                return "scalar"
-            if name == "nextpow2" and len(expression.arguments) == 1:
-                return self._operand_kind(expression.arguments[0])
-            if name in {"sin", "cos", "tan", "abs", "angle", "log10", "unwrap", "string"} and expression.arguments:
-                return "scalar" if name == "string" or self._operand_kind(expression.arguments[0]) == "scalar" else "array"
-            if name in {"fft", "ifft", "filter", "freqz", "tf2zp", "impz", "bilinear", "butter", "randn", "transpose", "ctranspose"}:
-                if name == "filter" and len(expression.arguments) == 3:
-                    return self._operand_kind(expression.arguments[2])
-                if name == "randn" and not expression.arguments:
-                    return "scalar"
-                return "array"
-            if name in {"mtimes", "mpower"} and expression.arguments:
-                if name == "mpower":
-                    return "scalar" if self._operand_kind(expression.arguments[0]) == "scalar" else "array"
-                if len(expression.arguments) == 2:
-                    return "scalar" if all(self._operand_kind(item) == "scalar" for item in expression.arguments) else "array"
-            if name in {"all", "max"} and expression.arguments:
-                if len(expression.arguments) == 2 and name == "max":
-                    return "scalar" if all(self._operand_kind(item) == "scalar" for item in expression.arguments) else "array"
-                return self._operand_kind(expression.arguments[0]) or "array"
-        return None
+        """Read operand classification produced by semantic analysis."""
+        fact = self._operand_facts.get(id(expression))
+        if fact is None or fact.kind not in {"scalar", "array"}:
+            return None
+        return fact.kind
 
     def _constant_range(self, expression: RangeExpression):
         start = self._constant_number(expression.start)
@@ -611,7 +597,7 @@ class PythonGenerator:
             start = self._expr(expression.start)
             end = self._expr(expression.end)
             step = self._expr(expression.step) if expression.step is not None else "1"
-            return f"np.arange({start}, ({end}) + ({step}) * 1e-12, {step}, dtype=float).reshape(1, -1)"
+            return f"(lambda __s, __d, __e: (__s + __d * np.arange(max(0, int(np.floor((__e - __s) / __d + 1e-12 * max(1.0, abs((__e - __s) / __d))))), dtype=float)).reshape(1, -1) if __d != 0 else (_ for _ in ()).throw(ValueError('MATLAB colon step cannot be zero')))({start}, {step}, {end})"
         if isinstance(expression, ColonExpression):
             raise ValueError("Standalone colon indexing is not supported by this code-generation slice.")
         if isinstance(expression, UnaryExpression):
@@ -645,14 +631,14 @@ class PythonGenerator:
                 if right_kind == "scalar":
                     return f"({left} / {right})"
                 if left_kind == "scalar":
-                    return f"({left} * np.linalg.inv({right}))"
-                return f"np.linalg.solve(np.asarray({right}).T, np.asarray({left}).T).T"
+                    return f"({left} * np.linalg.pinv({right}))"
+                return f"np.linalg.lstsq(np.asarray({right}).conj().T, np.asarray({left}).conj().T, rcond=None)[0].conj().T"
             if mapping.meaning == "matrix_left_division":
                 if left_kind == "scalar":
                     return f"({right} / {left})"
                 if right_kind == "scalar":
-                    return f"(np.linalg.inv({left}) * {right})"
-                return f"np.linalg.solve({left}, {right})"
+                    return f"(np.linalg.pinv({left}) * {right})"
+                return f"np.linalg.lstsq({left}, {right}, rcond=None)[0]"
             if mapping.reverse_operands:
                 return f"({right} {mapping.python_operator} {left})"
             if mapping.meaning == "elementwise_logical_and":
