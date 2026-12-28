@@ -506,6 +506,8 @@ class SemanticAnalyzer:
                 if name == "nextpow2":
                     source = arguments[0] if arguments else OperandFact(expression, "unknown")
                     return remember(expression, source.kind, source.shape)
+                if name in {"freqz", "tf2zp", "impz", "butter", "bilinear"}:
+                    return remember(expression, "array", None)
                 if name in {"fft", "ifft", "filter"}:
                     source_index = 2 if name == "filter" else 0
                     source = arguments[source_index] if len(arguments) > source_index else OperandFact(expression, "unknown")
