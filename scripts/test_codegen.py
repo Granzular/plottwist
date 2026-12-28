@@ -445,7 +445,9 @@ mode = 'low';
     assert "np.fft.fft(np.asarray(5).reshape(1, 1), n=int(4), axis=1)" in scalar_code
     assert "np.asarray(1, dtype=bool).reshape(1, 1)" in scalar_code
     assert "np.asarray(5).reshape(1, 1)" in scalar_code
+    assert "btype='lowpass'" in scalar_code
     assert "analog=True" in scalar_code
+    assert "str(mode).lower()" not in scalar_code
     assert "str('s').lower()" not in scalar_code
     scalar_namespace = {}
     exec(compile(scalar_code, "<static-dsp-edge-cases>", "exec"), scalar_namespace)
