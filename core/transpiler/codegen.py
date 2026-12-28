@@ -89,6 +89,7 @@ class PythonGenerator:
         self._temp_counter = 0
         self._static_values = {}
         self._static_kinds = {}
+        self._static_strings = {}
         self._references = {id(item.expression): item for item in analysis.references}
         self._operators = {id(item.expression): item.mapping for item in analysis.operators}
         self._operand_facts = {id(item.expression): item for item in analysis.operand_facts}
@@ -131,6 +132,7 @@ class PythonGenerator:
                     temporary = f"__pt_index_{self._temp_counter}"
                     self._temp_counter += 1
                     self._static_values.pop(target.base.value, None)
+                    self._static_strings.pop(target.base.value, None)
                     self._static_kinds[target.base.value] = "array"
                     output.append(f"{pad}{temporary} = np.array({target.base.value}, copy=True)")
                     if len(indices) == 1:
@@ -150,6 +152,7 @@ class PythonGenerator:
                     else:
                         for target in statement.targets:
                             self._static_values.pop(target.value, None)
+                            self._static_strings.pop(target.value, None)
                             self._static_kinds.pop(target.value, None)
                 else:
                     raise ValueError("This indexed/destructuring assignment form is not supported.")
@@ -168,6 +171,7 @@ class PythonGenerator:
                 # Branch assignments are not definite at compile time.
                 self._static_values.clear()
                 self._static_kinds.clear()
+                self._static_strings.clear()
             elif isinstance(statement, ForStatement):
                 if not isinstance(statement.iterable, RangeExpression):
                     raise ValueError("Only MATLAB colon ranges are supported as for-loop iterables.")
@@ -295,8 +299,9 @@ class PythonGenerator:
                 return axis
         return 0
 
-    @staticmethod
-    def _literal_string(expression: Expression) -> str | None:
+    def _literal_string(self, expression: Expression) -> str | None:
+        if isinstance(expression, Name):
+            return self._static_strings.get(expression.value)
         if not isinstance(expression, Literal):
             return None
         try:
@@ -641,17 +646,25 @@ class PythonGenerator:
 
     def _remember_assignment(self, target: Name, value: Expression) -> None:
         constant = self._constant_number(value)
+        literal_string = self._literal_string(value)
         if constant is not None:
             self._static_values[target.value] = constant
+            self._static_strings.pop(target.value, None)
             self._static_kinds[target.value] = "scalar"
+        elif literal_string is not None:
+            self._static_values.pop(target.value, None)
+            self._static_strings[target.value] = literal_string
+            self._static_kinds[target.value] = "string"
         elif isinstance(value, (MatrixExpression, RangeExpression)):
             self._static_values.pop(target.value, None)
+            self._static_strings.pop(target.value, None)
             self._static_kinds[target.value] = "array"
         elif isinstance(value, UnaryExpression) and value.operator in {"'", ".'"}:
             self._static_values.pop(target.value, None)
             self._static_kinds[target.value] = "array"
         else:
             self._static_values.pop(target.value, None)
+            self._static_strings.pop(target.value, None)
             kind = self._operand_kind(value)
             if kind is None:
                 self._static_kinds.pop(target.value, None)
