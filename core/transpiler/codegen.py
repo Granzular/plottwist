@@ -283,29 +283,76 @@ class PythonGenerator:
             f"else np.full({array}.shape, np.nan)))"
         )
 
+    def _known_axis(self, expression: Expression) -> int | None:
+        """Return MATLAB's first nonsingleton axis when semantic shape is known."""
+        fact = self._operand_facts.get(id(expression))
+        if fact is None or fact.shape is None:
+            return None
+        for axis, dimension in enumerate(fact.shape):
+            if dimension is None:
+                return None
+            if dimension > 1:
+                return axis
+        return 0
+
+    @staticmethod
+    def _literal_string(expression: Expression) -> str | None:
+        if not isinstance(expression, Literal):
+            return None
+        try:
+            value = ast.literal_eval(expression.raw)
+        except (ValueError, SyntaxError):
+            return None
+        return value if isinstance(value, str) else None
+
     def _function_call(self, name: str, arguments: tuple[Expression, ...]) -> str:
         args = [self._expr(arg) for arg in arguments]
         joined = ", ".join(args)
         if name in {"fft", "ifft"}:
             if not 1 <= len(args) <= 2:
                 raise ValueError(f"MATLAB {name} supports one input and an optional transform length in this subset.")
-            axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            known_axis = self._known_axis(arguments[0])
+            fact = self._operand_facts.get(id(arguments[0]))
             n_arg = f", n=int({args[1]})" if len(args) > 1 else ""
+            if fact is not None and fact.kind == "scalar":
+                return f"np.asarray({args[0]})"
+            if known_axis is not None:
+                return f"np.fft.{name}({args[0]}{n_arg}, axis={known_axis})"
+            axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             return f"(np.asarray({args[0]}) if np.ndim({args[0]}) == 0 else np.fft.{name}({args[0]}{n_arg}, axis={axis}))"
         if name == "butter":
             if not 2 <= len(args) <= 4:
                 raise ValueError("MATLAB butter supports order, cutoff, optional response type, and optional 's' analog flag in this subset.")
             order, cutoff = args[0], args[1]
             option = args[2] if len(args) > 2 else "'low'"
-            if len(args) == 4 and args[3].strip("'\\\"").lower() != "s":
+            option_value = self._literal_string(arguments[2]).lower() if len(args) > 2 and self._literal_string(arguments[2]) is not None else None
+            analog_value = self._literal_string(arguments[3]).lower() if len(args) > 3 and self._literal_string(arguments[3]) is not None else None
+            if len(args) == 4 and analog_value != "s":
                 raise ValueError("Only the MATLAB 's' analog flag is supported as butter's fourth argument.")
-            analog = f"(str({option}).lower() == 's')" if len(args) == 3 else (f"(str({args[3]}).lower() == 's')" if len(args) == 4 else "False")
-            btype = f"('lowpass' if str({option}).lower() in ('low', 'lowpass', 's') else 'highpass' if str({option}).lower() in ('high', 'highpass') else 'bandpass' if str({option}).lower() == 'bandpass' else 'bandstop' if str({option}).lower() in ('stop', 'bandstop') else (_ for _ in ()).throw(ValueError('Unsupported MATLAB butter response type')))"
+            if option_value is not None:
+                if option_value == "s" and len(args) == 3:
+                    btype_value, analog = "lowpass", "True"
+                else:
+                    btype_map = {"low": "lowpass", "lowpass": "lowpass", "high": "highpass", "highpass": "highpass", "bandpass": "bandpass", "stop": "bandstop", "bandstop": "bandstop"}
+                    if option_value not in btype_map:
+                        raise ValueError(f"Unsupported MATLAB butter response type: {option_value}")
+                    btype_value = btype_map[option_value]
+                    analog = "True" if len(args) == 4 else "False"
+                btype = repr(btype_value)
+            else:
+                analog = f"(str({option}).lower() == 's')" if len(args) == 3 else (f"(str({args[3]}).lower() == 's')" if len(args) == 4 else "False")
+                btype = f"('lowpass' if str({option}).lower() in ('low', 'lowpass', 's') else 'highpass' if str({option}).lower() in ('high', 'highpass') else 'bandpass' if str({option}).lower() == 'bandpass' else 'bandstop' if str({option}).lower() in ('stop', 'bandstop') else (_ for _ in ()).throw(ValueError('Unsupported MATLAB butter response type')))"
             call = f"signal.butter(int({order}), np.asarray({cutoff}).squeeze(), btype={btype}, analog={analog}, output='ba')"
             return f"(lambda __pt_ba: (np.asarray(__pt_ba[0]).reshape(1, -1), np.asarray(__pt_ba[1]).reshape(1, -1)))({call})"
         if name == "filter":
             if len(args) != 3:
                 raise ValueError("Only zero-state MATLAB filter(b, a, x) is supported; initial conditions and dimension arguments are not.")
+            known_axis = self._known_axis(arguments[2])
+            source_fact = self._operand_facts.get(id(arguments[2]))
+            if source_fact is not None and source_fact.kind == "scalar":
+                return f"(np.asarray({args[2]}) * np.asarray({args[0]}).ravel()[0] / np.asarray({args[1]}).ravel()[0])"
+            if known_axis is not None:
+                return f"signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={known_axis})"
             axis = f"next((i for i, n in enumerate(np.shape({args[2]})) if n != 1), 0)"
             return f"(np.asarray({args[2]}) * np.asarray({args[0]}).ravel()[0] / np.asarray({args[1]}).ravel()[0] if np.ndim({args[2]}) == 0 else signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={axis}))"
         if name == "freqz":
@@ -341,6 +388,9 @@ class PythonGenerator:
                 raise ValueError("MATLAB figure('Name', value) requires exactly one name value pair in this subset.")
             return f"(plt.figure(), plt.gcf().canvas.manager.set_window_title(str({args[1]})), plt.gcf())[2]"
         if name == "unwrap" and args:
+            known_axis = self._known_axis(arguments[0])
+            if known_axis is not None:
+                return f"np.unwrap({args[0]}, axis={known_axis})"
             axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             return f"np.unwrap({args[0]}, axis={axis})"
         if name == "grid":
