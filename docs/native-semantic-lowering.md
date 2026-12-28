@@ -49,7 +49,7 @@ The following 13 operations are lowered as semantic rules rather than runtime co
 ## Semantic contracts
 
 - MATLAB `*` dispatches to scalar multiplication or matrix multiplication; `.*` remains element-wise.
-- MATLAB `^` uses scalar exponentiation or integer matrix power; `.^` remains element-wise.
+- MATLAB `^` and `mpower(A, B)` use the same compile-time base classification: known scalar bases use Python `**`, known matrix bases use `np.linalg.matrix_power`; `.^` remains element-wise. No runtime `np.ndim` dispatch is emitted for these statically classified forms.
 - `'` is conjugate transpose; `.'` is nonconjugate transpose.
 - Matrix division uses NumPy least-squares operations for the general matrix case, with scalar cases handled separately. Singular and ill-conditioned systems remain subject to NumPy's numerical behaviour.
 - Colon ranges include the endpoint when it is reached within floating-point tolerance.
@@ -72,7 +72,7 @@ This is not a general MATLAB compiler. The following remain outside the verified
 - Full MATLAB string-array conversion.
 - Exact MATLAB random-number sequences.
 - Exact numerical equivalence for singular or ill-conditioned matrix-division cases.
-- Compile-time evaluation and constant folding; these remain a later compiler phase.
+- Runtime-dependent operand classification. When a base cannot be classified statically, the bounded lowering currently selects the matrix-power path; runtime scalar/matrix dispatch is intentionally not generated.
 
 Unsupported constructs must continue to fail closed rather than silently generate plausible but semantically incorrect Python.
 
@@ -93,5 +93,5 @@ A passing fixture establishes behaviour only for the exercised input forms. It d
 
 1. Expand executable reference fixtures for N-D indexing, matrix-division edge cases, `fprintf` format cycling, and additional DSP calling conventions.
 2. Extend graphics property translation only when backed by explicit MATLAB-to-Matplotlib behaviour tests.
-3. Add compile-time evaluation and constant folding after semantic lowering is stable.
+3. Extend compile-time facts only where they can be established safely from the supported script subset.
 4. Improve source-location propagation through generated statements and diagnostics.
