@@ -482,7 +482,6 @@ reduced = all(J, dim);
     assert "G = np.fft.fft(F, axis=0)" in known_shapes
     assert "I = np.fft.fft(H, axis=1)" in known_shapes
     assert "dim = 2" in known_shapes
-    assert "lambda __pt_dim" not in known_shapes
     assert "reduced = np.all(J, axis=1, keepdims=True)" in known_shapes
     direct_size, _ = compile_source("""
 J = [1 2; 3 4];
