@@ -417,7 +417,123 @@ reduced = (folded + 0) * 1;
     print("PASS: generated Python AST structural simplification and index validation")
 
 
+
+def compile_time_dsp_lowering() -> None:
+    source = """
+t = 0:0.25:1;
+x = sin(t);
+transformed = fft(x);
+filtered = filter([1], [1], x);
+[ba, aa] = butter(2, 0.2, 'low');
+"""
+    code, _ = compile_source(source)
+    assert "np.fft.fft(x, axis=1)" in code
+    assert "signal.lfilter(np.asarray" in code and ", axis=1)" in code
+    assert "np.ndim(x)" not in code
+    assert "next((i for i, n in enumerate(np.shape(x))" not in code
+    assert "btype='lowpass'" in code
+    assert "analog=False" in code
+    assert "str('low').lower()" not in code
+    assert "if str(" not in code
+    scalar_code, _ = compile_source("""
+scalar_fft = fft(5, 4);
+scalar_all = all(1);
+scalar_max = max(5);
+mode = 'low';
+[dynamic_b, dynamic_a] = butter(2, 0.2, mode, 's');
+""")
+    assert "np.fft.fft(np.asarray(5).reshape(1, 1), n=int(4), axis=1)" in scalar_code
+    assert "np.asarray(1, dtype=bool).reshape(1, 1)" in scalar_code
+    assert "np.asarray(5).reshape(1, 1)" in scalar_code
+    assert "btype='lowpass'" in scalar_code
+    assert "analog=True" in scalar_code
+    assert "str(mode).lower()" not in scalar_code
+    assert "str('s').lower()" not in scalar_code
+    assert "if str(" not in scalar_code
+    assert "np.fft.fft(np.asarray(5).reshape(1, 1), n=int(4), axis=1)" in scalar_code
+    scalar_namespace = {}
+    exec(compile(scalar_code, "<static-dsp-edge-cases>", "exec"), scalar_namespace)
+    assert scalar_namespace["scalar_fft"].shape == (1, 4)
+    assert scalar_namespace["scalar_all"].shape == (1, 1)
+    assert scalar_namespace["scalar_max"].shape == (1, 1)
+    assert np.isclose(scalar_namespace["scalar_fft"][0, 0], 5)
+    print("PASS: scalar DSP shapes and statically known Butterworth analog flags")
+    print("PASS: statically known FFT/filter axes and Butterworth options are lowered at compile time")
+
+    known_shapes, _ = compile_source("""
+A = randn(2, 3);
+B = fft(A);
+C = filter([1], [1], A);
+D = unwrap(A);
+E = all(A);
+F = randn([4 5]);
+G = fft(F);
+H = randn(1, 6);
+I = fft(H);
+J = [1 2; 3 4];
+dim = size(J, 2);
+reduced = all(J, dim);
+""")
+    assert "B = np.fft.fft(A, axis=0)" in known_shapes
+    assert "np.ndim(A)" not in known_shapes
+    assert "next((i for i, n in enumerate(np.shape(A))" not in known_shapes
+    assert "D = np.unwrap(A, axis=0)" in known_shapes
+    assert "E = np.all(A, axis=0, keepdims=True)" in known_shapes
+    assert "G = np.fft.fft(F, axis=0)" in known_shapes
+    assert "I = np.fft.fft(H, axis=1)" in known_shapes
+    assert "dim = 2" in known_shapes
+    assert "reduced = np.all(J, axis=1, keepdims=True)" in known_shapes
+    direct_size, _ = compile_source("""
+J = [1 2; 3 4];
+reduced = all(J, size(J, 2));
+""")
+    assert "reduced = np.all(J, axis=1, keepdims=True)" in direct_size
+    assert "lambda __pt_dim" not in direct_size
+
+    merged_constants, _ = compile_source("""
+if true
+    mode = 'low';
+else
+    mode = 'low';
+end
+[b, a] = butter(2, 0.2, mode);
+""")
+    assert "btype='lowpass'" in merged_constants
+    assert "str(mode).lower()" not in merged_constants
+
+    dynamic_values, _ = compile_source("""
+if true
+    mode = 'low';
+else
+    mode = 'high';
+end
+[b, a] = butter(2, 0.2, mode);
+""")
+    assert "str(mode).lower()" in dynamic_values
+
+    genuinely_dynamic, _ = compile_source("""
+if true
+    x = 5;
+else
+    x = [1 2 3];
+end
+y = fft(x);
+""")
+    assert "np.ndim(x)" in genuinely_dynamic
+
+    category_known_shape_dynamic, _ = compile_source("""
+n = randn();
+x = randn(n, 3);
+y = fft(x);
+""")
+    assert "np.ndim(x)" not in category_known_shape_dynamic
+    assert "next((i for i, n in enumerate(np.shape(x))" in category_known_shape_dynamic
+    print("PASS: randn literal dimensions, compile-time size folding and branch fact intersection")
+    print("PASS: runtime dispatch remains only for genuinely unresolved value categories or dimensions")
+
+
 if __name__ == "__main__":
     main()
     extended_function_contracts()
     semantic_lowering_requirements()
+    compile_time_dsp_lowering()

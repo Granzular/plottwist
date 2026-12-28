@@ -89,7 +89,8 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertTrue(result["success"], result["error"])
         code = result["python_code"]
         self.assertIn("np.fft.fft(", code)
-        self.assertIn("axis=next(", code)
+        self.assertIn("np.fft.fft(x, axis=1)", code)
+        self.assertNotIn("axis=next(", code)
         self.assertNotIn("_pt_compat_", code)
         self.assertNotIn("_mt.", code)
         self.assertNotIn("core.transpiler", code)

@@ -89,6 +89,7 @@ class PythonGenerator:
         self._temp_counter = 0
         self._static_values = {}
         self._static_kinds = {}
+        self._static_strings = {}
         self._references = {id(item.expression): item for item in analysis.references}
         self._operators = {id(item.expression): item.mapping for item in analysis.operators}
         self._operand_facts = {id(item.expression): item for item in analysis.operand_facts}
@@ -131,6 +132,7 @@ class PythonGenerator:
                     temporary = f"__pt_index_{self._temp_counter}"
                     self._temp_counter += 1
                     self._static_values.pop(target.base.value, None)
+                    self._static_strings.pop(target.base.value, None)
                     self._static_kinds[target.base.value] = "array"
                     output.append(f"{pad}{temporary} = np.array({target.base.value}, copy=True)")
                     if len(indices) == 1:
@@ -144,30 +146,55 @@ class PythonGenerator:
                         output.append(f"{pad}{target.base.value} = {temporary}")
                 elif all(isinstance(target, Name) for target in statement.targets):
                     lhs = ", ".join(target.value for target in statement.targets)
-                    output.append(f"{pad}{lhs} = {self._expr(statement.value)}")
+                    static_size = (
+                        self._constant_number(statement.value)
+                        if isinstance(statement.value, ReferenceExpression)
+                        and isinstance(statement.value.base, Name)
+                        and statement.value.base.value == "size"
+                        and len(statement.value.arguments) == 2
+                        else None
+                    )
+                    if len(statement.targets) == 1 and static_size is not None:
+                        output.append(f"{pad}{lhs} = {static_size!r}")
+                    else:
+                        output.append(f"{pad}{lhs} = {self._expr(statement.value)}")
                     if len(statement.targets) == 1:
                         self._remember_assignment(statement.targets[0], statement.value)
                     else:
                         for target in statement.targets:
                             self._static_values.pop(target.value, None)
+                            self._static_strings.pop(target.value, None)
                             self._static_kinds.pop(target.value, None)
                 else:
                     raise ValueError("This indexed/destructuring assignment form is not supported.")
             elif isinstance(statement, ExpressionStatement):
                 output.append(f"{pad}{self._expr(statement.expression)}")
             elif isinstance(statement, IfStatement):
+                incoming = (self._static_values.copy(), self._static_kinds.copy(), self._static_strings.copy())
+                branch_states = []
                 for index, branch in enumerate(statement.branches):
+                    self._static_values, self._static_kinds, self._static_strings = (incoming[0].copy(), incoming[1].copy(), incoming[2].copy())
                     keyword = "if" if index == 0 else "elif"
                     output.append(f"{pad}{keyword} {self._expr(branch.condition)}:")
                     nested = self._statements(branch.body, indent + 1)
                     output.extend(nested or [pad + "    pass"])
+                    branch_states.append((self._static_values.copy(), self._static_kinds.copy(), self._static_strings.copy()))
                 if statement.else_body:
+                    self._static_values, self._static_kinds, self._static_strings = (incoming[0].copy(), incoming[1].copy(), incoming[2].copy())
                     output.append(f"{pad}else:")
                     nested = self._statements(statement.else_body, indent + 1)
                     output.extend(nested or [pad + "    pass"])
-                # Branch assignments are not definite at compile time.
-                self._static_values.clear()
-                self._static_kinds.clear()
+                    branch_states.append((self._static_values.copy(), self._static_kinds.copy(), self._static_strings.copy()))
+                else:
+                    branch_states.append(incoming)
+                def common_facts(index):
+                    common = branch_states[0][index].copy()
+                    for state in branch_states[1:]:
+                        common = {key: value for key, value in common.items() if key in state[index] and state[index][key] == value}
+                    return common
+                self._static_values = common_facts(0)
+                self._static_kinds = common_facts(1)
+                self._static_strings = common_facts(2)
             elif isinstance(statement, ForStatement):
                 if not isinstance(statement.iterable, RangeExpression):
                     raise ValueError("Only MATLAB colon ranges are supported as for-loop iterables.")
@@ -177,6 +204,7 @@ class PythonGenerator:
                 # Loop bodies may execute zero or multiple times.
                 self._static_values.clear()
                 self._static_kinds.clear()
+                self._static_strings.clear()
             elif isinstance(statement, UnsupportedStatement):
                 raise ValueError(f"Unsupported MATLAB statement: {statement.node_type}")
             else:
@@ -283,30 +311,91 @@ class PythonGenerator:
             f"else np.full({array}.shape, np.nan)))"
         )
 
+    def _known_axis(self, expression: Expression) -> int | None:
+        """Return MATLAB's first nonsingleton axis when semantic shape is known."""
+        fact = self._operand_facts.get(id(expression))
+        if fact is None or fact.shape is None:
+            return None
+        for axis, dimension in enumerate(fact.shape):
+            if dimension is None:
+                return None
+            if dimension > 1:
+                return axis
+        return 0
+
+    def _literal_string(self, expression: Expression) -> str | None:
+        if isinstance(expression, Name):
+            return self._static_strings.get(expression.value)
+        if not isinstance(expression, Literal):
+            return None
+        try:
+            value = ast.literal_eval(expression.raw)
+        except (ValueError, SyntaxError):
+            return None
+        return value if isinstance(value, str) else None
+
     def _function_call(self, name: str, arguments: tuple[Expression, ...]) -> str:
         args = [self._expr(arg) for arg in arguments]
         joined = ", ".join(args)
         if name in {"fft", "ifft"}:
             if not 1 <= len(args) <= 2:
                 raise ValueError(f"MATLAB {name} supports one input and an optional transform length in this subset.")
-            axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            known_axis = self._known_axis(arguments[0])
+            fact = self._operand_facts.get(id(arguments[0]))
             n_arg = f", n=int({args[1]})" if len(args) > 1 else ""
+            if fact is not None and fact.kind == "scalar":
+                if len(args) == 1:
+                    return f"np.asarray({args[0]}).reshape(1, 1)"
+                return f"np.fft.{name}(np.asarray({args[0]}).reshape(1, 1), n=int({args[1]}), axis=1)"
+            if known_axis is not None:
+                return f"np.fft.{name}({args[0]}{n_arg}, axis={known_axis})"
+            axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            if fact is not None and fact.kind == "array":
+                return f"np.fft.{name}({args[0]}{n_arg}, axis={axis})"
             return f"(np.asarray({args[0]}) if np.ndim({args[0]}) == 0 else np.fft.{name}({args[0]}{n_arg}, axis={axis}))"
         if name == "butter":
             if not 2 <= len(args) <= 4:
                 raise ValueError("MATLAB butter supports order, cutoff, optional response type, and optional 's' analog flag in this subset.")
             order, cutoff = args[0], args[1]
             option = args[2] if len(args) > 2 else "'low'"
-            if len(args) == 4 and args[3].strip("'\\\"").lower() != "s":
+            option_value = self._literal_string(arguments[2]).lower() if len(args) > 2 and self._literal_string(arguments[2]) is not None else None
+            analog_value = self._literal_string(arguments[3]).lower() if len(args) > 3 and self._literal_string(arguments[3]) is not None else None
+            if len(args) == 4 and analog_value is not None and analog_value != "s":
                 raise ValueError("Only the MATLAB 's' analog flag is supported as butter's fourth argument.")
-            analog = f"(str({option}).lower() == 's')" if len(args) == 3 else (f"(str({args[3]}).lower() == 's')" if len(args) == 4 else "False")
-            btype = f"('lowpass' if str({option}).lower() in ('low', 'lowpass', 's') else 'highpass' if str({option}).lower() in ('high', 'highpass') else 'bandpass' if str({option}).lower() == 'bandpass' else 'bandstop' if str({option}).lower() in ('stop', 'bandstop') else (_ for _ in ()).throw(ValueError('Unsupported MATLAB butter response type')))"
+            if len(args) == 4 and analog_value is None and self._literal_string(arguments[3]) is not None:
+                raise ValueError("Only the MATLAB 's' analog flag is supported as butter's fourth argument.")
+            if option_value is not None:
+                if option_value == "s" and len(args) == 3:
+                    btype_value, analog = "lowpass", "True"
+                else:
+                    btype_map = {"low": "lowpass", "lowpass": "lowpass", "high": "highpass", "highpass": "highpass", "bandpass": "bandpass", "stop": "bandstop", "bandstop": "bandstop"}
+                    if option_value not in btype_map:
+                        raise ValueError(f"Unsupported MATLAB butter response type: {option_value}")
+                    btype_value = btype_map[option_value]
+                    analog = "True" if len(args) == 4 else "False"
+                btype = repr(btype_value)
+            else:
+                analog = (
+                    "True" if analog_value == "s"
+                    else (f"(str({option}).lower() == 's')" if len(args) == 3
+                          else f"(str({args[3]}).lower() == 's')" if len(args) == 4
+                          else "False")
+                )
+                btype = f"('lowpass' if str({option}).lower() in ('low', 'lowpass', 's') else 'highpass' if str({option}).lower() in ('high', 'highpass') else 'bandpass' if str({option}).lower() == 'bandpass' else 'bandstop' if str({option}).lower() in ('stop', 'bandstop') else (_ for _ in ()).throw(ValueError('Unsupported MATLAB butter response type')))"
             call = f"signal.butter(int({order}), np.asarray({cutoff}).squeeze(), btype={btype}, analog={analog}, output='ba')"
             return f"(lambda __pt_ba: (np.asarray(__pt_ba[0]).reshape(1, -1), np.asarray(__pt_ba[1]).reshape(1, -1)))({call})"
         if name == "filter":
             if len(args) != 3:
                 raise ValueError("Only zero-state MATLAB filter(b, a, x) is supported; initial conditions and dimension arguments are not.")
+            known_axis = self._known_axis(arguments[2])
+            source_fact = self._operand_facts.get(id(arguments[2]))
+            if source_fact is not None and source_fact.kind == "scalar":
+                return f"(np.asarray({args[2]}) * np.asarray({args[0]}).ravel()[0] / np.asarray({args[1]}).ravel()[0])"
+            if known_axis is not None:
+                return f"signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={known_axis})"
             axis = f"next((i for i, n in enumerate(np.shape({args[2]})) if n != 1), 0)"
+            if source_fact is not None and source_fact.kind == "array":
+                return f"signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={axis})"
             return f"(np.asarray({args[2]}) * np.asarray({args[0]}).ravel()[0] / np.asarray({args[1]}).ravel()[0] if np.ndim({args[2]}) == 0 else signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={axis}))"
         if name == "freqz":
             if not 2 <= len(args) <= 4:
@@ -341,6 +430,9 @@ class PythonGenerator:
                 raise ValueError("MATLAB figure('Name', value) requires exactly one name value pair in this subset.")
             return f"(plt.figure(), plt.gcf().canvas.manager.set_window_title(str({args[1]})), plt.gcf())[2]"
         if name == "unwrap" and args:
+            known_axis = self._known_axis(arguments[0])
+            if known_axis is not None:
+                return f"np.unwrap({args[0]}, axis={known_axis})"
             axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             return f"np.unwrap({args[0]}, axis={axis})"
         if name == "grid":
@@ -480,13 +572,44 @@ class PythonGenerator:
         if name == "all":
             if not 1 <= len(args) <= 2:
                 raise ValueError("MATLAB all supports an input and optional dimension in this subset.")
-            axis = f"(int({args[1]}) - 1)" if len(args) > 1 else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            known_axis = self._known_axis(arguments[0])
             if len(args) > 1:
+                dimension = self._constant_number(arguments[1])
+                axis = str(int(dimension) - 1) if dimension is not None and dimension > 0 and float(dimension).is_integer() else f"(int({args[1]}) - 1)"
+            else:
+                axis = str(known_axis) if known_axis is not None else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            source_fact = self._operand_facts.get(id(arguments[0]))
+            if source_fact is not None and source_fact.kind == "scalar":
+                if len(args) == 1:
+                    return f"np.asarray({args[0]}, dtype=bool).reshape(1, 1)"
+                dimension = self._constant_number(arguments[1]) if len(args) > 1 else None
+                if dimension is not None and (not float(dimension).is_integer() or dimension <= 0):
+                    raise ValueError("MATLAB all dimension must be a positive integer.")
+                if dimension is not None:
+                    return f"np.asarray({args[0]}, dtype=bool).reshape(1, 1)"
+            if len(args) > 1:
+                dimension = self._constant_number(arguments[1])
+                if dimension is not None:
+                    if not float(dimension).is_integer() or dimension <= 0:
+                        raise ValueError("MATLAB all dimension must be a positive integer.")
+                    if source_fact is not None and source_fact.shape is not None:
+                        if int(dimension) > len(source_fact.shape):
+                            return f"np.asarray({args[0]}, dtype=bool)"
+                        axis = int(dimension) - 1
+                        return f"np.all({args[0]}, axis={axis}, keepdims=True)"
                 return f"(lambda __pt_dim: (np.asarray({args[0]}, dtype=bool) if int(__pt_dim) > np.ndim({args[0]}) else (np.all({args[0]}, axis=int(__pt_dim) - 1, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis=int(__pt_dim) - 1, keepdims=True))) if float(__pt_dim).is_integer() and int(__pt_dim) > 0 else (_ for _ in ()).throw(ValueError('MATLAB all dimension must be a positive integer')))({args[1]})"
+            if source_fact is not None and source_fact.shape is not None and len(source_fact.shape) == 2:
+                return f"np.all({args[0]}, axis={axis}, keepdims=True)"
             return f"(np.all({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis={axis}, keepdims=True))"
         if name == "max":
             if len(args) == 1:
-                axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+                known_axis = self._known_axis(arguments[0])
+                axis = str(known_axis) if known_axis is not None else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+                fact = self._operand_facts.get(id(arguments[0]))
+                if fact is not None and fact.kind == "scalar":
+                    return f"np.asarray({args[0]}).reshape(1, 1)"
+                if fact is not None and fact.shape is not None and len(fact.shape) == 2:
+                    return f"np.max({args[0]}, axis={axis}, keepdims=True)"
                 return f"(np.max({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.max({args[0]}, axis={axis}, keepdims=True))"
             if len(args) == 2:
                 return f"np.maximum({args[0]}, {args[1]})"
@@ -547,21 +670,36 @@ class PythonGenerator:
                 return value if isinstance(value, (int, float)) and abs(value) != float("inf") else None
             except (ArithmeticError, OverflowError, ValueError):
                 return None
+        if isinstance(expression, ReferenceExpression) and isinstance(expression.base, Name) and expression.base.value == "size" and len(expression.arguments) == 2:
+            source_fact = self._operand_facts.get(id(expression.arguments[0]))
+            dimension = self._constant_number(expression.arguments[1])
+            if source_fact is not None and source_fact.shape is not None and dimension is not None and float(dimension).is_integer() and dimension > 0:
+                index = int(dimension) - 1
+                return source_fact.shape[index] if index < len(source_fact.shape) else 1
         return None
 
     def _remember_assignment(self, target: Name, value: Expression) -> None:
         constant = self._constant_number(value)
+        literal_string = self._literal_string(value)
         if constant is not None:
             self._static_values[target.value] = constant
+            self._static_strings.pop(target.value, None)
             self._static_kinds[target.value] = "scalar"
+        elif literal_string is not None:
+            self._static_values.pop(target.value, None)
+            self._static_strings[target.value] = literal_string
+            self._static_kinds[target.value] = "string"
         elif isinstance(value, (MatrixExpression, RangeExpression)):
             self._static_values.pop(target.value, None)
+            self._static_strings.pop(target.value, None)
             self._static_kinds[target.value] = "array"
         elif isinstance(value, UnaryExpression) and value.operator in {"'", ".'"}:
             self._static_values.pop(target.value, None)
+            self._static_strings.pop(target.value, None)
             self._static_kinds[target.value] = "array"
         else:
             self._static_values.pop(target.value, None)
+            self._static_strings.pop(target.value, None)
             kind = self._operand_kind(value)
             if kind is None:
                 self._static_kinds.pop(target.value, None)
