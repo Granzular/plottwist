@@ -223,6 +223,9 @@ dim_first = size(A, 1);
 full_size = size(A);
 largest = length(A);
 sample_count = length(v);
+first_element = v(1);
+indexed_scaled = A / first_element;
+expression_scaled = A / (sample_count + 1);
 vector_scaled = v / sample_count;
 direct_scaled = v / length(v);
 fft_values = fft(v, 8);
@@ -270,6 +273,9 @@ grid('off');
     assert tuple(namespace["full_size"]) == (2, 2)
     assert namespace["largest"] == 2
     assert namespace["sample_count"] == 3
+    assert namespace["first_element"] == 1
+    assert np.allclose(namespace["indexed_scaled"], namespace["A"])
+    assert np.allclose(namespace["expression_scaled"], namespace["A"] / 4)
     assert np.allclose(namespace["vector_scaled"], [[1 / 3, 2 / 3, 1]])
     assert np.allclose(namespace["direct_scaled"], [[1 / 3, 2 / 3, 1]])
     assert np.allclose(namespace["normalized_fft"], np.fft.fft([[1, 2, 3]], n=8, axis=1) / 3)
