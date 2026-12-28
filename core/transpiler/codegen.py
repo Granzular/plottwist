@@ -274,7 +274,8 @@ class PythonGenerator:
                 raise ValueError(f"MATLAB {name} supports one input and an optional transform length in this subset.")
             axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             n_arg = f", n=int({args[1]})" if len(args) > 1 else ""
-            return f"np.fft.{name}({args[0]}{n_arg}, axis={axis})"        if name == "butter":
+            return f"np.fft.{name}({args[0]}{n_arg}, axis={axis})"
+        if name == "butter":
             if not 2 <= len(args) <= 4:
                 raise ValueError("MATLAB butter supports order, cutoff, optional response type, and optional 's' analog flag in this subset.")
             order, cutoff = args[0], args[1]
@@ -282,7 +283,7 @@ class PythonGenerator:
             if len(args) == 4 and args[3].strip("'\\\"").lower() != "s":
                 raise ValueError("Only the MATLAB 's' analog flag is supported as butter's fourth argument.")
             analog = f"(str({option}).lower() == 's')" if len(args) == 3 else (f"(str({args[3]}).lower() == 's')" if len(args) == 4 else "False")
-            btype = f"('lowpass' if str({option}).lower() in ('low', 'lowpass', 's') else 'highpass' if str({option}).lower() in ('high', 'highpass') else 'bandpass' if str({option}).lower() in ('bandpass', 'pass') else 'bandstop')"
+            btype = f"('lowpass' if str({option}).lower() in ('low', 'lowpass', 's') else 'highpass' if str({option}).lower() in ('high', 'highpass') else 'bandpass' if str({option}).lower() == 'bandpass' else 'bandstop' if str({option}).lower() in ('stop', 'bandstop') else (_ for _ in ()).throw(ValueError('Unsupported MATLAB butter response type')))"
             call = f"signal.butter(int({order}), np.asarray({cutoff}).squeeze(), btype={btype}, analog={analog}, output='ba')"
             return f"(lambda __pt_ba: (np.asarray(__pt_ba[0]).reshape(1, -1), np.asarray(__pt_ba[1]).reshape(1, -1)))({call})"
         if name == "filter":
@@ -375,31 +376,44 @@ class PythonGenerator:
             if len(args) != 1:
                 raise ValueError("MATLAB nextpow2 accepts exactly one input.")
             return f"(lambda __pt_value: np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.abs(__pt_value)))).item() if np.ndim(__pt_value) == 0 else np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.abs(__pt_value))))) (np.asarray({args[0]}))"
-        if name == "ctranspose" and args:
+        if name == "ctranspose":
+            if len(args) != 1:
+                raise ValueError("MATLAB ctranspose accepts exactly one input.")
             return f"np.conjugate(np.asarray({args[0]})).T"
-        if name == "transpose" and args:
+        if name == "transpose":
+            if len(args) != 1:
+                raise ValueError("MATLAB transpose accepts exactly one input.")
             return f"np.asarray({args[0]}).T"
-        if name == "mtimes" and len(args) == 2:
+        if name == "mtimes":
+            if len(args) != 2:
+                raise ValueError("MATLAB mtimes requires exactly two inputs.")
             left_kind = self._operand_kind(arguments[0])
             right_kind = self._operand_kind(arguments[1])
             operator = "*" if left_kind == "scalar" or right_kind == "scalar" else "@"
             return f"({args[0]} {operator} {args[1]})"
-        if name == "mpower" and len(args) == 2:
+        if name == "mpower":
+            if len(args) != 2:
+                raise ValueError("MATLAB mpower requires exactly two inputs.")
             if self._operand_kind(arguments[0]) == "scalar":
                 return f"({args[0]} ** {args[1]})"
             return f"np.linalg.matrix_power({args[0]}, int({args[1]}))"
-        if name == "all" and args:
-            if len(args) > 2:
+        if name == "all":
+            if not 1 <= len(args) <= 2:
                 raise ValueError("MATLAB all supports an input and optional dimension in this subset.")
             axis = f"(int({args[1]}) - 1)" if len(args) > 1 else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
-            return f"(np.asarray({args[0]}, dtype=bool) if int({axis}) >= np.ndim({args[0]}) else (np.all({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis={axis}, keepdims=True)))"
-        if name == "max" and len(args) == 1:
-            axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
-            return f"(np.max({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.max({args[0]}, axis={axis}, keepdims=True))"
-            return f"np.max({args[0]}, axis={axis}, keepdims=True)"
-        if name == "max" and len(args) == 2:
-            return f"np.maximum({args[0]}, {args[1]})"
-        if name == "size" and args:
+            if len(args) > 1:
+                return f"(np.asarray({args[0]}, dtype=bool) if int({args[1]}) > np.ndim({args[0]}) else (np.all({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis={axis}, keepdims=True)))"
+            return f"(np.all({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis={axis}, keepdims=True))"
+        if name == "max":
+            if len(args) == 1:
+                axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+                return f"(np.max({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.max({args[0]}, axis={axis}, keepdims=True))"
+            if len(args) == 2:
+                return f"np.maximum({args[0]}, {args[1]})"
+            raise ValueError("This subset supports max(A) and elementwise max(A, B) only.")
+        if name == "size":
+            if not args:
+                raise ValueError("MATLAB size requires an input.")
             if len(args) not in (1, 2):
                 raise ValueError("MATLAB size supports one input and an optional dimension in this subset.")
             if len(args) == 1:
