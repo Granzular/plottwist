@@ -479,7 +479,7 @@ reduced = all(J, dim);
     assert "next((i for i, n in enumerate(np.shape(A))" not in known_shapes
     assert "D = np.unwrap(A, axis=0)" in known_shapes
     assert "E = np.all(A, axis=0, keepdims=True)" in known_shapes
-    assert "G = np.fft.fft(F, axis=1)" in known_shapes
+    assert "G = np.fft.fft(F, axis=0)" in known_shapes
     assert "I = np.fft.fft(H, axis=1)" in known_shapes
     assert "dim = 2" in known_shapes
     assert "lambda __pt_dim" not in known_shapes
