@@ -210,10 +210,19 @@ class PythonGenerator:
             step = self._constant_number(expression.step) if expression.step is not None else 1
             start = self._constant_number(expression.start)
             if step == 1 and start is not None and float(start).is_integer():
+                if start < 1:
+                    raise ValueError("MATLAB index ranges must start at a positive integer.")
                 stop = self._index_raw(expression.end, base, position, count)
                 start_index = int(start) - 1
-                prefix = "" if start_index == 0 else str(start_index)
-                return f"slice({prefix or 'None'}, int({stop}))"
+                prefix = "None" if start_index == 0 else str(start_index)
+                # Preserve MATLAB's bounds error for nonempty ranges while
+                # making reversed/empty positive-step ranges empty slices.
+                return (
+                    f"(lambda __stop, __size: slice({prefix}, max({start_index}, __stop)) "
+                    f"if __stop < {int(start)} or __stop <= __size else "
+                    f"(_ for _ in ()).throw(IndexError('MATLAB index exceeds array bounds'))) "
+                    f"(int({stop}), np.size({base}))"
+                )
 
             start_expr = self._index_expr(expression.start, base, position, count)
             stop_expr = self._index_expr(expression.end, base, position, count)
