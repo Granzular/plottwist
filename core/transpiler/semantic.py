@@ -568,6 +568,8 @@ class SemanticAnalyzer:
                 if name in {"fft", "ifft"}:
                     source = arguments[0] if arguments else OperandFact(expression, "unknown")
                     return remember(expression, source.kind, source.shape)
+                if name in {"freqz", "tf2zp", "impz", "butter", "bilinear"}:
+                    return remember(expression, "array", None)
                 if name == "filter":
                     source = arguments[2] if len(arguments) > 2 else OperandFact(expression, "unknown")
                     return remember(expression, source.kind, source.shape)
@@ -614,9 +616,22 @@ class SemanticAnalyzer:
             for statement in statements:
                 if isinstance(statement, Assignment):
                     value_fact = infer(statement.value)
-                    for target in statement.targets:
+                    call_name = (
+                        statement.value.name if isinstance(statement.value, CommandCallExpression)
+                        else statement.value.base.value
+                        if isinstance(statement.value, ReferenceExpression) and isinstance(statement.value.base, Name)
+                        else None
+                    )
+                    for target_index, target in enumerate(statement.targets):
+                        target_fact = value_fact
+                        if call_name in {"freqz", "tf2zp", "impz", "butter", "bilinear"}:
+                            target_fact = OperandFact(
+                                statement.value,
+                                "scalar" if call_name == "tf2zp" and target_index == 2 else "array",
+                                (1, 1) if call_name == "tf2zp" and target_index == 2 else None,
+                            )
                         if isinstance(target, Name):
-                            environment[target.value] = OperandFact(target, value_fact.kind, value_fact.shape)
+                            environment[target.value] = OperandFact(target, target_fact.kind, target_fact.shape)
                         elif isinstance(target, ReferenceExpression) and isinstance(target.base, Name):
                             infer(target)
                             environment[target.base.value] = OperandFact(target.base, "array", None)
