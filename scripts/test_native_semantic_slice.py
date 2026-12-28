@@ -16,6 +16,9 @@ B = [2 1; 1 3];
 scalar_product = 2 * t;
 matrix_product = A * B;
 function_product = mtimes(A, B);
+operator_matrix_power = A ^ 2;
+function_matrix_power = mpower(A, 2);
+scalar_function_power = mpower(3, 2);
 right_division = A / B;
 left_division = A \\ B;
 scalar_right = A / 2;
@@ -34,6 +37,10 @@ scalar_left = 2 \\ A;
     expected_product = np.array([[4, 7], [11, 18]])
     assert np.array_equal(namespace["matrix_product"], expected_product)
     assert np.array_equal(namespace["function_product"], expected_product)
+    expected_power = np.linalg.matrix_power(namespace["A"], 2)
+    assert np.array_equal(namespace["operator_matrix_power"], expected_power)
+    assert np.array_equal(namespace["function_matrix_power"], expected_power)
+    assert namespace["scalar_function_power"] == 9
     assert np.allclose(namespace["right_division"], np.linalg.solve(
         namespace["B"].T, namespace["A"].T
     ).T)
@@ -52,7 +59,7 @@ scalar_left = 2 \\ A;
     assert "_mt." not in code and "_pt_compat_" not in code
 
     print("PASS: compile-time scalar/matrix operation selection")
-    print("PASS: mtimes, mrdivide, and mldivide numerical semantics")
+    print("PASS: mtimes, mpower, mrdivide, and mldivide numerical semantics")
     print("PASS: compile-time colon evaluation and MATLAB row-vector shape")
     print("PASS: generated expressions contain no runtime ndim dispatch")
 
