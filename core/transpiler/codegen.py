@@ -537,6 +537,16 @@ class PythonGenerator:
             else:
                 axis = str(known_axis) if known_axis is not None else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             if len(args) > 1:
+                dimension = self._constant_number(arguments[1])
+                source_fact = self._operand_facts.get(id(arguments[0]))
+                if dimension is not None:
+                    if not float(dimension).is_integer() or dimension <= 0:
+                        raise ValueError("MATLAB all dimension must be a positive integer.")
+                    if source_fact is not None and source_fact.shape is not None:
+                        if int(dimension) > len(source_fact.shape):
+                            return f"np.asarray({args[0]}, dtype=bool)"
+                        axis = int(dimension) - 1
+                        return f"np.all({args[0]}, axis={axis}, keepdims=True)"
                 return f"(lambda __pt_dim: (np.asarray({args[0]}, dtype=bool) if int(__pt_dim) > np.ndim({args[0]}) else (np.all({args[0]}, axis=int(__pt_dim) - 1, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis=int(__pt_dim) - 1, keepdims=True))) if float(__pt_dim).is_integer() and int(__pt_dim) > 0 else (_ for _ in ()).throw(ValueError('MATLAB all dimension must be a positive integer')))({args[1]})"
             return f"(np.all({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis={axis}, keepdims=True))"
         if name == "max":
