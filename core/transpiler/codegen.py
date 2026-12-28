@@ -127,6 +127,8 @@ class PythonGenerator:
                     ]
                     temporary = f"__pt_index_{self._temp_counter}"
                     self._temp_counter += 1
+                    self._static_values.pop(target.base.value, None)
+                    self._static_kinds[target.base.value] = "array"
                     output.append(f"{pad}{temporary} = np.array({target.base.value}, copy=True)")
                     if len(indices) == 1:
                         flat = f"{temporary}.ravel(order='F').copy()"
@@ -160,12 +162,18 @@ class PythonGenerator:
                     output.append(f"{pad}else:")
                     nested = self._statements(statement.else_body, indent + 1)
                     output.extend(nested or [pad + "    pass"])
+                # Branch assignments are not definite at compile time.
+                self._static_values.clear()
+                self._static_kinds.clear()
             elif isinstance(statement, ForStatement):
                 if not isinstance(statement.iterable, RangeExpression):
                     raise ValueError("Only MATLAB colon ranges are supported as for-loop iterables.")
                 output.append(f"{pad}for {statement.variable.value} in np.asarray({self._expr(statement.iterable)}).flat:")
                 nested = self._statements(statement.body, indent + 1)
                 output.extend(nested or [pad + "    pass"])
+                # Loop bodies may execute zero or multiple times.
+                self._static_values.clear()
+                self._static_kinds.clear()
             elif isinstance(statement, UnsupportedStatement):
                 raise ValueError(f"Unsupported MATLAB statement: {statement.node_type}")
             else:
