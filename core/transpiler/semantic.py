@@ -538,10 +538,17 @@ class SemanticAnalyzer:
                             elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2 and left.shape[0] == right.shape[0]:
                                 shape = (left.shape[1], right.shape[1])
                     return remember(expression, kind, shape)
-                if name in {"sin", "cos", "tan", "abs", "angle", "log10", "unwrap", "max", "all"}:
+                if name in {"max", "all"}:
                     source = arguments[0] if arguments else OperandFact(expression, "unknown")
                     if name == "max" and len(arguments) == 2:
                         return remember(expression, "array" if "array" in {item.kind for item in arguments} else "scalar", None)
+                    vector = bool(source.shape and len(source.shape) == 2 and 1 in source.shape)
+                    if vector:
+                        return remember(expression, "scalar", (1, 1))
+                    return remember(expression, "array" if source.kind == "array" else source.kind,
+                                    (1, source.shape[1]) if source.shape and len(source.shape) == 2 else None)
+                if name in {"sin", "cos", "tan", "abs", "angle", "log10", "unwrap"}:
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
                     return remember(expression, source.kind, source.shape)
                 if name in {"randn"}:
                     return remember(expression, "scalar" if not arguments else "array", None)
@@ -600,10 +607,17 @@ class SemanticAnalyzer:
                             elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2 and left.shape[0] == right.shape[0]:
                                 shape = (left.shape[1], right.shape[1])
                     return remember(expression, kind, shape)
-                if name in {"sin", "cos", "tan", "abs", "angle", "log10", "unwrap", "max", "all"}:
+                if name in {"max", "all"}:
                     source = arguments[0] if arguments else OperandFact(expression, "unknown")
                     if name == "max" and len(arguments) == 2:
                         return remember(expression, "array" if "array" in {item.kind for item in arguments} else "scalar", None)
+                    vector = bool(source.shape and len(source.shape) == 2 and 1 in source.shape)
+                    if vector:
+                        return remember(expression, "scalar", (1, 1))
+                    return remember(expression, "array" if source.kind == "array" else source.kind,
+                                    (1, source.shape[1]) if source.shape and len(source.shape) == 2 else None)
+                if name in {"sin", "cos", "tan", "abs", "angle", "log10", "unwrap"}:
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
                     return remember(expression, source.kind, source.shape)
                 if name == "randn":
                     return remember(expression, "scalar" if not arguments else "array", None)
@@ -627,11 +641,17 @@ class SemanticAnalyzer:
                     for target_index, target in enumerate(statement.targets):
                         target_fact = value_fact
                         if call_name in {"freqz", "tf2zp", "impz", "butter", "bilinear"}:
-                            target_fact = OperandFact(
-                                statement.value,
-                                "scalar" if call_name == "tf2zp" and target_index == 2 else "array",
-                                (1, 1) if call_name == "tf2zp" and target_index == 2 else None,
-                            )
+                            if call_name == "tf2zp" and target_index == 2:
+                                target_fact = OperandFact(statement.value, "scalar", (1, 1))
+                            else:
+                                shape = (
+                                    (None, 1) if call_name in {"freqz", "tf2zp"} and target_index in {0, 1}
+                                    else (None, 1) if call_name == "impz" and target_index == 0
+                                    else (1, None) if call_name == "impz" and target_index == 1
+                                    else (1, None) if call_name in {"butter", "bilinear"}
+                                    else None
+                                )
+                                target_fact = OperandFact(statement.value, "array", shape)
                         if isinstance(target, Name):
                             environment[target.value] = OperandFact(target, target_fact.kind, target_fact.shape)
                         elif isinstance(target, ReferenceExpression) and isinstance(target.base, Name):
