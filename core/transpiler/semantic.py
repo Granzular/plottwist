@@ -87,6 +87,15 @@ class IndexResolution:
 
 
 @dataclass(frozen=True, slots=True)
+class OperandFact:
+    """Static value category and known MATLAB dimensions for one IR expression."""
+
+    expression: Expression
+    kind: str
+    shape: tuple[int | None, ...] | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class SemanticAnalysis:
     """Semantic annotations retain references to their original IR nodes."""
 
@@ -96,6 +105,7 @@ class SemanticAnalysis:
     operators: tuple[OperatorResolution, ...]
     ranges: tuple[RangeResolution, ...]
     indexes: tuple[IndexResolution, ...]
+    operand_facts: tuple[OperandFact, ...]
     diagnostics: tuple[TranslationDiagnostic, ...]
 
     @property
@@ -117,6 +127,8 @@ class SemanticAnalysis:
 # built-in coverage. Add a function only with a documented semantic contract.
 FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "mtimes": FunctionMapping("mtimes", "numpy.matmul"),
+    "mrdivide": FunctionMapping("mrdivide", "MATLAB right matrix division"),
+    "mldivide": FunctionMapping("mldivide", "MATLAB left matrix division"),
     "mpower": FunctionMapping("mpower", "numpy.linalg.matrix_power"),
     "ctranspose": FunctionMapping("ctranspose", "numpy.conjugate + transpose"),
     "transpose": FunctionMapping("transpose", "numpy.transpose"),
@@ -324,8 +336,174 @@ class SemanticAnalyzer:
             operators=tuple(self._operators),
             ranges=tuple(self._ranges),
             indexes=tuple(self._indexes),
+            operand_facts=self._collect_operand_facts(script),
             diagnostics=tuple(self._diagnostics),
         )
+
+
+    def _collect_operand_facts(self, script: Script) -> tuple[OperandFact, ...]:
+        """Infer bounded scalar/array/string categories and dimensions in source order."""
+        resolutions = {id(item.expression): item for item in self._references}
+        facts: dict[int, OperandFact] = {}
+        environment: dict[str, OperandFact] = {}
+
+        def number(expression: Expression):
+            if isinstance(expression, Literal) and expression.kind == "number":
+                try:
+                    return float(expression.raw)
+                except ValueError:
+                    return None
+            if isinstance(expression, Name) and expression.value == "pi":
+                import math
+                return math.pi
+            if isinstance(expression, UnaryExpression):
+                value = number(expression.operand)
+                if value is not None and expression.operator in {"+", "-"}:
+                    return value if expression.operator == "+" else -value
+            if isinstance(expression, BinaryExpression):
+                left, right = number(expression.left), number(expression.right)
+                if left is None or right is None:
+                    return None
+                try:
+                    if expression.operator == "+": return left + right
+                    if expression.operator == "-": return left - right
+                    if expression.operator in {"*", ".*"}: return left * right
+                    if expression.operator in {"/", "./"} and right != 0: return left / right
+                    if expression.operator in {"^", ".^"}: return left ** right
+                except (ArithmeticError, OverflowError, ValueError):
+                    return None
+            return None
+
+        def remember(expression: Expression, kind: str, shape=None):
+            fact = OperandFact(expression, kind, shape)
+            facts[id(expression)] = fact
+            return fact
+
+        def infer(expression: Expression) -> OperandFact:
+            constant = number(expression)
+            if constant is not None:
+                return remember(expression, "scalar", (1, 1))
+            if isinstance(expression, Literal):
+                if expression.kind in {"char_array", "string"}:
+                    return remember(expression, "string", (1, 1))
+                return remember(expression, "unknown", None)
+            if isinstance(expression, Name):
+                if expression.value in {"true", "false"}:
+                    return remember(expression, "logical", (1, 1))
+                if expression.value == "end":
+                    return remember(expression, "scalar", (1, 1))
+                return remember(expression, environment.get(expression.value, OperandFact(expression, "unknown")).kind,
+                                environment.get(expression.value, OperandFact(expression, "unknown")).shape)
+            if isinstance(expression, MatrixExpression):
+                for row in expression.rows:
+                    for item in row:
+                        infer(item)
+                rows = len(expression.rows)
+                columns = len(expression.rows[0]) if rows else 0
+                return remember(expression, "array", (rows, columns))
+            if isinstance(expression, RangeExpression):
+                infer(expression.start)
+                infer(expression.end)
+                if expression.step is not None:
+                    infer(expression.step)
+                start, stop = number(expression.start), number(expression.end)
+                step = number(expression.step) if expression.step is not None else 1
+                count = None
+                if start is not None and stop is not None and step not in (None, 0):
+                    import math
+                    count = max(0, int(math.floor((stop - start) / step + 1e-12)) + 1)
+                return remember(expression, "array", (1, count))
+            if isinstance(expression, ColonExpression):
+                return remember(expression, "array", (None, 1))
+            if isinstance(expression, UnaryExpression):
+                operand = infer(expression.operand)
+                if expression.operator in {"'", ".'"}:
+                    shape = tuple(reversed(operand.shape)) if operand.shape and len(operand.shape) == 2 else operand.shape
+                    return remember(expression, "array", shape)
+                return remember(expression, operand.kind, operand.shape)
+            if isinstance(expression, BinaryExpression):
+                left, right = infer(expression.left), infer(expression.right)
+                kind = "scalar" if left.kind == right.kind == "scalar" else (
+                    "array" if left.kind in {"scalar", "array"} and right.kind in {"scalar", "array"} else "unknown"
+                )
+                shape = (1, 1) if kind == "scalar" else None
+                return remember(expression, kind, shape)
+            if isinstance(expression, ReferenceExpression):
+                infer(expression.base)
+                arguments = [infer(item) for item in expression.arguments]
+                resolution = resolutions.get(id(expression))
+                if resolution and resolution.kind == ReferenceKind.ARRAY_INDEX:
+                    if len(expression.arguments) == 1 and expression.arguments[0].__class__ is ColonExpression:
+                        return remember(expression, "array", (None, 1))
+                    if arguments and all(item.kind == "scalar" for item in arguments):
+                        return remember(expression, "scalar", (1, 1))
+                    return remember(expression, "array", None)
+                name = expression.base.value if isinstance(expression.base, Name) else ""
+                if name in {"length", "fprintf"}:
+                    return remember(expression, "scalar", (1, 1))
+                if name == "size":
+                    return remember(expression, "array" if len(arguments) == 1 else "scalar",
+                                    (1, None) if len(arguments) == 1 else (1, 1))
+                if name == "string":
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    return remember(expression, "string_array" if source.kind == "array" else "string",
+                                    source.shape)
+                if name == "nextpow2":
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    return remember(expression, source.kind, source.shape)
+                if name in {"fft", "ifft", "filter"}:
+                    source_index = 2 if name == "filter" else 0
+                    source = arguments[source_index] if len(arguments) > source_index else OperandFact(expression, "unknown")
+                    return remember(expression, source.kind, source.shape)
+                if name in {"mrdivide", "mldivide", "mtimes"}:
+                    kind = "scalar" if len(arguments) == 2 and all(item.kind == "scalar" for item in arguments) else "array"
+                    return remember(expression, kind, (1, 1) if kind == "scalar" else None)
+                if name in {"sin", "cos", "tan", "abs", "angle", "log10", "unwrap", "max", "all"}:
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    if name == "max" and len(arguments) == 2:
+                        return remember(expression, "array" if "array" in {item.kind for item in arguments} else "scalar", None)
+                    return remember(expression, source.kind, source.shape)
+                if name in {"randn"}:
+                    return remember(expression, "scalar" if not arguments else "array", None)
+                if name in {"transpose", "ctranspose"}:
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    shape = tuple(reversed(source.shape)) if source.shape and len(source.shape) == 2 else source.shape
+                    return remember(expression, "array", shape)
+                return remember(expression, "array", None)
+            if isinstance(expression, CommandCallExpression):
+                for argument in expression.arguments:
+                    infer(argument)
+                return remember(expression, "scalar" if expression.name == "fprintf" else "unknown", None)
+            return remember(expression, "unknown", None)
+
+        def visit(statements: tuple):
+            for statement in statements:
+                if isinstance(statement, Assignment):
+                    value_fact = infer(statement.value)
+                    for target in statement.targets:
+                        if isinstance(target, Name):
+                            environment[target.value] = OperandFact(target, value_fact.kind, value_fact.shape)
+                        elif isinstance(target, ReferenceExpression) and isinstance(target.base, Name):
+                            infer(target)
+                            environment[target.base.value] = OperandFact(target.base, "array", None)
+                elif isinstance(statement, ExpressionStatement):
+                    infer(statement.expression)
+                elif isinstance(statement, IfStatement):
+                    for branch in statement.branches:
+                        infer(branch.condition)
+                        visit(branch.body)
+                    visit(statement.else_body)
+                    for name in self._symbols:
+                        environment[name] = OperandFact(Name(name), "unknown", None)
+                elif isinstance(statement, ForStatement):
+                    infer(statement.iterable)
+                    environment[statement.variable.value] = OperandFact(statement.variable, "scalar", (1, 1))
+                    visit(statement.body)
+                    for name in self._symbols:
+                        environment[name] = OperandFact(Name(name), "unknown", None)
+
+        visit(script.statements)
+        return tuple(facts.values())
 
     def _diagnostic(
         self,
