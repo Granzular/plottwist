@@ -41,7 +41,7 @@ scalar_left = 2 \\ A;
         namespace["A"], namespace["B"]
     ))
     assert np.allclose(namespace["scalar_right"], namespace["A"] / 2)
-    assert np.allclose(namespace["scalar_left"], 2 * np.linalg.inv(namespace["A"]))
+    assert np.allclose(namespace["scalar_left"], namespace["A"] / 2)
 
     # These checks target the original failure: semantic dispatch must not
     # be expanded into runtime ndim conditionals in generated expressions.
