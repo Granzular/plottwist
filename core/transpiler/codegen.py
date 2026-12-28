@@ -319,7 +319,9 @@ class PythonGenerator:
             if len(args) == 2 and args[1].strip("'\\\"").lower() != "twister":
                 raise ValueError("Only the MATLAB 'twister' generator selection is supported.")
             return f"np.random.seed({args[0]})"
-        if name == "figure" and len(args) >= 2 and args[0].strip("'\\\"").lower() == "name":
+        if name == "figure" and args and args[0].strip("'\\\"").lower() == "name":
+            if len(args) != 2:
+                raise ValueError("MATLAB figure('Name', value) requires exactly one name value pair in this subset.")
             return f"(plt.figure(), plt.gcf().canvas.manager.set_window_title(str({args[1]})), plt.gcf())[2]"
         if name == "unwrap" and args:
             axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
@@ -342,10 +344,12 @@ class PythonGenerator:
         if name in {"plot", "stem"} and len(args) >= 2:
             style = None
             property_start = 2
-            if len(args) > 2 and args[2].startswith(("'", '"')) and args[2].strip("'\\\"").lower() not in {"linewidth", "markersize", "color"}:
+            if len(args) > 2 and args[2].startswith(("'", '"')) and args[2].strip("'\\\"").lower() not in {"linewidth", "markersize", "color", "linestyle", "marker", "markerfacecolor", "markeredgecolor", "displayname"}:
                 style = args[2]
                 property_start = 3
             properties = args[property_start:]
+            if len(properties) % 2:
+                raise ValueError(f"MATLAB {name} property arguments must be name-value pairs.")
             kwargs = "{" + ", ".join(
                 f"str({properties[index]}).lower(): {properties[index + 1]}"
                 for index in range(0, len(properties) - 1, 2)
@@ -367,7 +371,7 @@ class PythonGenerator:
         if name == "xlim" and args:
             if len(args) != 1:
                 raise ValueError("Only xlim([xmin, xmax]) and xlim('auto'|'tight') are supported.")
-            return f"(plt.autoscale(enable=True, axis='x') if str({args[0]}).lower() == 'auto' else (plt.margins(x=0) if str({args[0]}).lower() == 'tight' else plt.xlim(*np.asarray({args[0]}).ravel())))"
+            return f"(plt.autoscale(enable=True, axis='x') if str({args[0]}).lower() == 'auto' else (plt.margins(x=0) if str({args[0]}).lower() == 'tight' else (plt.xlim(*np.asarray({args[0]}).ravel()) if np.asarray({args[0]}).size == 2 else (_ for _ in ()).throw(ValueError('Unsupported MATLAB xlim mode or limit shape')))))"
         if name == "string" and args:
             value = args[0]
             return f"(str(np.asarray({value}).item()).lower() if np.asarray({value}).size == 1 and np.asarray({value}).dtype == bool else (str(np.asarray({value}).item()) if np.asarray({value}).size == 1 else str({value})))"
@@ -389,7 +393,7 @@ class PythonGenerator:
         if name == "nextpow2":
             if len(args) != 1:
                 raise ValueError("MATLAB nextpow2 accepts exactly one input.")
-            return f"(lambda __pt_value: np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.abs(__pt_value)))).item() if np.ndim(__pt_value) == 0 else np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.abs(__pt_value))))) (np.asarray({args[0]}))"
+            return f"(lambda __pt_value: np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.maximum(np.abs(__pt_value), 1)))).item() if np.ndim(__pt_value) == 0 else np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.abs(__pt_value))))) (np.asarray({args[0]}))"
         if name == "ctranspose":
             if len(args) != 1:
                 raise ValueError("MATLAB ctranspose accepts exactly one input.")
