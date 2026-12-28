@@ -49,13 +49,14 @@ The following 13 operations are lowered as semantic rules rather than runtime co
 ## Semantic contracts
 
 - MATLAB `*` dispatches to scalar multiplication or matrix multiplication; `.*` remains element-wise.
+- Scalar result kinds are propagated through `length`, `size(A, dim)`, scalar `nextpow2`, and scalar-preserving numeric functions. This prevents later matrix-division lowering from treating a known scalar result as a matrix and emitting an invalid linear solve.
 - MATLAB `^` and `mpower(A, B)` use the same compile-time base classification: known scalar bases use Python `**`, known matrix bases use `np.linalg.matrix_power`; `.^` remains element-wise. No runtime `np.ndim` dispatch is emitted for these statically classified forms.
 - `'` is conjugate transpose; `.'` is nonconjugate transpose.
 - Matrix division uses NumPy least-squares operations for the general matrix case, with scalar cases handled separately. Singular and ill-conditioned systems remain subject to NumPy's numerical behaviour.
 - Colon ranges include the endpoint when it is reached within floating-point tolerance.
 - Linear indexing uses Fortran/column-major order. Numeric subscripts are translated from 1-based to 0-based indices; generated code checks numeric bounds and logical-mask dimensions.
 - `filter`, `fft`, `ifft`, `all`, and one-input `max` explicitly select MATLAB's first nonsingleton dimension when no dimension is supplied. Scalar FFT/IFFT and scalar zero-state filtering are handled without passing 0-D values to SciPy/NumPy routines.
-- `all(A, dim)` returns the logical input unchanged when `dim` exceeds the represented rank; a nonpositive dimension is rejected. One-dimensional reductions are normalized to MATLAB's 1-by-1 result shape.
+- `all(A, dim)` returns the logical input unchanged when `dim` exceeds the represented rank; a nonpositive or nonintegral dimension is rejected. One-dimensional reductions are normalized to MATLAB's 1-by-1 result shape.
 - `nextpow2` is elementwise and handles scalar and array inputs. `randn(n)` and `randn([n])` both produce square arrays; a multi-element size vector produces the requested dimensions.
 - `butter` supports the analog `'s'` flag in either the three-argument low-pass form or the fourth argument after a response type. Unsupported response types and argument forms fail during translation.
 - `freqz`, `tf2zp`, and `bilinear` evaluate each SciPy operation once before adapting the returned tuple. `impz` returns column vectors for both the impulse response and sample indices.
