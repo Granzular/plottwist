@@ -662,6 +662,7 @@ class PythonGenerator:
             self._static_kinds[target.value] = "array"
         elif isinstance(value, UnaryExpression) and value.operator in {"'", ".'"}:
             self._static_values.pop(target.value, None)
+            self._static_strings.pop(target.value, None)
             self._static_kinds[target.value] = "array"
         else:
             self._static_values.pop(target.value, None)
