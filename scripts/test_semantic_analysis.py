@@ -51,7 +51,7 @@ Z = ifft(X);
 
     assert {"fs", "t", "M", "A", "B", "P", "Q", "R", "S", "b", "a", "y", "H", "f", "X", "Z"} <= analysis.symbols
     assert len(analysis.ranges) == 1
-    assert analysis.ranges[0].strategy == "matlab_colon"
+    assert analysis.ranges[0].strategy == "numpy_arange_inclusive"
     assert analysis.ranges[0].endpoint == "inclusive"
 
     # Use direct structural assertions rather than relying on ordering.
@@ -86,18 +86,18 @@ Z = ifft(X);
     assert not analysis.errors, analysis.errors
 
     butter = next(item for item in analysis.references if item.function and item.function.matlab_name == "butter")
-    assert butter.function.python_target == "core.transpiler.matlab_compat.butter"
+    assert butter.function.python_target == "scipy.signal.butter"
     assert butter.function.returns_multiple_values
-    assert FUNCTION_MAPPINGS["filter"].python_target == "core.transpiler.matlab_compat.filter"
+    assert FUNCTION_MAPPINGS["filter"].python_target == "scipy.signal.lfilter"
     assert next(
-        item.mapping.helper for item in analysis.operators
+        item.mapping.lowering for item in analysis.operators
         if item.mapping.meaning == "matrix_multiplication"
-    ) == "core.transpiler.matlab_compat.mtimes"
+    ) == "numpy.matmul with scalar dispatch"
     assert next(
-        item.mapping.helper for item in analysis.operators
+        item.mapping.lowering for item in analysis.operators
         if item.mapping.meaning == "conjugate_transpose"
-    ) == "core.transpiler.matlab_compat.ctranspose"
-    assert FUNCTION_MAPPINGS["freqz"].python_target == "core.transpiler.matlab_compat.freqz"
+    ) == "numpy.conjugate plus transpose"
+    assert FUNCTION_MAPPINGS["freqz"].python_target == "scipy.signal.freqz"
     assert set(FUNCTION_MAPPINGS) == set(_FUNCTIONS), (set(FUNCTION_MAPPINGS) - set(_FUNCTIONS), set(_FUNCTIONS) - set(FUNCTION_MAPPINGS))
 
     # A name assigned in the script is an array/scalar variable, not a call.

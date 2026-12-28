@@ -22,6 +22,7 @@ from .ir import (
     ExpressionStatement,
     ForStatement,
     IfStatement,
+    Literal,
     MatrixExpression,
     Name,
     RangeExpression,
@@ -61,7 +62,7 @@ class OperatorMapping:
     python_operator: str
     meaning: str
     reverse_operands: bool = False
-    helper: str | None = None
+    lowering: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,7 +74,7 @@ class OperatorResolution:
 @dataclass(frozen=True, slots=True)
 class RangeResolution:
     expression: RangeExpression
-    strategy: str = "matlab_colon"
+    strategy: str = "numpy_arange_inclusive"
     endpoint: str = "inclusive"
 
 
@@ -87,6 +88,15 @@ class IndexResolution:
 
 
 @dataclass(frozen=True, slots=True)
+class OperandFact:
+    """Static value category and known MATLAB dimensions for one IR expression."""
+
+    expression: Expression
+    kind: str
+    shape: tuple[int | None, ...] | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class SemanticAnalysis:
     """Semantic annotations retain references to their original IR nodes."""
 
@@ -96,6 +106,7 @@ class SemanticAnalysis:
     operators: tuple[OperatorResolution, ...]
     ranges: tuple[RangeResolution, ...]
     indexes: tuple[IndexResolution, ...]
+    operand_facts: tuple[OperandFact, ...]
     diagnostics: tuple[TranslationDiagnostic, ...]
 
     @property
@@ -116,40 +127,46 @@ class SemanticAnalysis:
 # This is an intentionally explicit subset, not a claim of general MATLAB
 # built-in coverage. Add a function only with a documented semantic contract.
 FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
-    "bilinear": FunctionMapping("bilinear", "core.transpiler.matlab_compat.bilinear", True),
-    "rng": FunctionMapping("rng", "core.transpiler.matlab_compat.rng"),
-    "randn": FunctionMapping("randn", "core.transpiler.matlab_compat.randn"),
-    "fprintf": FunctionMapping("fprintf", "core.transpiler.matlab_compat.fprintf"),
-    "string": FunctionMapping("string", "core.transpiler.matlab_compat.string"),
-    "figure": FunctionMapping("figure", "core.transpiler.matlab_compat.figure"),
-    "subplot": FunctionMapping("subplot", "core.transpiler.matlab_compat.subplot"),
-    "plot": FunctionMapping("plot", "core.transpiler.matlab_compat.plot"),
-    "stem": FunctionMapping("stem", "core.transpiler.matlab_compat.stem"),
-    "grid": FunctionMapping("grid", "core.transpiler.matlab_compat.grid"),
-    "title": FunctionMapping("title", "core.transpiler.matlab_compat.title"),
-    "xlabel": FunctionMapping("xlabel", "core.transpiler.matlab_compat.xlabel"),
-    "ylabel": FunctionMapping("ylabel", "core.transpiler.matlab_compat.ylabel"),
-    "xline": FunctionMapping("xline", "core.transpiler.matlab_compat.xline"),
-    "xlim": FunctionMapping("xlim", "core.transpiler.matlab_compat.xlim"),
-    "zplane": FunctionMapping("zplane", "core.transpiler.matlab_compat.zplane"),
-    "clear": FunctionMapping("clear", "core.transpiler.matlab_compat.clear"),
-    "clc": FunctionMapping("clc", "core.transpiler.matlab_compat.clc"),
-    "close": FunctionMapping("close", "core.transpiler.matlab_compat.close"),
+    "mtimes": FunctionMapping("mtimes", "numpy.matmul"),
+    "mrdivide": FunctionMapping("mrdivide", "MATLAB right matrix division"),
+    "mldivide": FunctionMapping("mldivide", "MATLAB left matrix division"),
+    "mpower": FunctionMapping("mpower", "numpy.linalg.matrix_power"),
+    "ctranspose": FunctionMapping("ctranspose", "numpy.conjugate + transpose"),
+    "transpose": FunctionMapping("transpose", "numpy.transpose"),
+    "bilinear": FunctionMapping("bilinear", "scipy.signal.bilinear", True),
+    "rng": FunctionMapping("rng", "numpy.random.seed"),
+    "randn": FunctionMapping("randn", "numpy.random.randn"),
+    "fprintf": FunctionMapping("fprintf", "builtins.print with MATLAB format lowering"),
+    "string": FunctionMapping("string", "builtins.str"),
+    "figure": FunctionMapping("figure", "matplotlib.pyplot.figure"),
+    "subplot": FunctionMapping("subplot", "matplotlib.pyplot.subplot"),
+    "plot": FunctionMapping("plot", "matplotlib.pyplot.plot"),
+    "stem": FunctionMapping("stem", "matplotlib.pyplot.stem"),
+    "grid": FunctionMapping("grid", "matplotlib.pyplot.grid"),
+    "title": FunctionMapping("title", "matplotlib.pyplot.title"),
+    "xlabel": FunctionMapping("xlabel", "matplotlib.pyplot.xlabel"),
+    "ylabel": FunctionMapping("ylabel", "matplotlib.pyplot.ylabel"),
+    "xline": FunctionMapping("xline", "matplotlib.pyplot.axvline"),
+    "xlim": FunctionMapping("xlim", "matplotlib.pyplot.xlim"),
+    "zplane": FunctionMapping("zplane", "matplotlib.pyplot pole-zero composition"),
+    "clear": FunctionMapping("clear", "no-op (discarded MATLAB workspace command)"),
+    "clc": FunctionMapping("clc", "no-op (discarded MATLAB console command)"),
+    "close": FunctionMapping("close", "matplotlib.pyplot.close"),
     "butter": FunctionMapping(
-        "butter", "core.transpiler.matlab_compat.butter", True,
+        "butter", "scipy.signal.butter", True,
         ("Implements analogue low-pass 's' and digital low/high/bandpass/bandstop forms used by this bounded subset.",),
     ),
     "filter": FunctionMapping(
-        "filter", "core.transpiler.matlab_compat.filter", False,
+        "filter", "scipy.signal.lfilter", False,
         ("Zero-state row/column vector cases are covered; nonzero initial conditions and non-default dimensions are not implemented.",),
     ),
-    "freqz": FunctionMapping("freqz", "core.transpiler.matlab_compat.freqz", True),
+    "freqz": FunctionMapping("freqz", "scipy.signal.freqz", True),
     "fft": FunctionMapping(
-        "fft", "core.transpiler.matlab_compat.fft",
+        "fft", "numpy.fft.fft",
         notes=("MATLAB's default first-nonsingleton dimension differs from NumPy's default axis.",),
     ),
     "ifft": FunctionMapping(
-        "ifft", "core.transpiler.matlab_compat.ifft",
+        "ifft", "numpy.fft.ifft",
         notes=("MATLAB's default first-nonsingleton dimension differs from NumPy's default axis.",),
     ),
     "sin": FunctionMapping("sin", "numpy.sin"),
@@ -157,31 +174,31 @@ FUNCTION_MAPPINGS: dict[str, FunctionMapping] = {
     "cos": FunctionMapping("cos", "numpy.cos"),
     "abs": FunctionMapping("abs", "numpy.abs"),
     "angle": FunctionMapping("angle", "numpy.angle"),
-    "unwrap": FunctionMapping("unwrap", "core.transpiler.matlab_compat.unwrap"),
+    "unwrap": FunctionMapping("unwrap", "numpy.unwrap with MATLAB default axis"),
     "log10": FunctionMapping("log10", "numpy.log10"),
     "tf2zp": FunctionMapping(
-        "tf2zp", "core.transpiler.matlab_compat.tf2zp", True,
+        "tf2zp", "scipy.signal.tf2zpk", True,
         ("MATLAB and SciPy coefficient normalization must be checked for the selected filter form.",),
     ),
     "impz": FunctionMapping(
-        "impz", "core.transpiler.matlab_compat.impz", True,
+        "impz", "scipy.signal.lfilter + numpy.arange", True,
         ("The initial implementation supports a finite requested sample count.",),
     ),
-    "nextpow2": FunctionMapping("nextpow2", "core.transpiler.matlab_compat.nextpow2"),
+    "nextpow2": FunctionMapping("nextpow2", "numpy.ceil + numpy.log2"),
     "length": FunctionMapping(
-        "length", "core.transpiler.matlab_compat.length",
+        "length", "builtins.max",
         notes=("MATLAB returns the largest array dimension.",),
     ),
     "size": FunctionMapping(
-        "size", "core.transpiler.matlab_compat.size",
+        "size", "numpy.shape",
         notes=("MATLAB size(A, dim) and trailing singleton dimensions need MATLAB-compatible handling.",),
     ),
     "all": FunctionMapping(
-        "all", "core.transpiler.matlab_compat.all",
+        "all", "numpy.all",
         notes=("MATLAB's default reduction dimension differs from NumPy's flattening default.",),
     ),
     "max": FunctionMapping(
-        "max", "core.transpiler.matlab_compat.max",
+        "max", "numpy.max",
         notes=("MATLAB's default reduction dimension and two-input elementwise form need handling.",),
     ),
 }
@@ -191,16 +208,16 @@ _BINARY_OPERATORS: dict[str, OperatorMapping] = {
     "-": OperatorMapping("-", "-", "subtraction"),
     "*": OperatorMapping(
         "*", "matlab_mtimes", "matrix_multiplication",
-        helper="core.transpiler.matlab_compat.mtimes",
+        lowering="numpy.matmul with scalar dispatch",
     ),
     ".*": OperatorMapping(".*", "*", "elementwise_multiplication"),
-    "/": OperatorMapping("/", "/", "matrix_right_division", helper="core.transpiler.matlab_compat.mrdivide"),
+    "/": OperatorMapping("/", "/", "matrix_right_division", lowering="numpy.linalg.lstsq on conjugate-transposed operands with scalar dispatch"),
     "./": OperatorMapping("./", "/", "elementwise_right_division"),
-    "\\": OperatorMapping("\\", "/", "matrix_left_division", helper="core.transpiler.matlab_compat.mldivide"),
+    "\\": OperatorMapping("\\", "/", "matrix_left_division", lowering="numpy.linalg.lstsq"),
     ".\\": OperatorMapping(".\\", "/", "elementwise_left_division", reverse_operands=True),
     "^": OperatorMapping(
         "^", "matlab_mpower", "matrix_power",
-        helper="core.transpiler.matlab_compat.mpower",
+        lowering="numpy.linalg.matrix_power with scalar dispatch",
     ),
     ".^": OperatorMapping(".^", "**", "elementwise_power"),
     "==": OperatorMapping("==", "==", "equality"),
@@ -209,24 +226,24 @@ _BINARY_OPERATORS: dict[str, OperatorMapping] = {
     "<=": OperatorMapping("<=", "<=", "less_equal"),
     ">": OperatorMapping(">", ">", "greater_than"),
     ">=": OperatorMapping(">=", ">=", "greater_equal"),
-    "&": OperatorMapping("&", "logical_and", "elementwise_logical_and", helper="numpy.logical_and"),
-    "|": OperatorMapping("|", "logical_or", "elementwise_logical_or", helper="numpy.logical_or"),
-    "&&": OperatorMapping("&&", "logical_and", "short_circuit_and", helper="matlab_short_circuit_and"),
-    "||": OperatorMapping("||", "logical_or", "short_circuit_or", helper="matlab_short_circuit_or"),
+    "&": OperatorMapping("&", "logical_and", "elementwise_logical_and", lowering="numpy.logical_and"),
+    "|": OperatorMapping("|", "logical_or", "elementwise_logical_or", lowering="numpy.logical_or"),
+    "&&": OperatorMapping("&&", "logical_and", "short_circuit_and", lowering="matlab_short_circuit_and"),
+    "||": OperatorMapping("||", "logical_or", "short_circuit_or", lowering="matlab_short_circuit_or"),
 }
 
 _UNARY_OPERATORS: dict[str, OperatorMapping] = {
     "+": OperatorMapping("+", "+", "unary_plus"),
     "-": OperatorMapping("-", "-", "unary_minus"),
-    "~": OperatorMapping("~", "logical_not", "logical_not", helper="numpy.logical_not"),
-    "!": OperatorMapping("!", "logical_not", "logical_not", helper="numpy.logical_not"),
+    "~": OperatorMapping("~", "logical_not", "logical_not", lowering="numpy.logical_not"),
+    "!": OperatorMapping("!", "logical_not", "logical_not", lowering="numpy.logical_not"),
     "'": OperatorMapping(
         "'", "conjugate_transpose", "conjugate_transpose",
-        helper="core.transpiler.matlab_compat.ctranspose",
+        lowering="numpy.conjugate plus transpose",
     ),
     ".'": OperatorMapping(
         ".'", "transpose", "nonconjugate_transpose",
-        helper="core.transpiler.matlab_compat.transpose",
+        lowering="numpy.transpose",
     ),
 }
 
@@ -313,6 +330,8 @@ class SemanticAnalyzer:
         self._symbols = _assigned_symbols(script)
         for expression in _statement_expressions(script.statements):
             self._analyze_expression(expression)
+        operand_facts = self._collect_operand_facts(script)
+        self._validate_static_operand_requirements(script, operand_facts)
         return SemanticAnalysis(
             script=script,
             symbols=self._symbols,
@@ -320,8 +339,478 @@ class SemanticAnalyzer:
             operators=tuple(self._operators),
             ranges=tuple(self._ranges),
             indexes=tuple(self._indexes),
+            operand_facts=operand_facts,
             diagnostics=tuple(self._diagnostics),
         )
+
+
+    def _collect_operand_facts(self, script: Script) -> tuple[OperandFact, ...]:
+        """Infer bounded scalar/array/string categories and dimensions in source order."""
+        resolutions = {id(item.expression): item for item in self._references}
+        facts: dict[int, OperandFact] = {}
+        environment: dict[str, OperandFact] = {}
+
+        def number(expression: Expression):
+            if isinstance(expression, Literal):
+                try:
+                    return float(expression.raw)
+                except (TypeError, ValueError):
+                    return None
+            if isinstance(expression, Name) and expression.value in {"pi", "eps"}:
+                import math
+                return math.pi
+            if isinstance(expression, UnaryExpression):
+                value = number(expression.operand)
+                if value is not None and expression.operator in {"+", "-"}:
+                    return value if expression.operator == "+" else -value
+            if isinstance(expression, BinaryExpression):
+                left, right = number(expression.left), number(expression.right)
+                if left is None or right is None:
+                    return None
+                try:
+                    if expression.operator == "+": return left + right
+                    if expression.operator == "-": return left - right
+                    if expression.operator in {"*", ".*"}: return left * right
+                    if expression.operator in {"/", "./"} and right != 0: return left / right
+                    if expression.operator in {"^", ".^"}: return left ** right
+                except (ArithmeticError, OverflowError, ValueError):
+                    return None
+            return None
+
+        def remember(expression: Expression, kind: str, shape=None):
+            fact = OperandFact(expression, kind, shape)
+            facts[id(expression)] = fact
+            return fact
+
+        def infer(expression: Expression) -> OperandFact:
+            # Constant evaluation must not skip facts for nested IR operands.
+            if isinstance(expression, BinaryExpression):
+                infer(expression.left)
+                infer(expression.right)
+            elif isinstance(expression, UnaryExpression):
+                infer(expression.operand)
+            constant = number(expression)
+            if constant is not None:
+                return remember(expression, "scalar", (1, 1))
+            if isinstance(expression, Literal):
+                if expression.kind in {"char_array", "string"}:
+                    return remember(expression, "string", (1, 1))
+                try:
+                    float(expression.raw)
+                    return remember(expression, "scalar", (1, 1))
+                except (TypeError, ValueError):
+                    return remember(expression, "unknown", None)
+            if isinstance(expression, Name):
+                if expression.value in {"pi", "eps"}:
+                    return remember(expression, "scalar", (1, 1))
+                if expression.value in {"true", "false"}:
+                    return remember(expression, "logical", (1, 1))
+                if expression.value == "end":
+                    return remember(expression, "scalar", (1, 1))
+                return remember(expression, environment.get(expression.value, OperandFact(expression, "unknown")).kind,
+                                environment.get(expression.value, OperandFact(expression, "unknown")).shape)
+            if isinstance(expression, MatrixExpression):
+                for row in expression.rows:
+                    for item in row:
+                        infer(item)
+                rows = len(expression.rows)
+                columns = len(expression.rows[0]) if rows else 0
+                return remember(expression, "array", (rows, columns))
+            if isinstance(expression, RangeExpression):
+                infer(expression.start)
+                infer(expression.end)
+                if expression.step is not None:
+                    infer(expression.step)
+                start, stop = number(expression.start), number(expression.end)
+                step = number(expression.step) if expression.step is not None else 1
+                count = None
+                if start is not None and stop is not None and step not in (None, 0):
+                    import math
+                    count = max(0, int(math.floor((stop - start) / step + 1e-12)) + 1)
+                return remember(expression, "array", (1, count))
+            if isinstance(expression, ColonExpression):
+                return remember(expression, "array", (None, 1))
+            if isinstance(expression, UnaryExpression):
+                operand = infer(expression.operand)
+                if expression.operator in {"'", ".'"}:
+                    shape = tuple(reversed(operand.shape)) if operand.shape and len(operand.shape) == 2 else operand.shape
+                    return remember(expression, "array", shape)
+                return remember(expression, operand.kind, operand.shape)
+            if isinstance(expression, BinaryExpression):
+                left, right = infer(expression.left), infer(expression.right)
+                kind = "scalar" if left.kind == right.kind == "scalar" else (
+                    "array" if left.kind in {"scalar", "array"} and right.kind in {"scalar", "array"} else "unknown"
+                )
+                shape = (1, 1) if kind == "scalar" else None
+                if kind == "array":
+                    if expression.operator == "*":
+                        if left.kind == "array" and right.kind == "scalar":
+                            shape = left.shape
+                        elif left.kind == "scalar" and right.kind == "array":
+                            shape = right.shape
+                        elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
+                            if left.shape[1] == right.shape[0]:
+                                shape = (left.shape[0], right.shape[1])
+                    elif expression.operator == "/":
+                        if right.kind == "scalar":
+                            shape = left.shape
+                        elif left.kind == "scalar" and right.shape and len(right.shape) == 2:
+                            shape = (right.shape[1], right.shape[0])
+                        elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
+                            if left.shape[1] == right.shape[1]:
+                                shape = (left.shape[0], right.shape[0])
+                    elif expression.operator == "\\":
+                        if left.kind == "scalar":
+                            shape = right.shape
+                        elif right.kind == "scalar" and left.shape and len(left.shape) == 2:
+                            shape = (left.shape[1], left.shape[0])
+                        elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2:
+                            if left.shape[0] == right.shape[0]:
+                                shape = (left.shape[1], right.shape[1])
+                    elif expression.operator in {".*", "./", ".\\", ".^", "+", "-", "<", ">", "<=", ">=", "==", "~="}:
+                        if left.kind == "array" and right.kind == "scalar":
+                            shape = left.shape
+                        elif left.kind == "scalar" and right.kind == "array":
+                            shape = right.shape
+                        elif left.shape == right.shape:
+                            shape = left.shape
+                    elif expression.operator == "^":
+                        shape = left.shape
+                return remember(expression, kind, shape)
+            if isinstance(expression, ReferenceExpression):
+                base_fact = infer(expression.base)
+                arguments = [infer(item) for item in expression.arguments]
+                resolution = resolutions.get(id(expression))
+                if resolution and resolution.kind == ReferenceKind.ARRAY_INDEX:
+                    if arguments and all(item.kind == "scalar" for item in arguments):
+                        return remember(expression, "scalar", (1, 1))
+                    if len(expression.arguments) == 1:
+                        if expression.arguments[0].__class__ is ColonExpression:
+                            return remember(expression, "array", (None, 1))
+                        if base_fact.shape and len(base_fact.shape) == 2 and base_fact.shape[0] == 1:
+                            return remember(expression, "array", (1, None))
+                        return remember(expression, "array", (None, 1))
+                    return remember(expression, "array", None)
+                name = expression.base.value if isinstance(expression.base, Name) else ""
+                if name in {"length", "fprintf"}:
+                    return remember(expression, "scalar", (1, 1))
+                if name == "size":
+                    base_shape = arguments[0].shape if arguments else None
+                    return remember(expression, "array" if len(arguments) == 1 else "scalar",
+                                    (1, len(base_shape)) if len(arguments) == 1 and base_shape else
+                                    ((1, None) if len(arguments) == 1 else (1, 1)))
+                if name == "string":
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    return remember(expression, "string_array" if source.kind == "array" else "string",
+                                    source.shape)
+                if name == "nextpow2":
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    return remember(expression, source.kind, source.shape)
+                if name in {"freqz", "tf2zp", "impz", "butter", "bilinear"}:
+                    return remember(expression, "array", None)
+                if name in {"fft", "ifft", "filter"}:
+                    source_index = 2 if name == "filter" else 0
+                    source = arguments[source_index] if len(arguments) > source_index else OperandFact(expression, "unknown")
+                    return remember(expression, source.kind, source.shape)
+                if name == "mpower":
+                    base = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    exponent = arguments[1] if len(arguments) > 1 else OperandFact(expression, "unknown")
+                    return remember(expression, "scalar" if base.kind == "scalar" else "array",
+                                    (1, 1) if base.kind == "scalar" else None)
+                if name in {"mrdivide", "mldivide", "mtimes"}:
+                    kind = "scalar" if len(arguments) == 2 and all(item.kind == "scalar" for item in arguments) else "array"
+                    shape = (1, 1) if kind == "scalar" else None
+                    if len(arguments) == 2 and kind == "array":
+                        left, right = arguments
+                        if name == "mtimes":
+                            if left.kind == "array" and right.kind == "scalar": shape = left.shape
+                            elif left.kind == "scalar" and right.kind == "array": shape = right.shape
+                            elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2 and left.shape[1] == right.shape[0]:
+                                shape = (left.shape[0], right.shape[1])
+                        elif name == "mrdivide":
+                            if right.kind == "scalar": shape = left.shape
+                            elif left.kind == "scalar" and right.shape and len(right.shape) == 2: shape = (right.shape[1], right.shape[0])
+                            elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2 and left.shape[1] == right.shape[1]:
+                                shape = (left.shape[0], right.shape[0])
+                        else:
+                            if left.kind == "scalar": shape = right.shape
+                            elif right.kind == "scalar" and left.shape and len(left.shape) == 2: shape = (left.shape[1], left.shape[0])
+                            elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2 and left.shape[0] == right.shape[0]:
+                                shape = (left.shape[1], right.shape[1])
+                    return remember(expression, kind, shape)
+                if name in {"max", "all"}:
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    if name == "max" and len(arguments) == 2:
+                        return remember(expression, "array" if "array" in {item.kind for item in arguments} else "scalar", None)
+                    vector = bool(source.shape and len(source.shape) == 2 and 1 in source.shape)
+                    if vector:
+                        return remember(expression, "scalar", (1, 1))
+                    return remember(expression, "array" if source.kind == "array" else source.kind,
+                                    (1, source.shape[1]) if source.shape and len(source.shape) == 2 else None)
+                if name in {"sin", "cos", "tan", "abs", "angle", "log10", "unwrap"}:
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    return remember(expression, source.kind, source.shape)
+                if name in {"randn"}:
+                    return remember(expression, "scalar" if not arguments else "array", None)
+                if name in {"transpose", "ctranspose"}:
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    shape = tuple(reversed(source.shape)) if source.shape and len(source.shape) == 2 else source.shape
+                    return remember(expression, "array", shape)
+                return remember(expression, "array", None)
+            if isinstance(expression, CommandCallExpression):
+                arguments = [infer(item) for item in expression.arguments]
+                name = expression.name
+                if name in {"length", "fprintf"}:
+                    return remember(expression, "scalar", (1, 1))
+                if name == "size":
+                    base_shape = arguments[0].shape if arguments else None
+                    return remember(expression, "array" if len(arguments) == 1 else "scalar",
+                                    (1, len(base_shape)) if len(arguments) == 1 and base_shape else
+                                    ((1, None) if len(arguments) == 1 else (1, 1)))
+                if name == "string":
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    return remember(expression, "string_array" if source.kind == "array" else "string",
+                                    source.shape)
+                if name == "nextpow2":
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    return remember(expression, source.kind, source.shape)
+                if name in {"fft", "ifft"}:
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    return remember(expression, source.kind, source.shape)
+                if name in {"freqz", "tf2zp", "impz", "butter", "bilinear"}:
+                    return remember(expression, "array", None)
+                if name == "filter":
+                    source = arguments[2] if len(arguments) > 2 else OperandFact(expression, "unknown")
+                    return remember(expression, source.kind, source.shape)
+                if name == "mpower":
+                    base = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    return remember(expression, "scalar" if base.kind == "scalar" else "array",
+                                    (1, 1) if base.kind == "scalar" else base.shape)
+                if name in {"mrdivide", "mldivide", "mtimes"}:
+                    kind = "scalar" if len(arguments) == 2 and all(item.kind == "scalar" for item in arguments) else "array"
+                    shape = (1, 1) if kind == "scalar" else None
+                    if len(arguments) == 2 and kind == "array":
+                        left, right = arguments
+                        if name == "mtimes":
+                            if left.kind == "array" and right.kind == "scalar": shape = left.shape
+                            elif left.kind == "scalar" and right.kind == "array": shape = right.shape
+                            elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2 and left.shape[1] == right.shape[0]:
+                                shape = (left.shape[0], right.shape[1])
+                        elif name == "mrdivide":
+                            if right.kind == "scalar": shape = left.shape
+                            elif left.kind == "scalar" and right.shape and len(right.shape) == 2: shape = (right.shape[1], right.shape[0])
+                            elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2 and left.shape[1] == right.shape[1]:
+                                shape = (left.shape[0], right.shape[0])
+                        else:
+                            if left.kind == "scalar": shape = right.shape
+                            elif right.kind == "scalar" and left.shape and len(left.shape) == 2: shape = (left.shape[1], left.shape[0])
+                            elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2 and left.shape[0] == right.shape[0]:
+                                shape = (left.shape[1], right.shape[1])
+                    return remember(expression, kind, shape)
+                if name in {"max", "all"}:
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    if name == "max" and len(arguments) == 2:
+                        return remember(expression, "array" if "array" in {item.kind for item in arguments} else "scalar", None)
+                    vector = bool(source.shape and len(source.shape) == 2 and 1 in source.shape)
+                    if vector:
+                        return remember(expression, "scalar", (1, 1))
+                    return remember(expression, "array" if source.kind == "array" else source.kind,
+                                    (1, source.shape[1]) if source.shape and len(source.shape) == 2 else None)
+                if name in {"sin", "cos", "tan", "abs", "angle", "log10", "unwrap"}:
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    return remember(expression, source.kind, source.shape)
+                if name == "randn":
+                    return remember(expression, "scalar" if not arguments else "array", None)
+                if name in {"transpose", "ctranspose"}:
+                    source = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    shape = tuple(reversed(source.shape)) if source.shape and len(source.shape) == 2 else source.shape
+                    return remember(expression, "array", shape)
+                return remember(expression, "unknown", None)
+            return remember(expression, "unknown", None)
+
+        def visit(statements: tuple):
+            for statement in statements:
+                if isinstance(statement, Assignment):
+                    value_fact = infer(statement.value)
+                    call_name = (
+                        statement.value.name if isinstance(statement.value, CommandCallExpression)
+                        else statement.value.base.value
+                        if isinstance(statement.value, ReferenceExpression) and isinstance(statement.value.base, Name)
+                        else None
+                    )
+                    for target_index, target in enumerate(statement.targets):
+                        target_fact = value_fact
+                        if call_name in {"freqz", "tf2zp", "impz", "butter", "bilinear"}:
+                            if call_name == "tf2zp" and target_index == 2:
+                                target_fact = OperandFact(statement.value, "scalar", (1, 1))
+                            else:
+                                shape = (
+                                    (None, 1) if call_name in {"freqz", "tf2zp"} and target_index in {0, 1}
+                                    else (None, 1) if call_name == "impz" and target_index == 0
+                                    else (1, None) if call_name == "impz" and target_index == 1
+                                    else (1, None) if call_name in {"butter", "bilinear"}
+                                    else None
+                                )
+                                target_fact = OperandFact(statement.value, "array", shape)
+                        if isinstance(target, Name):
+                            environment[target.value] = OperandFact(target, target_fact.kind, target_fact.shape)
+                        elif isinstance(target, ReferenceExpression) and isinstance(target.base, Name):
+                            infer(target)
+                            environment[target.base.value] = OperandFact(target.base, "array", None)
+                elif isinstance(statement, ExpressionStatement):
+                    infer(statement.expression)
+                elif isinstance(statement, IfStatement):
+                    for branch in statement.branches:
+                        infer(branch.condition)
+                        visit(branch.body)
+                    visit(statement.else_body)
+                    for name in self._symbols:
+                        environment[name] = OperandFact(Name(name), "unknown", None)
+                elif isinstance(statement, ForStatement):
+                    infer(statement.iterable)
+                    environment[statement.variable.value] = OperandFact(statement.variable, "scalar", (1, 1))
+                    visit(statement.body)
+                    for name in self._symbols:
+                        environment[name] = OperandFact(Name(name), "unknown", None)
+
+        visit(script.statements)
+        # Preserve facts for parser nodes that appear in nested command-call trees.
+        for root in _statement_expressions(script.statements):
+            for expression in _walk_expression(root):
+                if id(expression) in facts:
+                    continue
+                if isinstance(expression, Literal):
+                    try:
+                        float(expression.raw)
+                        remember(expression, "scalar", (1, 1))
+                    except (TypeError, ValueError):
+                        remember(
+                            expression,
+                            "string" if expression.kind in {"char_array", "string"} else "unknown",
+                            (1, 1) if expression.kind in {"char_array", "string"} else None,
+                        )
+                elif isinstance(expression, Name):
+                    if expression.value in {"pi", "eps", "end"}:
+                        remember(expression, "scalar", (1, 1))
+                    elif expression.value in {"true", "false"}:
+                        remember(expression, "logical", (1, 1))
+                    elif expression.value in environment:
+                        known = environment[expression.value]
+                        remember(expression, known.kind, known.shape)
+                    else:
+                        remember(expression, "unknown", None)
+        return tuple(facts.values())
+
+
+    def _validate_static_operand_requirements(
+        self, script: Script, operand_facts: tuple[OperandFact, ...]
+    ) -> None:
+        """Reject matrix operators whose scalar/array meaning is not statically known."""
+        facts = {id(item.expression): item for item in operand_facts}
+        assignment_targets = {
+            id(target)
+            for statement in _iter_statements(script.statements)
+            if isinstance(statement, Assignment)
+            for target in statement.targets
+            if isinstance(target, ReferenceExpression)
+        }
+        required = {"scalar", "array"}
+        for root in _statement_expressions(script.statements):
+            for expression in _walk_expression(root):
+                if isinstance(expression, RangeExpression):
+                    parts = [expression.start, expression.end]
+                    if expression.step is not None:
+                        parts.append(expression.step)
+                    if any(
+                        facts.get(id(part)) is None or facts[id(part)].kind != "scalar"
+                        for part in parts
+                    ):
+                        self._diagnostic(
+                            "UNRESOLVED_COLON_OPERAND_KIND",
+                            "MATLAB colon range bounds and step must be statically known scalars in this subset.",
+                            expression.location,
+                            severity=DiagnosticSeverity.ERROR,
+                            category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                        )
+                elif isinstance(expression, ReferenceExpression):
+                    resolution = {id(item.expression): item for item in self._references}.get(id(expression))
+                    if resolution and resolution.kind == ReferenceKind.ARRAY_INDEX and id(expression) not in assignment_targets:
+                        base_fact = facts.get(id(expression.base))
+                        index_facts = [facts.get(id(argument)) for argument in expression.arguments]
+                        if base_fact is None or base_fact.kind not in {"array", "scalar"} or any(
+                            item is None or item.kind not in {"scalar", "array", "logical"}
+                            for item in index_facts
+                        ):
+                            self._diagnostic(
+                                "UNRESOLVED_INDEX_SEMANTICS",
+                                "MATLAB indexing requires a statically known array base and supported scalar/array subscripts.",
+                                expression.location,
+                                severity=DiagnosticSeverity.ERROR,
+                                category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                            )
+                if isinstance(expression, BinaryExpression) and expression.operator in {"*", "/", "\\", "^"}:
+                    left = facts.get(id(expression.left))
+                    right = facts.get(id(expression.right))
+                    if left is None or right is None or left.kind not in required or right.kind not in required:
+                        self._diagnostic(
+                            "UNRESOLVED_MATRIX_OPERAND_KIND",
+                            f"Cannot statically determine scalar/array semantics for MATLAB operator '{expression.operator}' at {expression.location.line if expression.location else '?'}:{expression.location.column if expression.location else '?'} (left={left.kind if left else 'unknown'} {type(expression.left).__name__}:{getattr(expression.left, 'raw', getattr(expression.left, 'value', ''))}, right={right.kind if right else 'unknown'} {type(expression.right).__name__}:{getattr(expression.right, 'raw', getattr(expression.right, 'value', ''))}).",
+                            expression.location,
+                            severity=DiagnosticSeverity.ERROR,
+                            category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                        )
+                    elif expression.operator == "^" and right.kind != "scalar":
+                        self._diagnostic(
+                            "NONSCALAR_MATRIX_EXPONENT",
+                            "MATLAB matrix power requires a statically scalar exponent in this subset.",
+                            expression.location,
+                            severity=DiagnosticSeverity.ERROR,
+                            category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                        )
+                elif isinstance(expression, ReferenceExpression):
+                    resolution = {id(item.expression): item for item in self._references}.get(id(expression))
+                    if resolution and resolution.kind == ReferenceKind.FUNCTION_CALL and isinstance(expression.base, Name):
+                        name = expression.base.value
+                        if name in {"mtimes", "mrdivide", "mldivide", "mpower"}:
+                            argument_facts = [facts.get(id(argument)) for argument in expression.arguments]
+                            if len(argument_facts) != 2 or any(
+                                item is None or item.kind not in required for item in argument_facts
+                            ):
+                                self._diagnostic(
+                                    "UNRESOLVED_MATRIX_FUNCTION_OPERAND_KIND",
+                                    f"Cannot statically determine scalar/array semantics for MATLAB {name}().",
+                                    expression.location,
+                                    severity=DiagnosticSeverity.ERROR,
+                                    category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                                )
+                            elif name == "mpower" and argument_facts[1].kind != "scalar":
+                                self._diagnostic(
+                                    "NONSCALAR_MATRIX_EXPONENT",
+                                    "MATLAB matrix power requires a statically scalar exponent in this subset.",
+                                    expression.location,
+                                    severity=DiagnosticSeverity.ERROR,
+                                    category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                                )
+                elif isinstance(expression, CommandCallExpression) and expression.name in {"mtimes", "mrdivide", "mldivide", "mpower"}:
+                    argument_facts = [facts.get(id(argument)) for argument in expression.arguments]
+                    if len(argument_facts) != 2 or any(
+                        item is None or item.kind not in required for item in argument_facts
+                    ):
+                        self._diagnostic(
+                            "UNRESOLVED_MATRIX_FUNCTION_OPERAND_KIND",
+                            f"Cannot statically determine scalar/array semantics for MATLAB {expression.name}().",
+                            expression.location,
+                            severity=DiagnosticSeverity.ERROR,
+                            category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                        )
+                    elif expression.name == "mpower" and argument_facts[1].kind != "scalar":
+                        self._diagnostic(
+                            "NONSCALAR_MATRIX_EXPONENT",
+                            "MATLAB matrix power requires a statically scalar exponent in this subset.",
+                            expression.location,
+                            severity=DiagnosticSeverity.ERROR,
+                            category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                        )
 
     def _diagnostic(
         self,

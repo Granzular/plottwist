@@ -1,8 +1,8 @@
-"""Build self-contained Python from native-transpiler compatibility calls.
+"""Finalize standalone Python output from the native MATLAB transpiler.
 
-The compatibility module remains the source of truth. This module resolves the
-helpers referenced by generated code, rewrites simple library wrappers to their
-native equivalents, and copies only the remaining helper dependency closure.
+Current semantic lowering emits direct library calls and does not require
+compatibility helpers. The compatibility-call closure below remains available
+for legacy internal callers; it is not used by the current code generator.
 """
 from __future__ import annotations
 
@@ -31,6 +31,9 @@ class _CompatibilityTransformer(ast.NodeTransformer):
     def visit_Call(self, node):
         self.generic_visit(node)
         function = node.func
+        if isinstance(function, ast.Attribute) and isinstance(function.value, ast.Name) and function.value.id == "plt":
+            self.needs_pyplot = True
+            return node
         if not (
             isinstance(function, ast.Attribute)
             and isinstance(function.value, ast.Name)
@@ -226,11 +229,79 @@ def _collect_helpers(tree, compat_source):
     return ordered
 
 
+class _SimplifyExpressions(ast.NodeTransformer):
+    """Apply conservative, side-effect-safe simplifications to generated Python."""
+
+    _BINARY = {
+        ast.Add: lambda a, b: a + b,
+        ast.Sub: lambda a, b: a - b,
+        ast.Mult: lambda a, b: a * b,
+        ast.Div: lambda a, b: a / b,
+        ast.Pow: lambda a, b: a ** b,
+    }
+
+    @staticmethod
+    def _numeric(node):
+        return (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, (int, float))
+            and not isinstance(node.value, bool)
+        )
+
+    @staticmethod
+    def _safe_to_discard(node):
+        return isinstance(node, (ast.Name, ast.Constant))
+
+    def visit_BinOp(self, node):
+        self.generic_visit(node)
+        operation = self._BINARY.get(type(node.op))
+        if operation and self._numeric(node.left) and self._numeric(node.right):
+            try:
+                value = operation(node.left.value, node.right.value)
+                if isinstance(value, (int, float)) and value == value and abs(value) != float("inf"):
+                    return ast.copy_location(ast.Constant(value=value), node)
+            except (ArithmeticError, OverflowError, ValueError):
+                pass
+
+        if isinstance(node.op, ast.Add):
+            if self._numeric(node.right) and node.right.value == 0:
+                return node.left
+            if self._numeric(node.left) and node.left.value == 0:
+                return node.right
+        elif isinstance(node.op, ast.Sub):
+            if self._numeric(node.right) and node.right.value == 0:
+                return node.left
+        elif isinstance(node.op, ast.Mult):
+            if self._numeric(node.right) and node.right.value == 1:
+                return node.left
+            if self._numeric(node.left) and node.left.value == 1:
+                return node.right
+        elif isinstance(node.op, ast.Div):
+            if self._numeric(node.right) and node.right.value == 1:
+                return node.left
+        elif isinstance(node.op, ast.Pow):
+            if self._numeric(node.right) and node.right.value == 1:
+                return node.left
+            if self._numeric(node.right) and node.right.value == 0 and self._safe_to_discard(node.left):
+                return ast.copy_location(ast.Constant(value=1), node)
+        return node
+
+    def visit_UnaryOp(self, node):
+        self.generic_visit(node)
+        if self._numeric(node.operand):
+            if isinstance(node.op, ast.UAdd):
+                return ast.copy_location(ast.Constant(value=+node.operand.value), node)
+            if isinstance(node.op, ast.USub):
+                return ast.copy_location(ast.Constant(value=-node.operand.value), node)
+        return node
+
+
 def make_standalone(source: str, *, compat_source: str | None = None) -> str:
     """Rewrite native wrappers and include only the required compatibility code."""
     tree = ast.parse(source)
     transformer = _CompatibilityTransformer()
     tree = transformer.visit(tree)
+    tree = _SimplifyExpressions().visit(tree)
     ast.fix_missing_locations(tree)
 
     compatibility_source = (

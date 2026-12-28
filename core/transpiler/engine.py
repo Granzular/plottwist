@@ -86,8 +86,3 @@ def translate_matlab_native(source: str) -> dict:
             "success": False, "python_code": "", "warnings": [],
             "error": "The native transpiler dependency is unavailable. Run `uv sync --locked` in this branch.",
         }
-    except Exception:
-        return {
-            "success": False, "python_code": "", "warnings": [],
-            "error": "Native translation could not complete. Check the server diagnostics.",
-        }

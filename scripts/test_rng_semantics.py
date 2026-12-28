@@ -1,4 +1,4 @@
-"""Acceptance tests for Plottwist deterministic pseudorandom semantics."""
+"""Acceptance tests for generated native MATLAB RNG semantics."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -8,22 +8,41 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from core.transpiler import matlab_compat as mt
+from miss_hit_poc import assert_parses
+from core.transpiler.miss_hit_adapter import MissHitAdapter
+from core.transpiler.codegen import generate_python
+from core.transpiler.semantic import analyze_script
 
 
 def main() -> None:
-    mt.rng(42, "twister")
-    first = mt.randn((1, 100_000))
-    mt.rng(42, "twister")
-    replay = mt.randn((1, 100_000))
+    source = """
+rng(42, 'twister');
+first = randn(1, 100000);
+rng(42, 'twister');
+replay = randn(1, 100000);
+rng(42, 'twister');
+first_chunk = randn(1, 32);
+second_chunk = randn(1, 32);
+rng(7, 'twister');
+shaped = randn(size([1 2 3 4]));
+"""
+    tree, _ = assert_parses(source, "rng_native.m")
+    script = MissHitAdapter().adapt(tree, "rng_native.m")
+    result = generate_python(analyze_script(script))
+    assert result.success, result.error
+    assert "_mt." not in result.python_code
+    assert "_pt_compat_" not in result.python_code
+    namespace = {}
+    exec(compile(result.python_code, "<generated-rng>", "exec"), namespace)
+
+    first = namespace["first"]
+    replay = namespace["replay"]
     np.testing.assert_array_equal(first, replay)
     assert first.shape == (1, 100_000)
-
-    mt.rng(42, "twister")
-    first_chunk = mt.randn((1, 32))
-    second_chunk = mt.randn((1, 32))
-    assert not np.array_equal(first_chunk, second_chunk)
+    assert not np.array_equal(namespace["first_chunk"], namespace["second_chunk"])
+    assert namespace["shaped"].shape == (1, 4)
 
     samples = first.ravel()
     mean = float(np.mean(samples))
@@ -35,14 +54,9 @@ def main() -> None:
     assert abs(skew) < 0.06, skew
     assert 2.90 < kurtosis < 3.10, kurtosis
 
-    mt.rng(7, "twister")
-    shaped = mt.randn(np.array([[1, 4000]]))
-    assert shaped.shape == (1, 4000)
-
-    print("PASS: identical seed and call sequence reproduce identical samples.")
-    print("PASS: generator state advances between calls.")
+    print("PASS: generated rng seed resets reproduce identical samples.")
+    print("PASS: generated randn advances state and preserves requested shape.")
     print(f"PASS: normal sample statistics (mean={mean:.5f}, std={std:.5f}).")
-    print("PASS: randn(size) preserves requested row-vector shape.")
 
 
 if __name__ == "__main__":
