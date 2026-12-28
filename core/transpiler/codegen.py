@@ -496,7 +496,11 @@ class PythonGenerator:
             self._static_kinds[target.value] = "array"
         else:
             self._static_values.pop(target.value, None)
-            self._static_kinds.pop(target.value, None)
+            kind = self._operand_kind(value)
+            if kind is None:
+                self._static_kinds.pop(target.value, None)
+            else:
+                self._static_kinds[target.value] = kind
 
     def _operand_kind(self, expression: Expression) -> str | None:
         if self._constant_number(expression) is not None:
@@ -507,6 +511,31 @@ class PythonGenerator:
             return self._static_kinds.get(expression.value)
         if isinstance(expression, UnaryExpression) and expression.operator in {"'", ".'"}:
             return "array"
+        if isinstance(expression, ReferenceExpression):
+            if not isinstance(expression.base, Name):
+                return None
+            name = expression.base.value
+            if name == "length" or (name == "size" and len(expression.arguments) == 2):
+                return "scalar"
+            if name == "nextpow2" and len(expression.arguments) == 1:
+                return self._operand_kind(expression.arguments[0])
+            if name in {"sin", "cos", "tan", "abs", "angle", "log10", "unwrap", "string"} and expression.arguments:
+                return "scalar" if name == "string" or self._operand_kind(expression.arguments[0]) == "scalar" else "array"
+            if name in {"fft", "ifft", "filter", "freqz", "tf2zp", "impz", "bilinear", "butter", "randn", "transpose", "ctranspose"}:
+                if name == "filter" and len(expression.arguments) == 3:
+                    return self._operand_kind(expression.arguments[2])
+                if name == "randn" and not expression.arguments:
+                    return "scalar"
+                return "array"
+            if name in {"mtimes", "mpower"} and expression.arguments:
+                if name == "mpower":
+                    return "scalar" if self._operand_kind(expression.arguments[0]) == "scalar" else "array"
+                if len(expression.arguments) == 2:
+                    return "scalar" if all(self._operand_kind(item) == "scalar" for item in expression.arguments) else "array"
+            if name in {"all", "max"} and expression.arguments:
+                if len(expression.arguments) == 2 and name == "max":
+                    return "scalar" if all(self._operand_kind(item) == "scalar" for item in expression.arguments) else "array"
+                return self._operand_kind(expression.arguments[0]) or "array"
         return None
 
     def _constant_range(self, expression: RangeExpression):
