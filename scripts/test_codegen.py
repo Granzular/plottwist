@@ -330,6 +330,77 @@ grid('off');
     print("PASS: unsupported function argument forms fail closed")
 
 
+
+def semantic_lowering_requirements() -> None:
+    source = """
+A = [1 0; 0 1; 1 1];
+B = [1 2; 2 1; 3 3];
+left = A \\ B;
+left_call = mldivide(A, B);
+R = [1 2 3; 2 1 4];
+S = [1 0 1; 0 1 1; 1 1 2; 2 1 3];
+right = R / S;
+right_call = mrdivide(R, S);
+scalar = length(A);
+scaled = A / scalar;
+labels = string([true false]);
+written = fprintf('n=%d\\n', 5);
+step = length([1 2]) / 20;
+stop = length([1 2 3]) / 10;
+values = 0:step:stop;
+folded = (2 + 3) * 1;
+reduced = (folded + 0) * 1;
+"""
+    code, analysis = compile_source(source)
+    namespace = {}
+    import io
+    import contextlib
+    stream = io.StringIO()
+    with contextlib.redirect_stdout(stream):
+        exec(compile(code, "<semantic-lowering-requirements>", "exec"), namespace)
+
+    expected_left = np.linalg.lstsq(
+        np.array([[1, 0], [0, 1], [1, 1]], dtype=float),
+        np.array([[1, 2], [2, 1], [3, 3]], dtype=float),
+        rcond=None,
+    )[0]
+    expected_right = np.linalg.lstsq(
+        np.array([[1, 0, 1, 2], [2, 1, 1, 1], [3, 4, 2, 3]], dtype=float),
+        np.array([[1, 2], [2, 1]], dtype=float),
+        rcond=None,
+    )[0].T
+    assert np.allclose(namespace["left"], expected_left)
+    assert np.allclose(namespace["left_call"], expected_left)
+    assert np.allclose(namespace["right"], expected_right)
+    assert np.allclose(namespace["right_call"], expected_right)
+    assert np.allclose(namespace["scaled"], np.array([[1, 0], [0, 1], [1, 1]]) / 3)
+    assert np.array_equal(namespace["labels"], np.array([["true", "false"]]))
+    assert namespace["written"] == len("n=5\\n")
+    assert np.allclose(namespace["values"], [[0, 0.1, 0.2, 0.3]])
+    assert namespace["folded"] == 5 and namespace["reduced"] == 5
+    assert any(fact.kind == "scalar" and fact.shape == (1, 1) for fact in analysis.operand_facts)
+    assert any(fact.kind == "array" and fact.shape == (3, 2) for fact in analysis.operand_facts)
+    assert "np.linalg.solve(" not in code
+    assert "np.linalg.lstsq(" in code
+    assert "sys.stdout.write(" in code
+    assert "import sys" in code
+    assert "folded = 5" in code and "reduced = folded" in code
+
+    invalid_index, _ = compile_source("x = [1 2 3]; y = x(1.5);")
+    try:
+        exec(compile(invalid_index, "<fractional-matlab-index>", "exec"), {})
+    except IndexError:
+        pass
+    else:
+        raise AssertionError("Fractional MATLAB indices must be rejected")
+
+    print("PASS: semantic operand categories and known dimensions")
+    print("PASS: rectangular matrix division and direct mrdivide/mldivide calls")
+    print("PASS: string arrays, fprintf return count, runtime colon endpoint")
+    print("PASS: generated Python AST structural simplification and index validation")
+
+
 if __name__ == "__main__":
     main()
     extended_function_contracts()
+    semantic_lowering_requirements()
