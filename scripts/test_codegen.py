@@ -222,6 +222,12 @@ dim_beyond = size(A, 3);
 dim_first = size(A, 1);
 full_size = size(A);
 largest = length(A);
+sample_count = length(v);
+vector_scaled = v / sample_count;
+direct_scaled = v / length(v);
+fft_values = fft(v, 8);
+normalized_fft = fft_values / sample_count;
+power_size = 2^nextpow2(sample_count);
 row_maximum = max(v);
 elementwise_maximum = max(A, 2);
 row_all = all(v);
@@ -263,6 +269,12 @@ grid('off');
     assert namespace["dim_first"] == 2
     assert tuple(namespace["full_size"]) == (2, 2)
     assert namespace["largest"] == 2
+    assert namespace["sample_count"] == 3
+    assert np.allclose(namespace["vector_scaled"], [[1 / 3, 2 / 3, 1]])
+    assert np.allclose(namespace["direct_scaled"], [[1 / 3, 2 / 3, 1]])
+    assert np.allclose(namespace["normalized_fft"], np.fft.fft([[1, 2, 3]], n=8, axis=1) / 3)
+    assert namespace["power_size"] == 4
+    assert "np.linalg.solve(" not in code
     assert np.array_equal(namespace["row_maximum"], [[3]])
     assert np.array_equal(namespace["elementwise_maximum"], [[2, 2], [3, 4]])
     assert np.asarray(namespace["row_all"]).shape == (1, 1)
