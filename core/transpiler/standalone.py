@@ -229,11 +229,79 @@ def _collect_helpers(tree, compat_source):
     return ordered
 
 
+class _SimplifyExpressions(ast.NodeTransformer):
+    """Apply conservative, side-effect-safe simplifications to generated Python."""
+
+    _BINARY = {
+        ast.Add: lambda a, b: a + b,
+        ast.Sub: lambda a, b: a - b,
+        ast.Mult: lambda a, b: a * b,
+        ast.Div: lambda a, b: a / b,
+        ast.Pow: lambda a, b: a ** b,
+    }
+
+    @staticmethod
+    def _numeric(node):
+        return (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, (int, float))
+            and not isinstance(node.value, bool)
+        )
+
+    @staticmethod
+    def _safe_to_discard(node):
+        return isinstance(node, (ast.Name, ast.Constant))
+
+    def visit_BinOp(self, node):
+        self.generic_visit(node)
+        operation = self._BINARY.get(type(node.op))
+        if operation and self._numeric(node.left) and self._numeric(node.right):
+            try:
+                value = operation(node.left.value, node.right.value)
+                if isinstance(value, (int, float)) and value == value and abs(value) != float("inf"):
+                    return ast.copy_location(ast.Constant(value=value), node)
+            except (ArithmeticError, OverflowError, ValueError):
+                pass
+
+        if isinstance(node.op, ast.Add):
+            if self._numeric(node.right) and node.right.value == 0:
+                return node.left
+            if self._numeric(node.left) and node.left.value == 0:
+                return node.right
+        elif isinstance(node.op, ast.Sub):
+            if self._numeric(node.right) and node.right.value == 0:
+                return node.left
+        elif isinstance(node.op, ast.Mult):
+            if self._numeric(node.right) and node.right.value == 1:
+                return node.left
+            if self._numeric(node.left) and node.left.value == 1:
+                return node.right
+        elif isinstance(node.op, ast.Div):
+            if self._numeric(node.right) and node.right.value == 1:
+                return node.left
+        elif isinstance(node.op, ast.Pow):
+            if self._numeric(node.right) and node.right.value == 1:
+                return node.left
+            if self._numeric(node.right) and node.right.value == 0 and self._safe_to_discard(node.left):
+                return ast.copy_location(ast.Constant(value=1), node)
+        return node
+
+    def visit_UnaryOp(self, node):
+        self.generic_visit(node)
+        if self._numeric(node.operand):
+            if isinstance(node.op, ast.UAdd):
+                return ast.copy_location(ast.Constant(value=+node.operand.value), node)
+            if isinstance(node.op, ast.USub):
+                return ast.copy_location(ast.Constant(value=-node.operand.value), node)
+        return node
+
+
 def make_standalone(source: str, *, compat_source: str | None = None) -> str:
     """Rewrite native wrappers and include only the required compatibility code."""
     tree = ast.parse(source)
     transformer = _CompatibilityTransformer()
     tree = transformer.visit(tree)
+    tree = _SimplifyExpressions().visit(tree)
     ast.fix_missing_locations(tree)
 
     compatibility_source = (
@@ -257,6 +325,12 @@ def make_standalone(source: str, *, compat_source: str | None = None) -> str:
 
     body = ast.unparse(tree)
     sections = ["import numpy as np", "from scipy import signal"]
+    if any(
+        isinstance(node, ast.Attribute) and node.attr == "stdout"
+        and isinstance(node.value, ast.Name) and node.value.id == "sys"
+        for node in ast.walk(tree)
+    ):
+        sections.append("import sys")
     if transformer.needs_pyplot:
         sections.append("import matplotlib.pyplot as plt")
     if helper_nodes:
