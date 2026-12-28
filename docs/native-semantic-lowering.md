@@ -1,7 +1,7 @@
 # Native MATLAB semantic lowering
 
 **Branch:** `feat/transpiler-native-semantic-lowering`  
-**Status:** Implemented for the bounded operation set below; expanded function-contract regressions have been added and CI verification is pending.  
+**Status:** Implemented for the bounded operation set below; expanded function-contract regressions and complete Benchmark 4 execution passed in GitHub Actions (Python 3.13) on 2026-12-28.  
 **Runtime dependencies:** Python, NumPy, SciPy and Matplotlib.
 
 ## Architectural decision
@@ -84,7 +84,7 @@ Unsupported constructs must continue to fail closed rather than silently generat
 
 ## Verification
 
-The branch's GitHub Actions workflow runs the following executable checks (the expanded remaining-function cases were added to `scripts/test_codegen.py`; the latest run must pass before this change is considered verified):
+The branch's GitHub Actions workflow runs the following executable checks (the expanded remaining-function cases are in `scripts/test_codegen.py`; the current passing run covers both that suite and the complete Benchmark 4 execution):
 
 - Parser/IR and semantic-analysis regressions.
 - Code-generation and standalone-output checks.
