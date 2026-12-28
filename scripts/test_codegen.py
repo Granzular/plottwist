@@ -449,6 +449,7 @@ mode = 'low';
     assert "analog=True" in scalar_code
     assert "str(mode).lower()" not in scalar_code
     assert "str('s').lower()" not in scalar_code
+    assert "if str(" not in scalar_code
     scalar_namespace = {}
     exec(compile(scalar_code, "<static-dsp-edge-cases>", "exec"), scalar_namespace)
     assert scalar_namespace["scalar_fft"].shape == (1, 4)
