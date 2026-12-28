@@ -201,13 +201,31 @@ class PythonGenerator:
     ) -> str:
         if isinstance(expression, ColonExpression):
             return "slice(None)"
+
+        # A unit-stride MATLAB range maps directly to a Python slice. MATLAB's
+        # 1-based inclusive endpoint becomes Python's 0-based exclusive stop:
+        # 1:n -> [:n], 2:end-1 -> [1:end-1]. Do not materialize an index
+        # array or emit dtype/bounds conditionals for this common case.
         if isinstance(expression, RangeExpression):
-            start = self._index_expr(expression.start, base, position, count)
-            stop = self._index_expr(expression.end, base, position, count)
-            step = self._index_raw(expression.step, base, position, count) if expression.step is not None else "1"
-            index_value = f"np.arange({start}, ({stop}) + (1 if ({step}) > 0 else -1), {step}, dtype=int)"
+            step = self._constant_number(expression.step) if expression.step is not None else 1
+            start = self._constant_number(expression.start)
+            if step == 1 and start is not None and float(start).is_integer():
+                stop = self._index_raw(expression.end, base, position, count)
+                start_index = int(start) - 1
+                prefix = "" if start_index == 0 else str(start_index)
+                return f"slice({prefix or 'None'}, int({stop}))"
+
+            start_expr = self._index_expr(expression.start, base, position, count)
+            stop_expr = self._index_expr(expression.end, base, position, count)
+            step_expr = self._index_raw(expression.step, base, position, count) if expression.step is not None else "1"
+            index_value = f"np.arange({start_expr}, ({stop_expr}) + (1 if ({step_expr}) > 0 else -1), {step_expr}, dtype=int)"
         else:
+            fact = self._operand_facts.get(id(expression))
+            if fact is not None and fact.kind in {"scalar", "logical"}:
+                raw = self._index_raw(expression, base, position, count)
+                return f"int({raw}) - 1"
             index_value = self._index_expr(expression, base, position, count)
+
         shape = f"np.shape({base})"
         if count == 1:
             dimension_size = f"np.size({base})"
@@ -700,7 +718,13 @@ class PythonGenerator:
                     if isinstance(expression.arguments[0], ColonExpression):
                         return f"np.asarray({expression.base.value}).ravel(order='F').reshape(-1, 1)"
                     selected = f"np.asarray({expression.base.value}).ravel(order='F')[{indices[0]}]"
-                    return f"({selected}.reshape(1, -1) if np.ndim({selected}) > 0 and np.asarray({expression.base.value}).ndim == 2 and np.asarray({expression.base.value}).shape[0] == 1 else {selected}.reshape(-1, 1) if np.ndim({selected}) > 0 else {selected})"
+                    base_fact = self._operand_facts.get(id(expression.base))
+                    if base_fact is not None and base_fact.shape is not None:
+                        if len(base_fact.shape) == 2 and base_fact.shape[0] == 1:
+                            return f"{selected}.reshape(1, -1)"
+                        if len(base_fact.shape) == 2 and base_fact.shape[1] == 1:
+                            return f"{selected}.reshape(-1, 1)"
+                    return selected
                 return f"np.asarray({expression.base.value})[({', '.join(indices)},)]"
             name = expression.base.value if isinstance(expression.base, Name) else ""
             target = _FUNCTIONS.get(name)
