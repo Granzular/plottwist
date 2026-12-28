@@ -41,7 +41,7 @@ class NativeTranspilerIntegrationTests(SimpleTestCase):
         self.assertEqual(result["error_code"], "translation_failed")
         self.assertEqual(result["error"], "Translation is unavailable. Try again later.")
 
-        event = json.loads(captured.output[0].split(":", 1)[-1].strip())
+        event = json.loads(captured.output[0].split(":", 2)[-1].strip())
         self.assertEqual(event["event"], "workflow.service_error")
         self.assertEqual(event["stage"], "translation")
         self.assertEqual(event["exception_class"], "RuntimeError")
