@@ -201,43 +201,13 @@ class PythonGenerator:
     ) -> str:
         if isinstance(expression, ColonExpression):
             return "slice(None)"
-
-        # A unit-stride MATLAB range maps directly to a Python slice. MATLAB's
-        # 1-based inclusive endpoint becomes Python's 0-based exclusive stop:
-        # 1:n -> [:n], 2:end-1 -> [1:end-1]. Do not materialize an index
-        # array or emit dtype/bounds conditionals for this common case.
         if isinstance(expression, RangeExpression):
-            step = self._constant_number(expression.step) if expression.step is not None else 1
-            start = self._constant_number(expression.start)
-            if step == 1 and start is not None and float(start).is_integer():
-                if start < 1:
-                    raise ValueError("MATLAB index ranges must start at a positive integer.")
-                stop = self._index_raw(expression.end, base, position, count)
-                start_index = int(start) - 1
-                prefix = "None" if start_index == 0 else str(start_index)
-                # Preserve MATLAB's bounds error for nonempty ranges while
-                # making reversed/empty positive-step ranges empty slices.
-                return (
-                    f"(lambda __stop, __size: slice({prefix}, max({start_index}, __stop)) "
-                    f"if __stop < {int(start)} or __stop <= __size else "
-                    f"(_ for _ in ()).throw(IndexError('MATLAB index exceeds array bounds'))) "
-                    f"(int({stop}), np.size({base}))"
-                )
-
-            start_expr = self._index_expr(expression.start, base, position, count)
-            stop_expr = self._index_expr(expression.end, base, position, count)
-            step_expr = self._index_raw(expression.step, base, position, count) if expression.step is not None else "1"
-            index_value = f"np.arange({start_expr}, ({stop_expr}) + (1 if ({step_expr}) > 0 else -1), {step_expr}, dtype=int)"
+            start = self._index_expr(expression.start, base, position, count)
+            stop = self._index_expr(expression.end, base, position, count)
+            step = self._index_raw(expression.step, base, position, count) if expression.step is not None else "1"
+            index_value = f"np.arange({start}, ({stop}) + (1 if ({step}) > 0 else -1), {step}, dtype=int)"
         else:
-            fact = self._operand_facts.get(id(expression))
-            if fact is not None and fact.kind == "scalar":
-                raw = self._index_raw(expression, base, position, count)
-                # Dynamic scalar indices still need MATLAB's positive-integer
-                # validation. Route invalid values to an out-of-range index so
-                # NumPy raises IndexError instead of accepting Python negatives.
-                return f"(lambda __i: int(__i) - 1 if float(__i).is_integer() and __i >= 1 else np.size({base}))({raw})"
             index_value = self._index_expr(expression, base, position, count)
-
         shape = f"np.shape({base})"
         if count == 1:
             dimension_size = f"np.size({base})"
@@ -313,28 +283,13 @@ class PythonGenerator:
             f"else np.full({array}.shape, np.nan)))"
         )
 
-    def _known_default_axis(self, expression: Expression) -> int | None:
-        fact = self._operand_facts.get(id(expression))
-        shape = fact.shape if fact is not None else None
-        if not shape:
-            return None
-        if len(shape) == 2:
-            if shape[0] == 1 and shape[1] != 1:
-                return 1
-            if shape[1] == 1:
-                return 0
-            if shape == (1, 1):
-                return 0
-        return None
-
     def _function_call(self, name: str, arguments: tuple[Expression, ...]) -> str:
         args = [self._expr(arg) for arg in arguments]
         joined = ", ".join(args)
         if name in {"fft", "ifft"}:
             if not 1 <= len(args) <= 2:
                 raise ValueError(f"MATLAB {name} supports one input and an optional transform length in this subset.")
-            known_axis = self._known_default_axis(arguments[0])
-            axis = str(known_axis) if known_axis is not None else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             n_arg = f", n=int({args[1]})" if len(args) > 1 else ""
             return f"(np.asarray({args[0]}) if np.ndim({args[0]}) == 0 else np.fft.{name}({args[0]}{n_arg}, axis={axis}))"
         if name == "butter":
@@ -342,37 +297,17 @@ class PythonGenerator:
                 raise ValueError("MATLAB butter supports order, cutoff, optional response type, and optional 's' analog flag in this subset.")
             order, cutoff = args[0], args[1]
             option = args[2] if len(args) > 2 else "'low'"
-            option_value = None
-            if len(arguments) > 2 and isinstance(arguments[2], Literal):
-                try:
-                    option_value = str(ast.literal_eval(arguments[2].raw)).lower()
-                except (ValueError, SyntaxError):
-                    option_value = None
-            analog_value = len(args) == 3 and option_value == "s"
-            if len(args) == 4:
-                if not isinstance(arguments[3], Literal) or str(ast.literal_eval(arguments[3].raw)).lower() != "s":
-                    raise ValueError("Only the MATLAB 's' analog flag is supported as butter's fourth argument.")
-                analog_value = True
-            response = "low" if option_value == "s" else option_value
-            btypes = {"low": "lowpass", "lowpass": "lowpass", "high": "highpass", "highpass": "highpass", "bandpass": "bandpass", "stop": "bandstop", "bandstop": "bandstop"}
-            if option_value is not None:
-                if response not in btypes:
-                    raise ValueError("Unsupported MATLAB butter response type.")
-                btype = repr(btypes[response])
-                analog = repr(analog_value)
-            else:
-                analog = f"(str({option}).lower() == 's')" if len(args) == 3 else (repr(analog_value) if len(args) == 4 else "False")
-                btype = f"('lowpass' if str({option}).lower() in ('low', 'lowpass', 's') else 'highpass' if str({option}).lower() in ('high', 'highpass') else 'bandpass' if str({option}).lower() == 'bandpass' else 'bandstop' if str({option}).lower() in ('stop', 'bandstop') else (_ for _ in ()).throw(ValueError('Unsupported MATLAB butter response type')))"
+            if len(args) == 4 and args[3].strip("'\\\"").lower() != "s":
+                raise ValueError("Only the MATLAB 's' analog flag is supported as butter's fourth argument.")
+            analog = f"(str({option}).lower() == 's')" if len(args) == 3 else (f"(str({args[3]}).lower() == 's')" if len(args) == 4 else "False")
+            btype = f"('lowpass' if str({option}).lower() in ('low', 'lowpass', 's') else 'highpass' if str({option}).lower() in ('high', 'highpass') else 'bandpass' if str({option}).lower() == 'bandpass' else 'bandstop' if str({option}).lower() in ('stop', 'bandstop') else (_ for _ in ()).throw(ValueError('Unsupported MATLAB butter response type')))"
             call = f"signal.butter(int({order}), np.asarray({cutoff}).squeeze(), btype={btype}, analog={analog}, output='ba')"
             return f"(lambda __pt_ba: (np.asarray(__pt_ba[0]).reshape(1, -1), np.asarray(__pt_ba[1]).reshape(1, -1)))({call})"
         if name == "filter":
             if len(args) != 3:
                 raise ValueError("Only zero-state MATLAB filter(b, a, x) is supported; initial conditions and dimension arguments are not.")
-            known_axis = self._known_default_axis(arguments[2])
-            axis = str(known_axis) if known_axis is not None else f"next((i for i, n in enumerate(np.shape({args[2]})) if n != 1), 0)"
-            if self._operand_kind(arguments[2]) == "scalar":
-                return f"({args[2]} * np.asarray({args[0]}).ravel()[0] / np.asarray({args[1]}).ravel()[0])"
-            return f"signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={axis})"
+            axis = f"next((i for i, n in enumerate(np.shape({args[2]})) if n != 1), 0)"
+            return f"(np.asarray({args[2]}) * np.asarray({args[0]}).ravel()[0] / np.asarray({args[1]}).ravel()[0] if np.ndim({args[2]}) == 0 else signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={axis}))"
         if name == "freqz":
             if not 2 <= len(args) <= 4:
                 raise ValueError("MATLAB freqz supports b, a, optional point count, and optional sample rate in this subset.")
@@ -406,8 +341,7 @@ class PythonGenerator:
                 raise ValueError("MATLAB figure('Name', value) requires exactly one name value pair in this subset.")
             return f"(plt.figure(), plt.gcf().canvas.manager.set_window_title(str({args[1]})), plt.gcf())[2]"
         if name == "unwrap" and args:
-            known_axis = self._known_default_axis(arguments[0])
-            axis = str(known_axis) if known_axis is not None else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             return f"np.unwrap({args[0]}, axis={axis})"
         if name == "grid":
             if len(args) > 1:
@@ -416,9 +350,6 @@ class PythonGenerator:
                 state = args[0].strip("'\\\"").lower()
                 if state not in {"on", "off", "true", "false", "1", "0"}:
                     raise ValueError("Only MATLAB grid states on/off are supported.")
-                if isinstance(arguments[0], Literal):
-                    enabled = str(ast.literal_eval(arguments[0].raw)).lower() not in {"off", "false", "0"}
-                    return f"plt.grid({enabled})"
                 enabled = f"(str({args[0]}).lower() not in ('off', 'false', '0'))"
                 return f"plt.grid({enabled})"
             return "plt.grid()"
@@ -467,24 +398,13 @@ class PythonGenerator:
         if name == "xlim" and args:
             if len(args) != 1:
                 raise ValueError("Only xlim([xmin, xmax]) and xlim('auto'|'tight') are supported.")
-            if isinstance(arguments[0], Literal):
-                mode = str(ast.literal_eval(arguments[0].raw)).lower()
-                if mode == "auto":
-                    return "plt.autoscale(enable=True, axis='x')"
-                if mode == "tight":
-                    return "plt.margins(x=0)"
-                raise ValueError("Unsupported MATLAB xlim mode.")
-            if isinstance(arguments[0], MatrixExpression) and len(arguments[0].rows) == 1 and len(arguments[0].rows[0]) == 2:
-                return f"plt.xlim({args[0][1:-1]})" if args[0].startswith("[") else f"plt.xlim(*np.asarray({args[0]}).ravel())"
-            return f"(plt.xlim(*np.asarray({args[0]}).ravel()) if np.asarray({args[0]}).size == 2 else (_ for _ in ()).throw(ValueError('Unsupported MATLAB xlim limit shape')))"
+            return f"(plt.autoscale(enable=True, axis='x') if str({args[0]}).lower() == 'auto' else (plt.margins(x=0) if str({args[0]}).lower() == 'tight' else (plt.xlim(*np.asarray({args[0]}).ravel()) if np.asarray({args[0]}).size == 2 else (_ for _ in ()).throw(ValueError('Unsupported MATLAB xlim mode or limit shape')))))"
         if name == "string" and args:
             if len(args) != 1:
                 raise ValueError("MATLAB string supports exactly one input in this subset.")
             value = args[0]
             fact = self._operand_facts.get(id(arguments[0]))
             kind = fact.kind if fact is not None else "unknown"
-            if kind == "logical":
-                return f"str(bool(np.asarray({value}).item())).lower()"
             if kind in {"scalar", "string"}:
                 return f"(str(np.asarray({value}).item()).lower() if np.asarray({value}).dtype == bool else str(np.asarray({value}).item()))"
             if kind in {"array", "string_array"}:
@@ -501,8 +421,8 @@ class PythonGenerator:
                 raise ValueError("MATLAB fprintf currently supports scalar format values only.")
             if len(args) == 1:
                 return f"print(str({args[0]}), end='')"
-            values = ", ".join(f"np.asarray({value}).item()" for value in args[1:])
-            return f"print(str({args[0]}) % ({values},), end='')"
+            values = ", ".join(args[1:])
+            return f"print(str({args[0]}) % tuple(np.asarray(v).item() if np.asarray(v).size == 1 else v for v in ({values},)), end='')"
         if name == "zplane":
             if len(args) != 2:
                 raise ValueError("MATLAB zplane requires numerator and denominator coefficient vectors.")
@@ -514,14 +434,11 @@ class PythonGenerator:
         if name == "length":
             if len(args) != 1:
                 raise ValueError("MATLAB length accepts exactly one input.")
-            kind = self._operand_kind(arguments[0])
-            return "1" if kind == "scalar" else f"max(np.shape({args[0]}))" if kind == "array" else f"(max(np.shape({args[0]})) if np.ndim({args[0]}) else 1)"
+            return f"(max(np.shape({args[0]})) if np.ndim({args[0]}) else 1)"
         if name == "nextpow2":
             if len(args) != 1:
                 raise ValueError("MATLAB nextpow2 accepts exactly one input.")
-            if self._operand_kind(arguments[0]) == "scalar":
-                return f"int(np.ceil(np.log2(max(abs({args[0]}), 1))))"
-            return f"np.where(np.abs({args[0]}) <= 1, 0, np.ceil(np.log2(np.maximum(np.abs({args[0]}), 1))))"
+            return f"(lambda __pt_value: np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.maximum(np.abs(__pt_value), 1)))).item() if np.ndim(__pt_value) == 0 else np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.maximum(np.abs(__pt_value), 1))))) (np.asarray({args[0]}))"
         if name == "ctranspose":
             if len(args) != 1:
                 raise ValueError("MATLAB ctranspose accepts exactly one input.")
@@ -563,22 +480,14 @@ class PythonGenerator:
         if name == "all":
             if not 1 <= len(args) <= 2:
                 raise ValueError("MATLAB all supports an input and optional dimension in this subset.")
-            known_axis = self._known_default_axis(arguments[0])
-            axis = f"(int({args[1]}) - 1)" if len(args) > 1 else (str(known_axis) if known_axis is not None else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)")
+            axis = f"(int({args[1]}) - 1)" if len(args) > 1 else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             if len(args) > 1:
                 return f"(lambda __pt_dim: (np.asarray({args[0]}, dtype=bool) if int(__pt_dim) > np.ndim({args[0]}) else (np.all({args[0]}, axis=int(__pt_dim) - 1, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis=int(__pt_dim) - 1, keepdims=True))) if float(__pt_dim).is_integer() and int(__pt_dim) > 0 else (_ for _ in ()).throw(ValueError('MATLAB all dimension must be a positive integer')))({args[1]})"
-            fact = self._operand_facts.get(id(arguments[0]))
-            vector = fact is not None and fact.shape in {(1, None), (None, 1), (1, 1)}
-            reduction = f"np.all({args[0]}, axis={axis}, keepdims=True)"
-            return f"{reduction}.reshape(1, 1)" if vector else reduction
+            return f"(np.all({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis={axis}, keepdims=True))"
         if name == "max":
             if len(args) == 1:
-                known_axis = self._known_default_axis(arguments[0])
-                axis = str(known_axis) if known_axis is not None else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
-                fact = self._operand_facts.get(id(arguments[0]))
-                vector = fact is not None and fact.shape in {(1, None), (None, 1)}
-                reduction = f"np.max({args[0]}, axis={axis}, keepdims=True)"
-                return f"{reduction}.reshape(1, 1)" if vector else reduction
+                axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+                return f"(np.max({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.max({args[0]}, axis={axis}, keepdims=True))"
             if len(args) == 2:
                 return f"np.maximum({args[0]}, {args[1]})"
             raise ValueError("This subset supports max(A) and elementwise max(A, B) only.")
@@ -588,22 +497,12 @@ class PythonGenerator:
             if len(args) not in (1, 2):
                 raise ValueError("MATLAB size supports one input and an optional dimension in this subset.")
             if len(args) == 1:
-                fact = self._operand_facts.get(id(arguments[0]))
-                if fact is not None and fact.kind == "array":
-                    return f"np.shape({args[0]})"
-                if fact is not None and fact.kind in {"scalar", "logical"}:
-                    return "(1, 1)"
                 return f"((1, 1) if np.ndim({args[0]}) == 0 else np.shape({args[0]}))"
             return f"(lambda __pt_dim: (np.shape({args[0]})[int(__pt_dim) - 1] if float(__pt_dim).is_integer() and 0 < int(__pt_dim) <= np.ndim({args[0]}) else (1 if float(__pt_dim).is_integer() and int(__pt_dim) > np.ndim({args[0]}) else (_ for _ in ()).throw(ValueError('MATLAB size dimension must be a positive integer')))))({args[1]})"
         if name == "randn":
             if not args:
                 return "np.random.standard_normal()"
             if len(args) == 1:
-                if isinstance(arguments[0], ReferenceExpression):
-                    ref = arguments[0]
-                    ref_name = ref.base.value if isinstance(ref.base, Name) else ""
-                    if ref_name == "size" and len(ref.arguments) == 1:
-                        return f"np.random.standard_normal(np.shape({self._expr(ref.arguments[0])}))"
                 return f"(lambda __pt_dims: np.random.standard_normal((int(__pt_dims[0]), int(__pt_dims[0]))) if len(__pt_dims) == 1 else np.random.standard_normal(tuple(int(v) for v in __pt_dims))) (np.asarray({args[0]}).ravel() if np.ndim({args[0]}) > 0 else np.asarray([{args[0]}]))"
             return f"np.random.standard_normal(({', '.join(f'int({arg})' for arg in args)}))"
             return f"np.random.standard_normal(({', '.join(args)}))"
@@ -801,13 +700,7 @@ class PythonGenerator:
                     if isinstance(expression.arguments[0], ColonExpression):
                         return f"np.asarray({expression.base.value}).ravel(order='F').reshape(-1, 1)"
                     selected = f"np.asarray({expression.base.value}).ravel(order='F')[{indices[0]}]"
-                    base_fact = self._operand_facts.get(id(expression.base))
-                    if base_fact is not None and base_fact.shape is not None:
-                        if len(base_fact.shape) == 2 and base_fact.shape[0] == 1:
-                            return f"{selected}.reshape(1, -1)"
-                        if len(base_fact.shape) == 2 and base_fact.shape[1] == 1:
-                            return f"{selected}.reshape(-1, 1)"
-                    return selected
+                    return f"({selected}.reshape(1, -1) if np.ndim({selected}) > 0 and np.asarray({expression.base.value}).ndim == 2 and np.asarray({expression.base.value}).shape[0] == 1 else {selected}.reshape(-1, 1) if np.ndim({selected}) > 0 else {selected})"
                 return f"np.asarray({expression.base.value})[({', '.join(indices)},)]"
             name = expression.base.value if isinstance(expression.base, Name) else ""
             target = _FUNCTIONS.get(name)
