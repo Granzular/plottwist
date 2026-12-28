@@ -377,6 +377,23 @@ class SemanticAnalyzer:
                     return None
             return None
 
+        def dimension_value(expression: Expression):
+            value = number(expression)
+            if value is not None:
+                return value
+            if isinstance(expression, MatrixExpression):
+                values = [dimension_value(item) for row in expression.rows for item in row]
+                return tuple(values) if values and all(item is not None for item in values) else None
+            if isinstance(expression, ReferenceExpression) and isinstance(expression.base, Name) and expression.base.value == "size" and len(expression.arguments) == 2:
+                source = facts.get(id(expression.arguments[0]))
+                dimension = number(expression.arguments[1])
+                if source is None:
+                    source = infer(expression.arguments[0])
+                if source.shape is not None and dimension is not None and dimension > 0 and float(dimension).is_integer():
+                    index = int(dimension) - 1
+                    return source.shape[index] if index < len(source.shape) else 1
+            return None
+
         def remember(expression: Expression, kind: str, shape=None):
             fact = OperandFact(expression, kind, shape)
             facts[id(expression)] = fact
@@ -550,8 +567,23 @@ class SemanticAnalyzer:
                 if name in {"sin", "cos", "tan", "abs", "angle", "log10", "unwrap"}:
                     source = arguments[0] if arguments else OperandFact(expression, "unknown")
                     return remember(expression, source.kind, source.shape)
-                if name in {"randn"}:
-                    return remember(expression, "scalar" if not arguments else "array", None)
+                if name == "randn":
+                    if not arguments:
+                        return remember(expression, "scalar", (1, 1))
+                    dimensions = None
+                    if len(arguments) == 1:
+                        requested = dimension_value(expression.arguments[0])
+                        if isinstance(requested, tuple):
+                            dimensions = requested if len(requested) > 1 else (requested[0], requested[0])
+                        elif requested is not None:
+                            dimensions = (requested, requested)
+                    else:
+                        requested = tuple(dimension_value(item) for item in expression.arguments)
+                        if all(item is not None and not isinstance(item, tuple) for item in requested):
+                            dimensions = requested
+                    if dimensions is not None and all(float(item).is_integer() and item > 0 for item in dimensions):
+                        return remember(expression, "array", tuple(int(item) for item in dimensions))
+                    return remember(expression, "array", None)
                 if name in {"transpose", "ctranspose"}:
                     source = arguments[0] if arguments else OperandFact(expression, "unknown")
                     shape = tuple(reversed(source.shape)) if source.shape and len(source.shape) == 2 else source.shape
@@ -620,7 +652,22 @@ class SemanticAnalyzer:
                     source = arguments[0] if arguments else OperandFact(expression, "unknown")
                     return remember(expression, source.kind, source.shape)
                 if name == "randn":
-                    return remember(expression, "scalar" if not arguments else "array", None)
+                    if not arguments:
+                        return remember(expression, "scalar", (1, 1))
+                    dimensions = None
+                    if len(arguments) == 1:
+                        requested = dimension_value(expression.arguments[0])
+                        if isinstance(requested, tuple):
+                            dimensions = requested if len(requested) > 1 else (requested[0], requested[0])
+                        elif requested is not None:
+                            dimensions = (requested, requested)
+                    else:
+                        requested = tuple(dimension_value(item) for item in expression.arguments)
+                        if all(item is not None and not isinstance(item, tuple) for item in requested):
+                            dimensions = requested
+                    if dimensions is not None and all(float(item).is_integer() and item > 0 for item in dimensions):
+                        return remember(expression, "array", tuple(int(item) for item in dimensions))
+                    return remember(expression, "array", None)
                 if name in {"transpose", "ctranspose"}:
                     source = arguments[0] if arguments else OperandFact(expression, "unknown")
                     shape = tuple(reversed(source.shape)) if source.shape and len(source.shape) == 2 else source.shape
@@ -660,12 +707,35 @@ class SemanticAnalyzer:
                 elif isinstance(statement, ExpressionStatement):
                     infer(statement.expression)
                 elif isinstance(statement, IfStatement):
+                    incoming = environment.copy()
+                    branch_environments = []
                     for branch in statement.branches:
+                        environment.clear()
+                        environment.update(incoming)
                         infer(branch.condition)
                         visit(branch.body)
-                    visit(statement.else_body)
-                    for name in self._symbols:
-                        environment[name] = OperandFact(Name(name), "unknown", None)
+                        branch_environments.append(environment.copy())
+                    if statement.else_body:
+                        environment.clear()
+                        environment.update(incoming)
+                        visit(statement.else_body)
+                        branch_environments.append(environment.copy())
+                    else:
+                        branch_environments.append(incoming)
+                    common_names = set(branch_environments[0])
+                    for branch_environment in branch_environments[1:]:
+                        common_names.intersection_update(branch_environment)
+                    merged = {}
+                    for name in common_names:
+                        candidate = branch_environments[0][name]
+                        if all(
+                            branch_environment[name].kind == candidate.kind
+                            and branch_environment[name].shape == candidate.shape
+                            for branch_environment in branch_environments[1:]
+                        ):
+                            merged[name] = OperandFact(Name(name), candidate.kind, candidate.shape)
+                    environment.clear()
+                    environment.update(merged)
                 elif isinstance(statement, ForStatement):
                     infer(statement.iterable)
                     environment[statement.variable.value] = OperandFact(statement.variable, "scalar", (1, 1))
