@@ -264,10 +264,18 @@ class PythonGenerator:
         raw = self._index_raw(expression, base, position, count)
         array = f"np.asarray({raw})"
         if count == 1:
-            logical = f"{array}.ravel(order='F')"
-        else:
-            logical = array
-        return f"(lambda __pt_i: __pt_i if __pt_i.dtype == bool else (np.asarray(__pt_i, dtype=int) - 1 if np.all(np.equal(__pt_i, np.floor(__pt_i))) else (_ for _ in ()).throw(IndexError('MATLAB indices must be integers'))))({logical})"
+            return (
+                f"(lambda __pt_i: (__pt_i.ravel(order='F') if __pt_i.dtype == bool else "
+                f"(int(__pt_i) - 1 if __pt_i.ndim == 0 and float(__pt_i).is_integer() else "
+                f"(np.asarray(__pt_i, dtype=int).ravel(order='F') - 1 if np.all(np.equal(__pt_i, np.floor(__pt_i))) "
+                f"else (_ for _ in ()).throw(IndexError('MATLAB indices must be integers'))))))({array})"
+            )
+        return (
+            f"(lambda __pt_i: (__pt_i if __pt_i.dtype == bool else "
+            f"(int(__pt_i) - 1 if __pt_i.ndim == 0 and float(__pt_i).is_integer() else "
+            f"(np.asarray(__pt_i, dtype=int) - 1 if np.all(np.equal(__pt_i, np.floor(__pt_i))) "
+            f"else (_ for _ in ()).throw(IndexError('MATLAB indices must be integers'))))))({array})"
+        )
 
     def _function_call(self, name: str, arguments: tuple[Expression, ...]) -> str:
         args = [self._expr(arg) for arg in arguments]
