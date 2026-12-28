@@ -20,7 +20,7 @@ MATLAB source
 
 Direct mappings and semantic lowering are rule categories in the same semantic/code-generation layer. They are not separate transpilers.
 
-The generated program uses native Python, NumPy, SciPy and Matplotlib. It does not import `core.transpiler`, `matlab_compat.py`, or copied `_pt_compat_*` helper definitions. The old compatibility module remains in the repository for legacy internal callers and historical tests; the current generator does not use it.
+The generated program uses native Python, NumPy, SciPy and Matplotlib. It does not import `core.transpiler`, `matlab_compat.py`, or copied `_pt_compat_*` helper definitions. The old compatibility module remains in the repository for legacy internal callers and historical tests; the current generator does not use it. Final Python is parsed into an AST and passed through a conservative optimizer that folds numeric constants and removes safe identity operations before standalone source is emitted.
 
 ## Direct function candidates
 
@@ -49,12 +49,13 @@ The following 13 operations are lowered as semantic rules rather than runtime co
 ## Semantic contracts
 
 - MATLAB `*` dispatches to scalar multiplication or matrix multiplication; `.*` remains element-wise.
-- Scalar result kinds are propagated through arithmetic expressions, scalar array indexing, `length`, `size(A, dim)`, scalar `nextpow2`, and scalar-preserving numeric functions. This prevents later matrix-division lowering from treating a known scalar result as a matrix and emitting an invalid linear solve.
+- Semantic analysis now records an `OperandFact` for each analyzed expression: a bounded value category and any statically known MATLAB dimensions. The generator consumes these facts rather than maintaining its own competing scalar/array classifier. Facts are propagated through assignments, arithmetic, indexing, ranges, and supported scalar/array-preserving functions. Branch- and loop-dependent values are conservatively marked unknown.
+- Matrix-specific operators and `mtimes`/`mrdivide`/`mldivide`/`mpower` calls fail during semantic analysis when scalar/array meaning cannot be established statically. No runtime scalar-versus-matrix dispatch is emitted.
 - MATLAB `^` and `mpower(A, B)` use the same compile-time base classification: known scalar bases use Python `**`, known matrix bases use `np.linalg.matrix_power`; `.^` remains element-wise. No runtime `np.ndim` dispatch is emitted for these statically classified forms.
 - `'` is conjugate transpose; `.'` is nonconjugate transpose.
-- Matrix division uses NumPy least-squares operations for the general matrix case, with scalar cases handled separately. Singular and ill-conditioned systems remain subject to NumPy's numerical behaviour.
-- Colon ranges include the endpoint when it is reached within floating-point tolerance.
-- Linear indexing uses Fortran/column-major order. Numeric subscripts are translated from 1-based to 0-based indices; generated code checks numeric bounds and logical-mask dimensions.
+- Matrix division uses `numpy.linalg.lstsq` for general rectangular or square systems, including the conjugate-transpose formulation for right division. Scalar division cases use element-wise scaling or the Moore-Penrose pseudoinverse as appropriate. Rank-deficient systems follow NumPy's least-squares/pseudoinverse behaviour; exact numerical equivalence for ill-conditioned systems is not guaranteed.
+- Colon ranges preserve MATLAB row-vector orientation. Constant ranges are folded during generation; dynamic ranges calculate an inclusive element count from the operands instead of relying on a fixed epsilon added to the endpoint. A zero step is rejected at execution.
+- Linear indexing uses Fortran/column-major order. Numeric subscripts are translated from 1-based to 0-based indices; generated code rejects fractional indices and checks numeric bounds and logical-mask dimensions. Contextual `end` is resolved against the indexed array and subscript position. Basic indexed assignment is supported; indexed growth and complete N-D shape rules are not.
 - `filter`, `fft`, `ifft`, `all`, and one-input `max` explicitly select MATLAB's first nonsingleton dimension when no dimension is supplied. Scalar FFT/IFFT and scalar zero-state filtering are handled without passing 0-D values to SciPy/NumPy routines.
 - `all(A, dim)` returns the logical input unchanged when `dim` exceeds the represented rank; a nonpositive or nonintegral dimension is rejected. One-dimensional reductions are normalized to MATLAB's 1-by-1 result shape.
 - `nextpow2` is elementwise and handles scalar and array inputs. `randn(n)` and `randn([n])` both produce square arrays; a multi-element size vector produces the requested dimensions.
@@ -74,8 +75,8 @@ This is not a general MATLAB compiler. The following remain outside the verified
 - Nonzero filter initial conditions and arbitrary filter dimensions.
 - Every `freqz` and `impz` calling convention, nonzero filter initial conditions, arbitrary filter dimensions, and all possible Butterworth options. Only the documented bounded signatures are accepted; extra or unsupported arguments fail closed.
 - Full MATLAB graphics state, handles, axes semantics, property names, and every `plot`/`stem` option. `xline` name-value properties and advanced `xlim` modes remain unsupported.
-- Full `fprintf` format cycling and all array/file-output forms.
-- Full MATLAB string-array conversion.
+- `fprintf` supports bounded scalar formatting through `sys.stdout.write` and returns the number of written characters. Full MATLAB format cycling, array cycling, file identifiers, and all file-output forms remain unsupported.
+- `string` supports scalar conversion and basic logical/numeric string arrays. Full MATLAB string-array missing-value, categorical, and formatting semantics remain unsupported.
 - Exact MATLAB random-number sequences.
 - Exact numerical equivalence for singular or ill-conditioned matrix-division cases.
 - Runtime-dependent operand classification. When a base cannot be classified statically, the bounded lowering currently selects the matrix-power path; runtime scalar/matrix dispatch is intentionally not generated.
@@ -97,7 +98,7 @@ A passing fixture establishes behaviour only for the exercised input forms. It d
 
 ## Future directions
 
-1. Expand executable reference fixtures for N-D indexing, matrix-division edge cases, `fprintf` format cycling, and additional DSP calling conventions.
+1. Expand executable reference fixtures for N-D indexing, indexed growth, complex/rank-deficient matrix division, and `fprintf` format cycling.
 2. Extend graphics property translation only when backed by explicit MATLAB-to-Matplotlib behaviour tests.
 3. Extend compile-time facts only where they can be established safely from the supported script subset.
 4. Improve source-location propagation through generated statements and diagnostics.
