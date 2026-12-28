@@ -214,5 +214,84 @@ close('all');
 
 
 
+def extended_function_contracts() -> None:
+    source = """
+A = [1 2; 3 4];
+v = [1 2 3];
+dim_beyond = size(A, 3);
+largest = length(A);
+row_maximum = max(v);
+row_all = all(v);
+matrix_all_beyond = all(A, 3);
+powers = nextpow2([0 1 2 4 9]);
+scalar_fft = fft(5);
+scalar_filter = filter([2], [4], 3);
+randn_vector = randn([3]);
+randn_matrix = randn([2 3]);
+randn_square = randn(2);
+[ba, aa] = butter(2, 100, 'low', 's');
+[response, frequencies] = freqz([1 1], [1 -0.5], 16, 1000);
+[zeros_out, poles_out, gain_out] = tf2zp([1 1], [1 -0.5]);
+[impulse, samples] = impz([1], [1 -0.5], 8);
+[bd, ad] = bilinear([1 1], [1 2 1], 1000);
+rng(42, 'twister');
+plot(v);
+stem(v);
+xline(1, 'r--', 'cutoff');
+xlim('tight');
+grid('off');
+"""
+    code, _ = compile_source(source)
+    namespace = {}
+    exec(compile(code, "<extended-native-function-contracts>", "exec"), namespace)
+
+    assert namespace["dim_beyond"] == 1
+    assert namespace["largest"] == 2
+    assert np.array_equal(namespace["row_maximum"], [[3]])
+    assert np.asarray(namespace["row_all"]).shape == (1, 1)
+    assert bool(np.asarray(namespace["row_all"]).item())
+    assert np.array_equal(namespace["matrix_all_beyond"], np.asarray([[True, True], [True, True]]))
+    assert np.array_equal(namespace["powers"], [[0, 0, 1, 2, 4]])
+    assert namespace["scalar_fft"] == 5
+    assert namespace["scalar_filter"] == 1.5
+    assert namespace["randn_vector"].shape == (3, 3)
+    assert namespace["randn_matrix"].shape == (2, 3)
+    assert namespace["randn_square"].shape == (2, 2)
+    assert namespace["impulse"].shape == (8, 1)
+    assert namespace["samples"].shape == (8, 1)
+    assert namespace["response"].shape == (16, 1)
+    assert namespace["frequencies"].shape == (16, 1)
+    assert np.isfinite(namespace["ba"]).all() and np.isfinite(namespace["aa"]).all()
+    assert np.isfinite(namespace["bd"]).all() and np.isfinite(namespace["ad"]).all()
+    assert np.isfinite(namespace["zeros_out"]).all()
+    assert np.isfinite(namespace["poles_out"]).all()
+    assert np.asarray(namespace["gain_out"]).shape == (1, 1)
+    assert "plt.axvline" in code and "cutoff" in code
+    assert "np.random.seed(42)" in code
+    assert code.count("signal.freqz(") == 1
+    assert code.count("signal.tf2zpk(") == 1
+    assert code.count("signal.bilinear(") == 1
+
+    # Unsupported argument forms must fail during translation, not fall
+    # through to a superficially plausible but semantically wrong library call.
+    for unsupported in (
+        "x = [1 2]; y = filter([1], [1], x, 0);",
+        "x = [1 2]; [h, w] = freqz([1], [1], 8, 1000, 'whole');",
+        "[b, a] = bilinear([1], [1], 1000, 2);",
+        "x = nextpow2([1 2], 3);",
+    ):
+        tree, _ = assert_parses(unsupported, "unsupported_function_form.m")
+        script = MissHitAdapter().adapt(tree, "unsupported_function_form.m")
+        from core.transpiler.semantic import analyze_script
+        result = generate_python(analyze_script(script))
+        assert not result.success, unsupported
+
+    print("PASS: array/reduction dimensions, vector nextpow2 and MATLAB scalar DSP cases")
+    print("PASS: randn dimension-vector semantics and single-evaluation DSP tuple results")
+    print("PASS: Butterworth analog flag, pole-zero, impulse, bilinear and graphics forms")
+    print("PASS: unsupported function argument forms fail closed")
+
+
 if __name__ == "__main__":
     main()
+    extended_function_contracts()
