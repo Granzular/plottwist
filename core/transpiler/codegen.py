@@ -315,7 +315,9 @@ class PythonGenerator:
             fact = self._operand_facts.get(id(arguments[0]))
             n_arg = f", n=int({args[1]})" if len(args) > 1 else ""
             if fact is not None and fact.kind == "scalar":
-                return f"np.asarray({args[0]})"
+                if len(args) == 1:
+                    return f"np.asarray({args[0]})"
+                return f"np.fft.{name}(np.asarray({args[0]}).reshape(1, 1), n=int({args[1]}), axis=1)"
             if known_axis is not None:
                 return f"np.fft.{name}({args[0]}{n_arg}, axis={known_axis})"
             axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
@@ -327,7 +329,9 @@ class PythonGenerator:
             option = args[2] if len(args) > 2 else "'low'"
             option_value = self._literal_string(arguments[2]).lower() if len(args) > 2 and self._literal_string(arguments[2]) is not None else None
             analog_value = self._literal_string(arguments[3]).lower() if len(args) > 3 and self._literal_string(arguments[3]) is not None else None
-            if len(args) == 4 and analog_value != "s":
+            if len(args) == 4 and analog_value is not None and analog_value != "s":
+                raise ValueError("Only the MATLAB 's' analog flag is supported as butter's fourth argument.")
+            if len(args) == 4 and analog_value is None and self._literal_string(arguments[3]) is not None:
                 raise ValueError("Only the MATLAB 's' analog flag is supported as butter's fourth argument.")
             if option_value is not None:
                 if option_value == "s" and len(args) == 3:
@@ -340,7 +344,12 @@ class PythonGenerator:
                     analog = "True" if len(args) == 4 else "False"
                 btype = repr(btype_value)
             else:
-                analog = f"(str({option}).lower() == 's')" if len(args) == 3 else (f"(str({args[3]}).lower() == 's')" if len(args) == 4 else "False")
+                analog = (
+                    "True" if analog_value == "s"
+                    else (f"(str({option}).lower() == 's')" if len(args) == 3
+                          else f"(str({args[3]}).lower() == 's')" if len(args) == 4
+                          else "False")
+                )
                 btype = f"('lowpass' if str({option}).lower() in ('low', 'lowpass', 's') else 'highpass' if str({option}).lower() in ('high', 'highpass') else 'bandpass' if str({option}).lower() == 'bandpass' else 'bandstop' if str({option}).lower() in ('stop', 'bandstop') else (_ for _ in ()).throw(ValueError('Unsupported MATLAB butter response type')))"
             call = f"signal.butter(int({order}), np.asarray({cutoff}).squeeze(), btype={btype}, analog={analog}, output='ba')"
             return f"(lambda __pt_ba: (np.asarray(__pt_ba[0]).reshape(1, -1), np.asarray(__pt_ba[1]).reshape(1, -1)))({call})"
@@ -536,9 +545,17 @@ class PythonGenerator:
                 axis = str(int(dimension) - 1) if dimension is not None and dimension > 0 and float(dimension).is_integer() else f"(int({args[1]}) - 1)"
             else:
                 axis = str(known_axis) if known_axis is not None else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            source_fact = self._operand_facts.get(id(arguments[0]))
+            if source_fact is not None and source_fact.kind == "scalar":
+                if len(args) == 1:
+                    return f"np.asarray({args[0]}, dtype=bool).reshape(1, 1)"
+                dimension = self._constant_number(arguments[1]) if len(args) > 1 else None
+                if dimension is not None and (not float(dimension).is_integer() or dimension <= 0):
+                    raise ValueError("MATLAB all dimension must be a positive integer.")
+                if dimension is not None:
+                    return f"np.asarray({args[0]}, dtype=bool).reshape(1, 1)"
             if len(args) > 1:
                 dimension = self._constant_number(arguments[1])
-                source_fact = self._operand_facts.get(id(arguments[0]))
                 if dimension is not None:
                     if not float(dimension).is_integer() or dimension <= 0:
                         raise ValueError("MATLAB all dimension must be a positive integer.")
@@ -548,12 +565,16 @@ class PythonGenerator:
                         axis = int(dimension) - 1
                         return f"np.all({args[0]}, axis={axis}, keepdims=True)"
                 return f"(lambda __pt_dim: (np.asarray({args[0]}, dtype=bool) if int(__pt_dim) > np.ndim({args[0]}) else (np.all({args[0]}, axis=int(__pt_dim) - 1, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis=int(__pt_dim) - 1, keepdims=True))) if float(__pt_dim).is_integer() and int(__pt_dim) > 0 else (_ for _ in ()).throw(ValueError('MATLAB all dimension must be a positive integer')))({args[1]})"
+            if source_fact is not None and source_fact.shape is not None and len(source_fact.shape) == 2:
+                return f"np.all({args[0]}, axis={axis}, keepdims=True)"
             return f"(np.all({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis={axis}, keepdims=True))"
         if name == "max":
             if len(args) == 1:
                 known_axis = self._known_axis(arguments[0])
                 axis = str(known_axis) if known_axis is not None else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
                 fact = self._operand_facts.get(id(arguments[0]))
+                if fact is not None and fact.kind == "scalar":
+                    return f"np.asarray({args[0]}).reshape(1, 1)"
                 if fact is not None and fact.shape is not None and len(fact.shape) == 2:
                     return f"np.max({args[0]}, axis={axis}, keepdims=True)"
                 return f"(np.max({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.max({args[0]}, axis={axis}, keepdims=True))"
