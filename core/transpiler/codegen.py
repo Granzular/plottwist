@@ -324,9 +324,19 @@ class PythonGenerator:
         if name == "unwrap" and args:
             axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             return f"np.unwrap({args[0]}, axis={axis})"
-        if name == "grid" and args:
-            enabled = f"(str({args[0]}).lower() not in ('off', 'false', '0'))"
-            return f"plt.grid({enabled})"
+        if name == "grid":
+            if len(args) > 1:
+                raise ValueError("Only the zero-argument and single-state MATLAB grid forms are supported.")
+            if args:
+                enabled = f"(str({args[0]}).lower() not in ('off', 'false', '0'))"
+                return f"plt.grid({enabled})"
+            return "plt.grid()"
+        if name == "subplot":
+            if len(args) != 3:
+                raise ValueError("Only subplot(m, n, p) is supported.")
+            return f"plt.subplot({joined})"
+        if name in {"plot", "stem"} and not args:
+            raise ValueError(f"MATLAB {name} requires at least one input.")
         if name in {"plot", "stem"} and len(args) == 1:
             return f"plt.{name}(np.asarray({args[0]}).squeeze())"
         if name in {"plot", "stem"} and len(args) >= 2:
@@ -342,7 +352,9 @@ class PythonGenerator:
             ) + "}"
             style_arg = f", {style}" if style is not None else ""
             return f"plt.{name}(np.asarray({args[0]}).squeeze(), np.asarray({args[1]}).squeeze(){style_arg}, **{kwargs})"
-        if name == "xline" and args:
+        if name == "xline":
+            if not args:
+                raise ValueError("MATLAB xline requires an x-coordinate.")
             if len(args) > 3:
                 raise ValueError("Only xline(x), xline(x, LineSpec), and xline(x, LineSpec, Label) are supported.")
             style = args[1].strip("'\\\"") if len(args) >= 2 else ""
@@ -370,14 +382,14 @@ class PythonGenerator:
             circle = "np.linspace(0, 2 * np.pi, 512)"
             roots = f"signal.tf2zpk(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel())"
             return f"(lambda __pt_roots: (plt.plot(np.cos({circle}), np.sin({circle}), 'k--', linewidth=0.8), plt.plot(__pt_roots[0].real, __pt_roots[0].imag, 'ob', markerfacecolor='none'), plt.plot(__pt_roots[1].real, __pt_roots[1].imag, 'xr'), plt.axhline(0, color='black', linewidth=0.5), plt.axvline(0, color='black', linewidth=0.5), plt.gca().set_aspect('equal', adjustable='box'), plt.xlabel('Real'), plt.ylabel('Imaginary'), plt.gca()))({roots})"
-        if name == "length" and args:
+        if name == "length":
             if len(args) != 1:
                 raise ValueError("MATLAB length accepts exactly one input.")
             return f"(max(np.shape({args[0]})) if np.ndim({args[0]}) else 1)"
-        if name == "nextpow2" and args:
+        if name == "nextpow2":
             if len(args) != 1:
                 raise ValueError("MATLAB nextpow2 accepts exactly one input.")
-            return f"(lambda __pt_value: np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.abs(__pt_value)))).item() if np.ndim(__pt_value) == 0 else np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.abs(__pt_value))))) (np.asarray({args[0]}))"
+            return f"(lambda __pt_value: np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.abs(__pt_value)))).item() if np.ndim(__pt_value) == 0 else np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.abs(__pt_value))))) (np.asarray({args[0]}))
         if name == "ctranspose":
             if len(args) != 1:
                 raise ValueError("MATLAB ctranspose accepts exactly one input.")
