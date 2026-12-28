@@ -50,8 +50,9 @@ scalar_left = 2 \\ A;
     assert np.allclose(namespace["scalar_right"], namespace["A"] / 2)
     assert np.allclose(namespace["scalar_left"], namespace["A"] / 2)
 
-    # These checks target the original failure: semantic dispatch must not
-    # be expanded into runtime ndim conditionals in generated expressions.
+    # MATLAB operation names must be eliminated before Python is emitted.
+    assert "mrdivide" not in code
+    assert "mldivide" not in code
     assert "np.ndim(" not in code
     assert "np.matmul(" not in code
     assert "np.linalg.lstsq(" in code
@@ -61,7 +62,7 @@ scalar_left = 2 \\ A;
     print("PASS: compile-time scalar/matrix operation selection")
     print("PASS: mtimes, mpower, mrdivide, and mldivide numerical semantics")
     print("PASS: compile-time colon evaluation and MATLAB row-vector shape")
-    print("PASS: generated expressions contain no runtime ndim dispatch")
+    print("PASS: generated Python contains no MATLAB division function names")
 
 
 if __name__ == "__main__":
