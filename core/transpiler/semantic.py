@@ -391,6 +391,8 @@ class SemanticAnalyzer:
                     return remember(expression, "string", (1, 1))
                 return remember(expression, "unknown", None)
             if isinstance(expression, Name):
+                if expression.value == "pi":
+                    return remember(expression, "scalar", (1, 1))
                 if expression.value in {"true", "false"}:
                     return remember(expression, "logical", (1, 1))
                 if expression.value == "end":
