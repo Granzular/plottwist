@@ -417,7 +417,29 @@ reduced = (folded + 0) * 1;
     print("PASS: generated Python AST structural simplification and index validation")
 
 
+
+def compile_time_dsp_lowering() -> None:
+    source = """
+t = 0:0.25:1;
+x = sin(t);
+transformed = fft(x);
+filtered = filter([1], [1], x);
+[ba, aa] = butter(2, 0.2, 'low');
+"""
+    code, _ = compile_source(source)
+    assert "np.fft.fft(x, axis=1)" in code
+    assert "signal.lfilter(np.asarray" in code and ", axis=1)" in code
+    assert "np.ndim(x)" not in code
+    assert "next((i for i, n in enumerate(np.shape(x))" not in code
+    assert "btype='lowpass'" in code
+    assert "analog=False" in code
+    assert "str('low').lower()" not in code
+    assert "if str(" not in code
+    print("PASS: statically known FFT/filter axes and Butterworth options are lowered at compile time")
+
+
 if __name__ == "__main__":
     main()
     extended_function_contracts()
     semantic_lowering_requirements()
+    compile_time_dsp_lowering()
