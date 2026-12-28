@@ -369,11 +369,14 @@ class PythonGenerator:
             if len(args) > 3:
                 raise ValueError("Only xline(x), xline(x, LineSpec), and xline(x, LineSpec, Label) are supported.")
             style = args[1].strip("'\\\"") if len(args) >= 2 else ""
-            linestyle = "--" if "--" in style else "-." if "-." in style else ":" if ":" in style else "-"
-            color = next((value for value in "bgrcmykw" if value in style), "C0")
+            valid_styles = {"-", "--", "-.", ":", "b", "g", "r", "c", "m", "y", "k", "w", "b-", "g-", "r-", "c-", "m-", "y-", "k-", "w-", "b--", "g--", "r--", "c--", "m--", "y--", "k--", "w--", "--b", "--g", "--r", "--c", "--m", "--y", "--k", "--w", "-.b", "-.g", "-.r", "-.c", "-.m", "-.y", "-.k", "-.w", ":b", ":g", ":r", ":c", ":m", ":y", ":k", ":w"}
+            label = args[2] if len(args) == 3 else (args[1] if len(args) == 2 and style not in valid_styles else None)
+            line_style = style if style in valid_styles else ""
+            linestyle = "--" if "--" in line_style else "-." if "-." in line_style else ":" if ":" in line_style else "-"
+            color = next((value for value in "bgrcmykw" if value in line_style), "C0")
             line = f"plt.axvline(float({args[0]}), linestyle={linestyle!r}, color={color!r})"
-            if len(args) == 3:
-                return f"({line}, plt.text(float({args[0]}), plt.ylim()[1], str({args[2]}), rotation=90, va='top', ha='right'))"
+            if label is not None:
+                return f"({line}, plt.text(float({args[0]}), plt.ylim()[1], str({label}), rotation=90, va='top', ha='right'))"
             return line
         if name == "xlim" and args:
             if len(args) != 1:
