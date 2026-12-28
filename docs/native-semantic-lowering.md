@@ -59,7 +59,7 @@ The following 13 operations are lowered as semantic rules rather than runtime co
 - `all(A, dim)` returns the logical input unchanged when `dim` exceeds the represented rank; a nonpositive or nonintegral dimension is rejected. One-dimensional reductions are normalized to MATLAB's 1-by-1 result shape.
 - `nextpow2` is elementwise and handles scalar and array inputs. `randn(n)` and `randn([n])` both produce square arrays; a multi-element size vector produces the requested dimensions.
 - `butter` supports the analog `'s'` flag in either the three-argument low-pass form or the fourth argument after a response type. Unsupported response types and argument forms fail during translation.
-- `freqz`, `tf2zp`, and `bilinear` evaluate each SciPy operation once before adapting the returned tuple. `impz` returns column vectors for both the impulse response and sample indices.
+- `freqz`, `tf2zp`, and `bilinear` evaluate each SciPy operation once before adapting the returned tuple. `impz` returns the impulse response as a column vector and the sample-index vector as a row, matching the established Benchmark 4 shape contract.
 - Single-input `plot` and `stem` normalize row/column vectors before passing them to Matplotlib. `xline` preserves line style, color, and visible labels; `xlim('auto')` and `xlim('tight')` are translated explicitly.
 - `freqz`, `tf2zp`, `impz`, `bilinear`, and `butter` adapt SciPy's argument and return conventions to the bounded MATLAB forms.
 - `rng` and `randn` provide deterministic replay for the same seed and call sequence within the Plottwist runtime. Exact sample-for-sample identity with MATLAB's internal random stream is not a compatibility requirement.
