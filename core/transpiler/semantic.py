@@ -483,8 +483,10 @@ class SemanticAnalyzer:
                 if name in {"length", "fprintf"}:
                     return remember(expression, "scalar", (1, 1))
                 if name == "size":
+                    base_shape = arguments[0].shape if arguments else None
                     return remember(expression, "array" if len(arguments) == 1 else "scalar",
-                                    (1, None) if len(arguments) == 1 else (1, 1))
+                                    (1, len(base_shape)) if len(arguments) == 1 and base_shape else
+                                    ((1, None) if len(arguments) == 1 else (1, 1)))
                 if name == "string":
                     source = arguments[0] if arguments else OperandFact(expression, "unknown")
                     return remember(expression, "string_array" if source.kind == "array" else "string",
@@ -503,7 +505,25 @@ class SemanticAnalyzer:
                                     (1, 1) if base.kind == "scalar" else None)
                 if name in {"mrdivide", "mldivide", "mtimes"}:
                     kind = "scalar" if len(arguments) == 2 and all(item.kind == "scalar" for item in arguments) else "array"
-                    return remember(expression, kind, (1, 1) if kind == "scalar" else None)
+                    shape = (1, 1) if kind == "scalar" else None
+                    if len(arguments) == 2 and kind == "array":
+                        left, right = arguments
+                        if name == "mtimes":
+                            if left.kind == "array" and right.kind == "scalar": shape = left.shape
+                            elif left.kind == "scalar" and right.kind == "array": shape = right.shape
+                            elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2 and left.shape[1] == right.shape[0]:
+                                shape = (left.shape[0], right.shape[1])
+                        elif name == "mrdivide":
+                            if right.kind == "scalar": shape = left.shape
+                            elif left.kind == "scalar" and right.shape and len(right.shape) == 2: shape = (right.shape[1], right.shape[0])
+                            elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2 and left.shape[1] == right.shape[1]:
+                                shape = (left.shape[0], right.shape[0])
+                        else:
+                            if left.kind == "scalar": shape = right.shape
+                            elif right.kind == "scalar" and left.shape and len(left.shape) == 2: shape = (left.shape[1], left.shape[0])
+                            elif left.shape and right.shape and len(left.shape) == len(right.shape) == 2 and left.shape[0] == right.shape[0]:
+                                shape = (left.shape[1], right.shape[1])
+                    return remember(expression, kind, shape)
                 if name in {"sin", "cos", "tan", "abs", "angle", "log10", "unwrap", "max", "all"}:
                     source = arguments[0] if arguments else OperandFact(expression, "unknown")
                     if name == "max" and len(arguments) == 2:
