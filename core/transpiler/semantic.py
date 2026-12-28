@@ -383,6 +383,12 @@ class SemanticAnalyzer:
             return fact
 
         def infer(expression: Expression) -> OperandFact:
+            # Constant evaluation must not skip facts for nested IR operands.
+            if isinstance(expression, BinaryExpression):
+                infer(expression.left)
+                infer(expression.right)
+            elif isinstance(expression, UnaryExpression):
+                infer(expression.operand)
             constant = number(expression)
             if constant is not None:
                 return remember(expression, "scalar", (1, 1))
