@@ -54,8 +54,8 @@ scalar_left = 2 \\ A;
     # be expanded into runtime ndim conditionals in generated expressions.
     assert "np.ndim(" not in code
     assert "np.matmul(" not in code
-    assert "np.linalg.lstsq(" not in code
-    assert "np.linalg.solve(" in code
+    assert "np.linalg.lstsq(" in code
+    assert "np.linalg.solve(" not in code
     assert "_mt." not in code and "_pt_compat_" not in code
 
     print("PASS: compile-time scalar/matrix operation selection")
