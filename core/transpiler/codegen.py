@@ -274,7 +274,7 @@ class PythonGenerator:
                 raise ValueError(f"MATLAB {name} supports one input and an optional transform length in this subset.")
             axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             n_arg = f", n=int({args[1]})" if len(args) > 1 else ""
-            return f"np.fft.{name}({args[0]}{n_arg}, axis={axis})"
+            return f"(np.asarray({args[0]}) if np.ndim({args[0]}) == 0 else np.fft.{name}({args[0]}{n_arg}, axis={axis}))"
         if name == "butter":
             if not 2 <= len(args) <= 4:
                 raise ValueError("MATLAB butter supports order, cutoff, optional response type, and optional 's' analog flag in this subset.")
@@ -290,7 +290,7 @@ class PythonGenerator:
             if len(args) != 3:
                 raise ValueError("Only zero-state MATLAB filter(b, a, x) is supported; initial conditions and dimension arguments are not.")
             axis = f"next((i for i, n in enumerate(np.shape({args[2]})) if n != 1), 0)"
-            return f"signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={axis})"
+            return f"(np.asarray({args[2]}) * np.asarray({args[0]}).ravel()[0] / np.asarray({args[1]}).ravel()[0] if np.ndim({args[2]}) == 0 else signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={axis}))"
         if name == "freqz":
             if not 2 <= len(args) <= 4:
                 raise ValueError("MATLAB freqz supports b, a, optional point count, and optional sample rate in this subset.")
@@ -348,8 +348,10 @@ class PythonGenerator:
             style = args[1].strip("'\\\"") if len(args) >= 2 else ""
             linestyle = "--" if "--" in style else "-." if "-." in style else ":" if ":" in style else "-"
             color = next((value for value in "bgrcmykw" if value in style), "C0")
-            label = f", label=str({args[2]})" if len(args) == 3 else ""
-            return f"plt.axvline(float({args[0]}), linestyle={linestyle!r}, color={color!r}{label})"
+            line = f"plt.axvline(float({args[0]}), linestyle={linestyle!r}, color={color!r})"
+            if len(args) == 3:
+                return f"({line}, plt.text(float({args[0]}), plt.ylim()[1], str({args[2]}), rotation=90, va='top', ha='right'))"
+            return line
         if name == "xlim" and args:
             if len(args) != 1:
                 raise ValueError("Only xlim([xmin, xmax]) and xlim('auto'|'tight') are supported.")
@@ -402,7 +404,7 @@ class PythonGenerator:
                 raise ValueError("MATLAB all supports an input and optional dimension in this subset.")
             axis = f"(int({args[1]}) - 1)" if len(args) > 1 else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
             if len(args) > 1:
-                return f"(np.asarray({args[0]}, dtype=bool) if int({args[1]}) > np.ndim({args[0]}) else (np.all({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis={axis}, keepdims=True)))"
+                return f"((np.asarray({args[0]}, dtype=bool) if int({args[1]}) > np.ndim({args[0]}) else (np.all({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis={axis}, keepdims=True))) if int({args[1]}) > 0 else (_ for _ in ()).throw(ValueError('MATLAB all dimension must be a positive integer')))"
             return f"(np.all({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis={axis}, keepdims=True))"
         if name == "max":
             if len(args) == 1:
