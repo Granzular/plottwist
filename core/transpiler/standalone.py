@@ -325,12 +325,6 @@ def make_standalone(source: str, *, compat_source: str | None = None) -> str:
 
     body = ast.unparse(tree)
     sections = ["import numpy as np", "from scipy import signal"]
-    if any(
-        isinstance(node, ast.Attribute) and node.attr == "stdout"
-        and isinstance(node.value, ast.Name) and node.value.id == "sys"
-        for node in ast.walk(tree)
-    ):
-        sections.append("import sys")
     if transformer.needs_pyplot:
         sections.append("import matplotlib.pyplot as plt")
     if helper_nodes:
