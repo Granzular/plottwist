@@ -337,6 +337,7 @@ A = [1 0; 0 1; 1 1];
 B = [1 2; 2 1; 3 3];
 left = A \\ B;
 left_call = mldivide(A, B);
+product = A * [1; 2];
 R = [1 2 3; 2 1 4];
 S = [1 0 1; 0 1 1; 1 1 2; 2 1 3];
 right = R / S;
@@ -373,6 +374,7 @@ reduced = (folded + 0) * 1;
     )[0].T
     assert np.allclose(namespace["left"], expected_left)
     assert np.allclose(namespace["left_call"], expected_left)
+    assert np.allclose(namespace["product"], np.array([[1], [2], [3]]))
     assert np.allclose(namespace["right"], expected_right)
     assert np.allclose(namespace["right_call"], expected_right)
     assert np.allclose(namespace["scaled"], np.array([[1, 0], [0, 1], [1, 1]]) / 3)
@@ -384,6 +386,9 @@ reduced = (folded + 0) * 1;
     assert namespace["folded"] == 5 and namespace["reduced"] == 5
     assert any(fact.kind == "scalar" and fact.shape == (1, 1) for fact in analysis.operand_facts)
     assert any(fact.kind == "array" and fact.shape == (3, 2) for fact in analysis.operand_facts)
+    assert any(getattr(fact.expression, "operator", None) == "*" and fact.shape == (3, 1) for fact in analysis.operand_facts)
+    assert any(getattr(fact.expression, "operator", None) == "\\\\" and fact.shape == (2, 2) for fact in analysis.operand_facts)
+    assert any(getattr(fact.expression, "operator", None) == "/" and fact.shape == (2, 4) for fact in analysis.operand_facts)
     assert "np.linalg.solve(" not in code
     assert "np.linalg.lstsq(" in code
     assert "sys.stdout.write(" in code
