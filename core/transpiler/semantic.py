@@ -329,6 +329,8 @@ class SemanticAnalyzer:
         self._symbols = _assigned_symbols(script)
         for expression in _statement_expressions(script.statements):
             self._analyze_expression(expression)
+        operand_facts = self._collect_operand_facts(script)
+        self._validate_static_operand_requirements(script, operand_facts)
         return SemanticAnalysis(
             script=script,
             symbols=self._symbols,
@@ -336,7 +338,7 @@ class SemanticAnalyzer:
             operators=tuple(self._operators),
             ranges=tuple(self._ranges),
             indexes=tuple(self._indexes),
-            operand_facts=self._collect_operand_facts(script),
+            operand_facts=operand_facts,
             diagnostics=tuple(self._diagnostics),
         )
 
@@ -455,6 +457,11 @@ class SemanticAnalyzer:
                     source_index = 2 if name == "filter" else 0
                     source = arguments[source_index] if len(arguments) > source_index else OperandFact(expression, "unknown")
                     return remember(expression, source.kind, source.shape)
+                if name == "mpower":
+                    base = arguments[0] if arguments else OperandFact(expression, "unknown")
+                    exponent = arguments[1] if len(arguments) > 1 else OperandFact(expression, "unknown")
+                    return remember(expression, "scalar" if base.kind == "scalar" else "array",
+                                    (1, 1) if base.kind == "scalar" else None)
                 if name in {"mrdivide", "mldivide", "mtimes"}:
                     kind = "scalar" if len(arguments) == 2 and all(item.kind == "scalar" for item in arguments) else "array"
                     return remember(expression, kind, (1, 1) if kind == "scalar" else None)
@@ -504,6 +511,59 @@ class SemanticAnalyzer:
 
         visit(script.statements)
         return tuple(facts.values())
+
+
+    def _validate_static_operand_requirements(
+        self, script: Script, operand_facts: tuple[OperandFact, ...]
+    ) -> None:
+        """Reject matrix operators whose scalar/array meaning is not statically known."""
+        facts = {id(item.expression): item for item in operand_facts}
+        required = {"scalar", "array"}
+        for root in _statement_expressions(script.statements):
+            for expression in _walk_expression(root):
+                if isinstance(expression, BinaryExpression) and expression.operator in {"*", "/", "\\", "^"}:
+                    left = facts.get(id(expression.left))
+                    right = facts.get(id(expression.right))
+                    if left is None or right is None or left.kind not in required or right.kind not in required:
+                        self._diagnostic(
+                            "UNRESOLVED_MATRIX_OPERAND_KIND",
+                            f"Cannot statically determine scalar/array semantics for MATLAB operator '{expression.operator}'.",
+                            expression.location,
+                            severity=DiagnosticSeverity.ERROR,
+                            category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                        )
+                    elif expression.operator == "^" and right.kind != "scalar":
+                        self._diagnostic(
+                            "NONSCALAR_MATRIX_EXPONENT",
+                            "MATLAB matrix power requires a statically scalar exponent in this subset.",
+                            expression.location,
+                            severity=DiagnosticSeverity.ERROR,
+                            category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                        )
+                elif isinstance(expression, ReferenceExpression):
+                    resolution = {id(item.expression): item for item in self._references}.get(id(expression))
+                    if resolution and resolution.kind == ReferenceKind.FUNCTION_CALL and isinstance(expression.base, Name):
+                        name = expression.base.value
+                        if name in {"mtimes", "mrdivide", "mldivide", "mpower"}:
+                            argument_facts = [facts.get(id(argument)) for argument in expression.arguments]
+                            if len(argument_facts) != 2 or any(
+                                item is None or item.kind not in required for item in argument_facts
+                            ):
+                                self._diagnostic(
+                                    "UNRESOLVED_MATRIX_FUNCTION_OPERAND_KIND",
+                                    f"Cannot statically determine scalar/array semantics for MATLAB {name}().",
+                                    expression.location,
+                                    severity=DiagnosticSeverity.ERROR,
+                                    category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                                )
+                            elif name == "mpower" and argument_facts[1].kind != "scalar":
+                                self._diagnostic(
+                                    "NONSCALAR_MATRIX_EXPONENT",
+                                    "MATLAB matrix power requires a statically scalar exponent in this subset.",
+                                    expression.location,
+                                    severity=DiagnosticSeverity.ERROR,
+                                    category=DiagnosticCategory.UNSUPPORTED_CONSTRUCT,
+                                )
 
     def _diagnostic(
         self,
