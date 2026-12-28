@@ -49,7 +49,7 @@ The following 13 operations are lowered as semantic rules rather than runtime co
 ## Semantic contracts
 
 - MATLAB `*` dispatches to scalar multiplication or matrix multiplication; `.*` remains element-wise.
-- Scalar result kinds are propagated through `length`, `size(A, dim)`, scalar `nextpow2`, and scalar-preserving numeric functions. This prevents later matrix-division lowering from treating a known scalar result as a matrix and emitting an invalid linear solve.
+- Scalar result kinds are propagated through arithmetic expressions, scalar array indexing, `length`, `size(A, dim)`, scalar `nextpow2`, and scalar-preserving numeric functions. This prevents later matrix-division lowering from treating a known scalar result as a matrix and emitting an invalid linear solve.
 - MATLAB `^` and `mpower(A, B)` use the same compile-time base classification: known scalar bases use Python `**`, known matrix bases use `np.linalg.matrix_power`; `.^` remains element-wise. No runtime `np.ndim` dispatch is emitted for these statically classified forms.
 - `'` is conjugate transpose; `.'` is nonconjugate transpose.
 - Matrix division uses NumPy least-squares operations for the general matrix case, with scalar cases handled separately. Singular and ill-conditioned systems remain subject to NumPy's numerical behaviour.
