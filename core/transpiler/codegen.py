@@ -474,7 +474,11 @@ class PythonGenerator:
         if isinstance(expression, RangeExpression):
             folded = self._constant_range(expression)
             if folded is not None:
-                return "np.array([" + ", ".join(repr(value) for value in folded) + "], dtype=float).reshape(1, -1)"
+                start_value = self._constant_number(expression.start)
+                step_value = self._constant_number(expression.step) if expression.step is not None else 1
+                if not folded:
+                    return "np.empty((1, 0), dtype=float)"
+                return f"({start_value!r} + {step_value!r} * np.arange({len(folded)}, dtype=float)).reshape(1, -1)"
             start = self._expr(expression.start)
             end = self._expr(expression.end)
             step = self._expr(expression.step) if expression.step is not None else "1"
