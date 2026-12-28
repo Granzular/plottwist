@@ -1,7 +1,7 @@
 # Native MATLAB semantic lowering
 
 **Branch:** `feat/transpiler-native-semantic-lowering`  
-**Status:** Implemented for the bounded operation set below; focused validation and full Benchmark 4 execution pass.  
+**Status:** Implemented for the bounded operation set below; expanded function-contract regressions have been added and CI verification is pending.  
 **Runtime dependencies:** Python, NumPy, SciPy and Matplotlib.
 
 ## Architectural decision
@@ -54,7 +54,12 @@ The following 13 operations are lowered as semantic rules rather than runtime co
 - Matrix division uses NumPy least-squares operations for the general matrix case, with scalar cases handled separately. Singular and ill-conditioned systems remain subject to NumPy's numerical behaviour.
 - Colon ranges include the endpoint when it is reached within floating-point tolerance.
 - Linear indexing uses Fortran/column-major order. Numeric subscripts are translated from 1-based to 0-based indices; generated code checks numeric bounds and logical-mask dimensions.
-- `filter`, `fft`, `ifft`, `all`, and one-input `max` explicitly select MATLAB's first nonsingleton dimension when no dimension is supplied.
+- `filter`, `fft`, `ifft`, `all`, and one-input `max` explicitly select MATLAB's first nonsingleton dimension when no dimension is supplied. Scalar FFT/IFFT and scalar zero-state filtering are handled without passing 0-D values to SciPy/NumPy routines.
+- `all(A, dim)` returns the logical input unchanged when `dim` exceeds the represented rank; a nonpositive dimension is rejected. One-dimensional reductions are normalized to MATLAB's 1-by-1 result shape.
+- `nextpow2` is elementwise and handles scalar and array inputs. `randn(n)` and `randn([n])` both produce square arrays; a multi-element size vector produces the requested dimensions.
+- `butter` supports the analog `'s'` flag in either the three-argument low-pass form or the fourth argument after a response type. Unsupported response types and argument forms fail during translation.
+- `freqz`, `tf2zp`, and `bilinear` evaluate each SciPy operation once before adapting the returned tuple. `impz` returns column vectors for both the impulse response and sample indices.
+- Single-input `plot` and `stem` normalize row/column vectors before passing them to Matplotlib. `xline` preserves line style, color, and visible labels; `xlim('auto')` and `xlim('tight')` are translated explicitly.
 - `freqz`, `tf2zp`, `impz`, `bilinear`, and `butter` adapt SciPy's argument and return conventions to the bounded MATLAB forms.
 - `rng` and `randn` provide deterministic replay for the same seed and call sequence within the Plottwist runtime. Exact sample-for-sample identity with MATLAB's internal random stream is not a compatibility requirement.
 - Plotting calls emit Matplotlib operations. The supported style/property subset includes common line formats and property pairs such as `LineWidth`.
@@ -66,8 +71,8 @@ This is not a general MATLAB compiler. The following remain outside the verified
 - General MATLAB functions, scripts with local functions, classes, and unsupported control-flow or language constructs.
 - Full N-dimensional indexing, indexed growth, all trailing-singleton shape rules, and every MATLAB array orientation rule.
 - Nonzero filter initial conditions and arbitrary filter dimensions.
-- Every `freqz` and `impz` calling convention, and all possible Butterworth options.
-- Full MATLAB graphics state, handles, axes semantics, property names, and every `plot`/`stem` option.
+- Every `freqz` and `impz` calling convention, nonzero filter initial conditions, arbitrary filter dimensions, and all possible Butterworth options. Only the documented bounded signatures are accepted; extra or unsupported arguments fail closed.
+- Full MATLAB graphics state, handles, axes semantics, property names, and every `plot`/`stem` option. `xline` name-value properties and advanced `xlim` modes remain unsupported.
 - Full `fprintf` format cycling and all array/file-output forms.
 - Full MATLAB string-array conversion.
 - Exact MATLAB random-number sequences.
@@ -78,7 +83,7 @@ Unsupported constructs must continue to fail closed rather than silently generat
 
 ## Verification
 
-The branch's GitHub Actions workflow runs:
+The branch's GitHub Actions workflow runs the following executable checks (the expanded remaining-function cases were added to `scripts/test_codegen.py`; the latest run must pass before this change is considered verified):
 
 - Parser/IR and semantic-analysis regressions.
 - Code-generation and standalone-output checks.
