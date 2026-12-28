@@ -295,7 +295,7 @@ grid('off');
     assert namespace["randn_square"].shape == (2, 2)
     assert np.ndim(namespace["randn_noarg"]) == 0
     assert namespace["impulse"].shape == (8, 1)
-    assert namespace["samples"].shape == (8, 1)
+    assert namespace["samples"].shape == (1, 8)
     assert namespace["response"].shape == (16, 1)
     assert namespace["frequencies"].shape == (16, 1)
     assert np.isfinite(namespace["ba"]).all() and np.isfinite(namespace["aa"]).all()
