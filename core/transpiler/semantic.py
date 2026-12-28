@@ -519,6 +519,13 @@ class SemanticAnalyzer:
     ) -> None:
         """Reject matrix operators whose scalar/array meaning is not statically known."""
         facts = {id(item.expression): item for item in operand_facts}
+        assignment_targets = {
+            id(target)
+            for statement in _iter_statements(script.statements)
+            if isinstance(statement, Assignment)
+            for target in statement.targets
+            if isinstance(target, ReferenceExpression)
+        }
         required = {"scalar", "array"}
         for root in _statement_expressions(script.statements):
             for expression in _walk_expression(root):
@@ -539,7 +546,7 @@ class SemanticAnalyzer:
                         )
                 elif isinstance(expression, ReferenceExpression):
                     resolution = {id(item.expression): item for item in self._references}.get(id(expression))
-                    if resolution and resolution.kind == ReferenceKind.ARRAY_INDEX:
+                    if resolution and resolution.kind == ReferenceKind.ARRAY_INDEX and id(expression) not in assignment_targets:
                         base_fact = facts.get(id(expression.base))
                         index_facts = [facts.get(id(argument)) for argument in expression.arguments]
                         if base_fact is None or base_fact.kind not in {"array", "scalar"} or any(
