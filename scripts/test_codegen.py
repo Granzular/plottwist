@@ -219,17 +219,23 @@ def extended_function_contracts() -> None:
 A = [1 2; 3 4];
 v = [1 2 3];
 dim_beyond = size(A, 3);
+dim_first = size(A, 1);
+full_size = size(A);
 largest = length(A);
 row_maximum = max(v);
+elementwise_maximum = max(A, 2);
 row_all = all(v);
 matrix_all_beyond = all(A, 3);
+column_all = all(A, 2);
 powers = nextpow2([0 1 2 4 9]);
 scalar_fft = fft(5);
 scalar_filter = filter([2], [4], 3);
 randn_vector = randn([3]);
 randn_matrix = randn([2 3]);
 randn_square = randn(2);
+randn_noarg = randn();
 [ba, aa] = butter(2, 100, 'low', 's');
+[ba3, aa3] = butter(2, 100, 's');
 [response, frequencies] = freqz([1 1], [1 -0.5], 16, 1000);
 [zeros_out, poles_out, gain_out] = tf2zp([1 1], [1 -0.5]);
 [impulse, samples] = impz([1], [1 -0.5], 8);
@@ -238,7 +244,15 @@ rng(42, 'twister');
 plot(v);
 stem(v);
 xline(1, 'r--', 'cutoff');
+xlim('auto');
 xlim('tight');
+figure('Name', 'Function contract');
+subplot(1, 1, 1);
+title('Function contracts');
+xlabel('x');
+ylabel('y');
+grid();
+close('all');
 grid('off');
 """
     code, _ = compile_source(source)
@@ -246,22 +260,28 @@ grid('off');
     exec(compile(code, "<extended-native-function-contracts>", "exec"), namespace)
 
     assert namespace["dim_beyond"] == 1
+    assert namespace["dim_first"] == 2
+    assert tuple(namespace["full_size"]) == (2, 2)
     assert namespace["largest"] == 2
     assert np.array_equal(namespace["row_maximum"], [[3]])
+    assert np.array_equal(namespace["elementwise_maximum"], [[2, 2], [3, 4]])
     assert np.asarray(namespace["row_all"]).shape == (1, 1)
     assert bool(np.asarray(namespace["row_all"]).item())
     assert np.array_equal(namespace["matrix_all_beyond"], np.asarray([[True, True], [True, True]]))
+    assert np.array_equal(namespace["column_all"], [[True], [True]])
     assert np.array_equal(namespace["powers"], [[0, 0, 1, 2, 4]])
     assert namespace["scalar_fft"] == 5
     assert namespace["scalar_filter"] == 1.5
     assert namespace["randn_vector"].shape == (3, 3)
     assert namespace["randn_matrix"].shape == (2, 3)
     assert namespace["randn_square"].shape == (2, 2)
+    assert np.ndim(namespace["randn_noarg"]) == 0
     assert namespace["impulse"].shape == (8, 1)
     assert namespace["samples"].shape == (8, 1)
     assert namespace["response"].shape == (16, 1)
     assert namespace["frequencies"].shape == (16, 1)
     assert np.isfinite(namespace["ba"]).all() and np.isfinite(namespace["aa"]).all()
+    assert np.isfinite(namespace["ba3"]).all() and np.isfinite(namespace["aa3"]).all()
     assert np.isfinite(namespace["bd"]).all() and np.isfinite(namespace["ad"]).all()
     assert np.isfinite(namespace["zeros_out"]).all()
     assert np.isfinite(namespace["poles_out"]).all()
