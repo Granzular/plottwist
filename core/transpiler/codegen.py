@@ -269,29 +269,54 @@ class PythonGenerator:
     def _function_call(self, name: str, arguments: tuple[Expression, ...]) -> str:
         args = [self._expr(arg) for arg in arguments]
         joined = ", ".join(args)
-        if name in {"fft", "ifft"} and args:
+        if name in {"fft", "ifft"}:
+            if not 1 <= len(args) <= 2:
+                raise ValueError(f"MATLAB {name} supports one input and an optional transform length in this subset.")
             axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
-            n_arg = f", n={args[1]}" if len(args) > 1 else ""
-            return f"np.fft.{name}({args[0]}{n_arg}, axis={axis})"
-        if name == "butter" and len(args) >= 2:
+            n_arg = f", n=int({args[1]})" if len(args) > 1 else ""
+            return f"np.fft.{name}({args[0]}{n_arg}, axis={axis})"        if name == "butter":
+            if not 2 <= len(args) <= 4:
+                raise ValueError("MATLAB butter supports order, cutoff, optional response type, and optional 's' analog flag in this subset.")
             order, cutoff = args[0], args[1]
             option = args[2] if len(args) > 2 else "'low'"
-            return f"(signal.butter(int({order}), np.asarray({cutoff}).squeeze(), btype=('lowpass' if str({option}).lower() in ('low', 'lowpass', 's') else 'highpass' if str({option}).lower() in ('high', 'highpass') else 'bandpass' if str({option}).lower() in ('bandpass', 'pass') else 'bandstop'), analog=(str({option}).lower() == 's'), output='ba')[0].reshape(1, -1), signal.butter(int({order}), np.asarray({cutoff}).squeeze(), btype=('lowpass' if str({option}).lower() in ('low', 'lowpass', 's') else 'highpass' if str({option}).lower() in ('high', 'highpass') else 'bandpass' if str({option}).lower() in ('bandpass', 'pass') else 'bandstop'), analog=(str({option}).lower() == 's'), output='ba')[1].reshape(1, -1))"
-        if name == "filter" and len(args) == 3:
+            if len(args) == 4 and args[3].strip("'\\\"").lower() != "s":
+                raise ValueError("Only the MATLAB 's' analog flag is supported as butter's fourth argument.")
+            analog = f"(str({option}).lower() == 's')" if len(args) == 3 else (f"(str({args[3]}).lower() == 's')" if len(args) == 4 else "False")
+            btype = f"('lowpass' if str({option}).lower() in ('low', 'lowpass', 's') else 'highpass' if str({option}).lower() in ('high', 'highpass') else 'bandpass' if str({option}).lower() in ('bandpass', 'pass') else 'bandstop')"
+            call = f"signal.butter(int({order}), np.asarray({cutoff}).squeeze(), btype={btype}, analog={analog}, output='ba')"
+            return f"(lambda __pt_ba: (np.asarray(__pt_ba[0]).reshape(1, -1), np.asarray(__pt_ba[1]).reshape(1, -1)))({call})"
+        if name == "filter":
+            if len(args) != 3:
+                raise ValueError("Only zero-state MATLAB filter(b, a, x) is supported; initial conditions and dimension arguments are not.")
             axis = f"next((i for i, n in enumerate(np.shape({args[2]})) if n != 1), 0)"
             return f"signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), {args[2]}, axis={axis})"
-        if name == "freqz" and len(args) >= 2:
-            count = args[2] if len(args) > 2 else "512"
+        if name == "freqz":
+            if not 2 <= len(args) <= 4:
+                raise ValueError("MATLAB freqz supports b, a, optional point count, and optional sample rate in this subset.")
+            count = f"int({args[2]})" if len(args) > 2 else "512"
             sample_rate = args[3] if len(args) > 3 else "2 * np.pi"
-            return f"(signal.freqz(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), worN={count}, fs={sample_rate})[1].reshape(-1, 1), signal.freqz(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), worN={count}, fs={sample_rate})[0].reshape(-1, 1))"
-        if name == "tf2zp" and len(args) == 2:
-            return f"(signal.tf2zpk(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel())[0].reshape(-1, 1), signal.tf2zpk(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel())[1].reshape(-1, 1), np.asarray(signal.tf2zpk(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel())[2]).reshape(1, 1))"
-        if name == "impz" and len(args) >= 2:
-            count = args[2] if len(args) > 2 else "64"
-            return f"(signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), np.r_[1.0, np.zeros(int({count}) - 1)]).reshape(-1, 1), np.arange(int({count})).reshape(1, -1))"
-        if name == "bilinear" and len(args) == 3:
-            return f"(signal.bilinear(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), fs={args[2]})[0].reshape(1, -1), signal.bilinear(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), fs={args[2]})[1].reshape(1, -1))"
-        if name == "rng" and args:
+            call = f"signal.freqz(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), worN={count}, fs={sample_rate})"
+            return f"(lambda __pt_response: (__pt_response[1].reshape(-1, 1), __pt_response[0].reshape(-1, 1)))({call})"
+        if name == "tf2zp":
+            if len(args) != 2:
+                raise ValueError("MATLAB tf2zp requires exactly numerator and denominator coefficient vectors.")
+            call = f"signal.tf2zpk(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel())"
+            return f"(lambda __pt_roots: (__pt_roots[0].reshape(-1, 1), __pt_roots[1].reshape(-1, 1), np.asarray(__pt_roots[2]).reshape(1, 1)))({call})"
+        if name == "impz":
+            if not 2 <= len(args) <= 3:
+                raise ValueError("MATLAB impz supports b, a, and an optional finite sample count in this subset.")
+            count = f"int({args[2]})" if len(args) > 2 else "64"
+            return f"(signal.lfilter(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), np.r_[1.0, np.zeros({count} - 1)]).reshape(-1, 1), np.arange({count}).reshape(-1, 1))"
+        if name == "bilinear":
+            if len(args) != 3:
+                raise ValueError("MATLAB bilinear requires numerator, denominator, and sample rate in this subset.")
+            call = f"signal.bilinear(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel(), fs={args[2]})"
+            return f"(lambda __pt_bilinear: (__pt_bilinear[0].reshape(1, -1), __pt_bilinear[1].reshape(1, -1)))({call})"
+        if name == "rng":
+            if not 1 <= len(args) <= 2:
+                raise ValueError("Only rng(seed) and rng(seed, 'twister') are supported.")
+            if len(args) == 2 and args[1].strip("'\\\"").lower() != "twister":
+                raise ValueError("Only the MATLAB 'twister' generator selection is supported.")
             return f"np.random.seed({args[0]})"
         if name == "figure" and len(args) >= 2 and args[0].strip("'\\\"").lower() == "name":
             return f"(plt.figure(), plt.gcf().canvas.manager.set_window_title(str({args[1]})), plt.gcf())[2]"
@@ -301,6 +326,8 @@ class PythonGenerator:
         if name == "grid" and args:
             enabled = f"(str({args[0]}).lower() not in ('off', 'false', '0'))"
             return f"plt.grid({enabled})"
+        if name in {"plot", "stem"} and len(args) == 1:
+            return f"plt.{name}(np.asarray({args[0]}).squeeze())"
         if name in {"plot", "stem"} and len(args) >= 2:
             style = None
             property_start = 2
@@ -315,14 +342,17 @@ class PythonGenerator:
             style_arg = f", {style}" if style is not None else ""
             return f"plt.{name}(np.asarray({args[0]}).squeeze(), np.asarray({args[1]}).squeeze(){style_arg}, **{kwargs})"
         if name == "xline" and args:
-            if len(args) >= 3:
-                style = args[1].strip("'\\\"")
-                linestyle = "--" if "--" in style else "-." if "-." in style else ":" if ":" in style else "-"
-                color = next((value for value in "bgrcmykw" if value in style), "C0")
-                return f"(plt.axvline(float({args[0]}), linestyle={linestyle!r}, color={color!r}), plt.text(float({args[0]}), plt.ylim()[1], str({args[2]}), rotation=90, va='top', ha='right'))"
-            return f"plt.axvline(float({args[0]}))"
+            if len(args) > 3:
+                raise ValueError("Only xline(x), xline(x, LineSpec), and xline(x, LineSpec, Label) are supported.")
+            style = args[1].strip("'\\\"") if len(args) >= 2 else ""
+            linestyle = "--" if "--" in style else "-." if "-." in style else ":" if ":" in style else "-"
+            color = next((value for value in "bgrcmykw" if value in style), "C0")
+            label = f", label=str({args[2]})" if len(args) == 3 else ""
+            return f"plt.axvline(float({args[0]}), linestyle={linestyle!r}, color={color!r}{label})"
         if name == "xlim" and args:
-            return f"plt.xlim(*np.asarray({args[0]}).ravel())"
+            if len(args) != 1:
+                raise ValueError("Only xlim([xmin, xmax]) and xlim('auto'|'tight') are supported.")
+            return f"(plt.autoscale(enable=True, axis='x') if str({args[0]}).lower() == 'auto' else (plt.margins(x=0) if str({args[0]}).lower() == 'tight' else plt.xlim(*np.asarray({args[0]}).ravel())))"
         if name == "string" and args:
             value = args[0]
             return f"(str(np.asarray({value}).item()).lower() if np.asarray({value}).size == 1 and np.asarray({value}).dtype == bool else (str(np.asarray({value}).item()) if np.asarray({value}).size == 1 else str({value})))"
@@ -331,14 +361,20 @@ class PythonGenerator:
                 return f"print(str({args[0]}), end='')"
             values = ", ".join(args[1:])
             return f"print(str({args[0]}) % tuple(np.asarray(v).item() if np.asarray(v).size == 1 else v for v in ({values},)), end='')"
-        if name == "zplane" and len(args) == 2:
-            roots = f"signal.tf2zpk(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel())"
+        if name == "zplane":
+            if len(args) != 2:
+                raise ValueError("MATLAB zplane requires numerator and denominator coefficient vectors.")
             circle = "np.linspace(0, 2 * np.pi, 512)"
-            return f"(plt.plot(np.cos({circle}), np.sin({circle}), 'k--', linewidth=0.8), plt.plot({roots}[0].real, {roots}[0].imag, 'ob', markerfacecolor='none'), plt.plot({roots}[1].real, {roots}[1].imag, 'xr'), plt.axhline(0, color='black', linewidth=0.5), plt.axvline(0, color='black', linewidth=0.5), plt.gca().set_aspect('equal', adjustable='box'), plt.xlabel('Real'), plt.ylabel('Imaginary'), plt.gca())"
+            roots = f"signal.tf2zpk(np.asarray({args[0]}).ravel(), np.asarray({args[1]}).ravel())"
+            return f"(lambda __pt_roots: (plt.plot(np.cos({circle}), np.sin({circle}), 'k--', linewidth=0.8), plt.plot(__pt_roots[0].real, __pt_roots[0].imag, 'ob', markerfacecolor='none'), plt.plot(__pt_roots[1].real, __pt_roots[1].imag, 'xr'), plt.axhline(0, color='black', linewidth=0.5), plt.axvline(0, color='black', linewidth=0.5), plt.gca().set_aspect('equal', adjustable='box'), plt.xlabel('Real'), plt.ylabel('Imaginary'), plt.gca()))({roots})"
         if name == "length" and args:
+            if len(args) != 1:
+                raise ValueError("MATLAB length accepts exactly one input.")
             return f"(max(np.shape({args[0]})) if np.ndim({args[0]}) else 1)"
         if name == "nextpow2" and args:
-            return f"(0 if abs(float({args[0]})) <= 1 else int(np.ceil(np.log2(abs(float({args[0]}))))) )"
+            if len(args) != 1:
+                raise ValueError("MATLAB nextpow2 accepts exactly one input.")
+            return f"(lambda __pt_value: np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.abs(__pt_value)))).item() if np.ndim(__pt_value) == 0 else np.where(np.abs(__pt_value) <= 1, 0, np.ceil(np.log2(np.abs(__pt_value))))) (np.asarray({args[0]}))"
         if name == "ctranspose" and args:
             return f"np.conjugate(np.asarray({args[0]})).T"
         if name == "transpose" and args:
@@ -353,20 +389,29 @@ class PythonGenerator:
                 return f"({args[0]} ** {args[1]})"
             return f"np.linalg.matrix_power({args[0]}, int({args[1]}))"
         if name == "all" and args:
-            axis = f"({args[1]} - 1)" if len(args) > 1 else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
-            return f"np.all({args[0]}, axis={axis}, keepdims=True)"
+            if len(args) > 2:
+                raise ValueError("MATLAB all supports an input and optional dimension in this subset.")
+            axis = f"(int({args[1]}) - 1)" if len(args) > 1 else f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            return f"(np.asarray({args[0]}, dtype=bool) if int({axis}) >= np.ndim({args[0]}) else (np.all({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.all({args[0]}, axis={axis}, keepdims=True)))"
         if name == "max" and len(args) == 1:
             axis = f"next((i for i, n in enumerate(np.shape({args[0]})) if n != 1), 0)"
+            return f"(np.max({args[0]}, axis={axis}, keepdims=True).reshape(1, 1) if np.ndim({args[0]}) == 1 else np.max({args[0]}, axis={axis}, keepdims=True))"
             return f"np.max({args[0]}, axis={axis}, keepdims=True)"
         if name == "max" and len(args) == 2:
             return f"np.maximum({args[0]}, {args[1]})"
         if name == "size" and args:
+            if len(args) not in (1, 2):
+                raise ValueError("MATLAB size supports one input and an optional dimension in this subset.")
             if len(args) == 1:
                 return f"((1, 1) if np.ndim({args[0]}) == 0 else np.shape({args[0]}))"
-            return f"(np.shape({args[0]})[{args[1]} - 1] if {args[1]} <= np.ndim({args[0]}) else 1)"
+            dimension = f"int({args[1]})"
+            return f"(np.shape({args[0]})[{dimension} - 1] if 1 <= {dimension} <= np.ndim({args[0]}) else (1 if {dimension} > np.ndim({args[0]}) else (_ for _ in ()).throw(ValueError('MATLAB size dimension must be a positive integer'))))"
         if name == "randn":
+            if not args:
+                return "np.random.standard_normal()"
             if len(args) == 1:
-                return f"(np.random.standard_normal(tuple(int(v) for v in np.asarray({args[0]}).ravel())) if np.ndim({args[0]}) > 0 else np.random.standard_normal((int({args[0]}), int({args[0]}))))"
+                return f"(lambda __pt_dims: np.random.standard_normal((int(__pt_dims[0]), int(__pt_dims[0]))) if len(__pt_dims) == 1 else np.random.standard_normal(tuple(int(v) for v in __pt_dims))) (np.asarray({args[0]}).ravel() if np.ndim({args[0]}) > 0 else np.asarray([{args[0]}]))"
+            return f"np.random.standard_normal(({', '.join(f'int({arg})' for arg in args)}))"
             return f"np.random.standard_normal(({', '.join(args)}))"
         if name in {"clear", "clc"}:
             return "None"
