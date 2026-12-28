@@ -356,7 +356,7 @@ class SemanticAnalyzer:
                     return float(expression.raw)
                 except (TypeError, ValueError):
                     return None
-            if isinstance(expression, Name) and expression.value == "pi":
+            if isinstance(expression, Name) and expression.value in {"pi", "eps"}:
                 import math
                 return math.pi
             if isinstance(expression, UnaryExpression):
@@ -401,7 +401,7 @@ class SemanticAnalyzer:
                 except (TypeError, ValueError):
                     return remember(expression, "unknown", None)
             if isinstance(expression, Name):
-                if expression.value == "pi":
+                if expression.value in {"pi", "eps"}:
                     return remember(expression, "scalar", (1, 1))
                 if expression.value in {"true", "false"}:
                     return remember(expression, "logical", (1, 1))
@@ -670,7 +670,7 @@ class SemanticAnalyzer:
                             (1, 1) if expression.kind in {"char_array", "string"} else None,
                         )
                 elif isinstance(expression, Name):
-                    if expression.value in {"pi", "end"}:
+                    if expression.value in {"pi", "eps", "end"}:
                         remember(expression, "scalar", (1, 1))
                     elif expression.value in {"true", "false"}:
                         remember(expression, "logical", (1, 1))
