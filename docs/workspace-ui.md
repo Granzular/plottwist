@@ -67,3 +67,34 @@ Move the dialog outside the mobile-hidden toolbar wrapper while keeping the Save
 - Assert that the dialog panel and dialog have non-zero rendered dimensions at a 360px viewport.
 - Preserve existing Escape handling, focus trapping, close behaviour, saved-workspace loading, and desktop trigger behaviour.
 - Live browser execution and visual inspection remain required before merge.
+
+
+## Separate Save and Open Workspace actions
+
+### Feature and scope
+
+Saving the current workspace and restoring a saved workspace are separate user actions with separate entry points and dialogs.
+
+- **Save** opens a dialog containing the workspace name and save action only.
+- **Open** opens a dialog containing the saved-workspace list and restore actions.
+- Both actions are available as explicit toolbar controls on desktop and as separate entries in the mobile More menu.
+- Both actions require authentication and use the existing workspace save/list/detail endpoints.
+
+### Implementation decisions
+
+- The saved-workspace list was removed from the Save dialog and placed in a dedicated Open dialog.
+- The existing restore pipeline remains responsible for updating MATLAB source, generated Python, figures, workspace identity, and execution state.
+- The Open dialog has independent open/close state, focus handling, Escape/backdrop dismissal, and list loading.
+- The mobile action menu dispatches Save and Open to their respective toolbar triggers; it no longer treats Save as the way to discover saved workspaces.
+- No API or persisted workspace schema changes are required.
+
+### Progress and verification
+
+- [x] Inspected the existing combined dialog, restore flow, authentication gate, and responsive toolbar.
+- [x] Added distinct desktop Save and Open controls.
+- [x] Added distinct mobile Save and Open menu actions.
+- [x] Split the save form and saved-workspace list into separate dialogs.
+- [x] Kept the existing restore implementation and API endpoints.
+- [x] Added mobile browser regression coverage for both dialogs.
+- [ ] Run the browser regression and inspect both dialogs at desktop and mobile widths.
+- [ ] Verify keyboard focus, Escape/backdrop close, authentication handling, and successful restore in a live browser.
