@@ -121,3 +121,21 @@ Clear is an editor operation, not a top-level workspace action. The control sits
 - [x] Added browser regression assertions for order, accessible name, compact dimensions, and absence from the mobile menu.
 - [ ] Run the existing browser regression; the JavaScript behaviour is unchanged, so no JavaScript bundle rebuild is required.
 - [ ] Inspect the control visually at desktop and mobile widths.
+
+
+## Borderless top-level workspace actions
+
+### Feature and scope
+
+The visible top-level workspace action controls (Save, Open, Help, Assistant, Labs, and More) no longer have an outlined border. Save already used a borderless treatment; the other toolbar actions now use the same baseline. Their existing spacing, labels, icons, focus outlines, and subtle hover background remain intact. The Run action is intentionally unchanged.
+
+### Decision
+
+This is a visual treatment adjustment to assess a lighter toolbar. It does not change action placement, responsive visibility, or interaction behaviour.
+
+### Progress and verification
+
+- [x] Removed the resting border from top-level workspace action buttons.
+- [x] Kept the hover background and keyboard focus indicator.
+- [x] Left the Run button and editor controls unchanged.
+- [ ] Inspect the borderless toolbar at desktop and mobile widths; live visual verification remains outstanding.
