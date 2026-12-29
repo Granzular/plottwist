@@ -21,12 +21,11 @@ Implement in focused batches. The order below is the current roadmap, not a requ
 - MATLAB-compatible result shape and numerical behavior.
 
 ### 3. DSP operations and calling conventions
-- `filter`.
-- `ifft`.
-- `freqz`.
-- `butter`.
+- `filter`: default zero initial conditions; nonzero initial conditions; returned final state; row and column vectors; matrix inputs; explicit dimensions; complex-valued data and coefficients; numerator/denominator length differences; output shape and state shape.
+- `ifft`: default transform length; explicit transform length with truncation and zero-padding; explicit dimension; empty transform-length placeholder with explicit dimension; row/column vectors; N-D arrays; complex inputs; output shape and normalization.
+- `freqz`: default frequency grid; explicit point count; explicit sampling frequency; explicit frequency vector; whole-circle response; normalized versus physical frequency units; row/column coefficient vectors; complex coefficients; output count and H/frequency-vector orientation.
+- `butter`: filter order; normalized cutoff; low/high/bandpass/bandstop forms; analog design option; scalar and paired cutoff values.
 - Other existing DSP mappings as gaps are identified.
-- Optional arguments, response-type strings, sample rates, transform lengths, dimensions, and output conventions.
 
 ### 4. Graphics properties and handles
 - Figure, axes, and graphics handles.
@@ -67,6 +66,8 @@ Implement in focused batches. The order below is the current roadmap, not a requ
 
 Target: `filter`, `ifft`, and `freqz`.
 
+The concrete cases for this batch are enumerated in `docs/benchmark5.m`. The paired empty LLM translation file is `docs/benchmark5_groq.py`; it is intentionally blank for the user to populate locally.
+
 Before implementation:
 - Trace current semantic facts and code-generation paths for each function.
 - Identify runtime fallbacks that conflict with the static-analysis rules above.
@@ -75,8 +76,9 @@ Before implementation:
 
 ## Reference and benchmark policy
 
-- `docs/benchmark4.m` is an advanced DSP integration benchmark and a useful later regression/evaluation target.
+- `docs/benchmark4.m` is an advanced DSP integration benchmark and a useful regression/evaluation target.
 - Benchmark 4 is **not sufficient as the transpiler specification or as the sole acceptance suite**.
+- `docs/benchmark5.m` isolates the current `filter`/`ifft`/`freqz` expansion targets and is intended as a focused translation benchmark, not a replacement for per-case unit tests.
 - Build focused tests for each operation and semantic rule; retain broader benchmarks as integration checks.
 - Use the accompanying Octave reference only for behaviors it actually specifies. Do not treat harness-provided dynamic inputs as statically knowable facts.
 - Add the user's additional reference here when supplied and record which requirements it establishes.
