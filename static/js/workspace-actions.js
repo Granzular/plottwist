@@ -6,7 +6,6 @@
     const saveToggle = document.querySelector('#workspace-menu-toggle');
     const openToggle = document.querySelector('#workspace-open-toggle');
     const saveButton = document.querySelector('#workspace-save');
-    const clearButton = document.querySelector('#clear-source');
     const authDialog = document.querySelector('#workspace-auth-dialog');
     const authClose = document.querySelector('#workspace-auth-close');
     const authDismiss = document.querySelector('#workspace-auth-dismiss');
@@ -73,7 +72,6 @@
             setActionMenu(false);
             if (action.dataset.workspaceAction === 'save') saveToggle.click();
             if (action.dataset.workspaceAction === 'open') openToggle.click();
-            if (action.dataset.workspaceAction === 'clear') clearButton?.click();
             if (action.dataset.workspaceAction === 'ai-assistant') {
                 document.dispatchEvent(new Event('plottwist:open-ai-assistant'));
             }
