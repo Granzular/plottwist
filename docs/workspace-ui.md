@@ -98,3 +98,26 @@ Saving the current workspace and restoring a saved workspace are separate user a
 - [x] Added mobile browser regression coverage for both dialogs.
 - [ ] Run the browser regression and inspect both dialogs at desktop and mobile widths.
 - [ ] Verify keyboard focus, Escape/backdrop close, authentication handling, and successful restore in a live browser.
+
+
+## Editor-local Clear action
+
+### Feature and scope
+
+Clear is an editor operation, not a top-level workspace action. The control sits in the MATLAB source toolbar immediately after the Native transpiler toggle and before Copy. It is icon-only and smaller than the adjacent text actions.
+
+### Implementation decisions
+
+- The Clear control uses the existing trash icon, an accessible name, and a tooltip; no visible text label is rendered.
+- Clear is removed from the desktop workspace action toolbar and the mobile More menu.
+- The existing source-clearing handler, editor focus restoration, copy-state update, and running-state disablement are retained.
+- No workspace persistence, execution, or API behaviour changes.
+
+### Progress and verification
+
+- [x] Moved Clear into the editor toolbar after the transpiler toggle and before Copy.
+- [x] Replaced the visible label with a compact icon-only control.
+- [x] Removed Clear from top-level desktop and mobile workspace actions.
+- [x] Added browser regression assertions for order, accessible name, compact dimensions, and absence from the mobile menu.
+- [ ] Rebuild the compiled workspace JavaScript asset and run the browser regression.
+- [ ] Inspect the control visually at desktop and mobile widths.
