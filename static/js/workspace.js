@@ -247,20 +247,30 @@ hljs.registerLanguage("python", python);
     const menuToggle = document.querySelector('#workspace-menu-toggle');
     const menuPanel = document.querySelector('#workspace-menu-panel');
     const menuClose = document.querySelector('#workspace-menu-close');
+    const openToggle = document.querySelector('#workspace-open-toggle');
+    const openPanel = document.querySelector('#workspace-open-panel');
+    const openClose = document.querySelector('#workspace-open-close');
     const workspaceName = document.querySelector('#workspace-name');
     const workspaceId = document.querySelector('#workspace-id');
     const savedList = document.querySelector('#workspace-list');
     const savedStatus = document.querySelector('#workspace-list-status');
+    const saveStatus = document.querySelector('#workspace-save-status');
     let currentWorkspaceName = '';
     const csrfToken = form.querySelector('[name="csrfmiddlewaretoken"]').value;
 
     const setMenuOpen = (open) => {
         menuPanel.hidden = !open;
         menuToggle.setAttribute('aria-expanded', String(open));
-        document.documentElement.classList.toggle('overflow-hidden', open);
+        document.documentElement.classList.toggle('overflow-hidden', open || !openPanel.hidden);
+        if (open) workspaceName.focus();
+    };
+    const setOpenPanel = (open) => {
+        openPanel.hidden = !open;
+        openToggle.setAttribute('aria-expanded', String(open));
+        document.documentElement.classList.toggle('overflow-hidden', open || !menuPanel.hidden);
         if (open) {
             loadSavedWorkspaces();
-            workspaceName.focus();
+            openClose.focus();
         }
     };
 
@@ -364,6 +374,7 @@ hljs.registerLanguage("python", python);
             latestExecutionId = '';
             document.querySelector('#workspace-execution-id').value = '';
             status.textContent = 'Restored ' + data.name + '. Run the source to generate a fresh result.';
+            setOpenPanel(false);
             setMenuOpen(false);
             focusSource();
             updateCopyControls();
@@ -390,6 +401,30 @@ hljs.registerLanguage("python", python);
             setMenuOpen(false);
             menuToggle.focus();
         }
+    });
+    openToggle.addEventListener('click', () => setOpenPanel(openPanel.hidden));
+    openClose.addEventListener('click', () => {
+        setOpenPanel(false);
+        openToggle.focus();
+    });
+    openPanel.addEventListener('click', event => {
+        if (event.target === openPanel) {
+            setOpenPanel(false);
+            openToggle.focus();
+        }
+    });
+    openPanel.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !openPanel.hidden) {
+            setOpenPanel(false);
+            openToggle.focus();
+            return;
+        }
+        if (event.key !== 'Tab' || openPanel.hidden) return;
+        const focusable = [...openPanel.querySelectorAll('button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')];
+        if (!focusable.length) return;
+        const first = focusable[0], last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     });
     menuPanel.addEventListener('keydown', event => {
         if (event.key === 'Escape' && !menuPanel.hidden) {
@@ -418,7 +453,7 @@ hljs.registerLanguage("python", python);
         if (!name) {
             workspaceName.setAttribute('aria-invalid', 'true');
             workspaceName.focus();
-            savedStatus.textContent = 'Enter a name for this workspace.';
+            saveStatus.textContent = 'Enter a name for this workspace.';
             return;
         }
         workspaceName.removeAttribute('aria-invalid');
@@ -429,7 +464,7 @@ hljs.registerLanguage("python", python);
             matlab_code: source.value,
         };
         saveButton.disabled = true;
-        savedStatus.textContent = 'Saving…';
+        saveStatus.textContent = 'Saving…';
         try {
             const data = await requestJSON(saveButton.dataset.saveUrl, {
                 method: 'POST',
@@ -441,11 +476,10 @@ hljs.registerLanguage("python", python);
             }));
             currentWorkspaceName = data.name;
             workspaceName.value = data.name;
-            savedStatus.textContent = 'Saved ' + data.name + '.';
-            await loadSavedWorkspaces();
+            saveStatus.textContent = 'Saved ' + data.name + '.';
             status.textContent = 'Workspace saved.';
         } catch (error) {
-            savedStatus.textContent = error.message;
+            saveStatus.textContent = error.message;
         } finally {
             saveButton.disabled = false;
         }
