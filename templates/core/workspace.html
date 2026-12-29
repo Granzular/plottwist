@@ -20,10 +20,6 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#folder-open"></use></svg>
                     <span>Open</span>
                 </button>
-                <button id="clear-source" type="button" hidden class="workspace-toolbar-button workspace-clear-desktop">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#trash"></use></svg>
-                    <span>Clear</span>
-                </button>
                 <button id="workspace-help-toggle" type="button" class="workspace-toolbar-button workspace-help-desktop" aria-expanded="false" aria-controls="workspace-actions-panel">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#circle-question-mark"></use></svg>
                     <span>Help</span>
@@ -61,10 +57,6 @@
                 <button type="button" data-workspace-action="ai-assistant">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#sparkles"></use></svg>
                     Assistant
-                </button>
-                <button type="button" data-workspace-action="clear" class="workspace-menu-destructive">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#trash"></use></svg>
-                    Clear source
                 </button>
                 <div class="workspace-menu-divider"></div>
                 <a id="workspace-labs-link" href="{% url 'core:labs' %}">
@@ -205,6 +197,9 @@
                             <span class="translation-engine-switch-thumb"></span>
                         </span>
                     </label>
+                    <button id="clear-source" type="button" hidden class="workspace-editor-clear" aria-label="Clear MATLAB source" title="Clear source">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="{% static 'vendor/lucide/sprite.svg' %}#trash"></use></svg>
+                    </button>
                     <button id="copy-matlab" type="button" data-copy-target="matlab" hidden aria-label="Copy MATLAB source" aria-describedby="matlab-copy-status" class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-accent disabled:cursor-default disabled:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                         <svg viewBox="0 0 24 24" aria-hidden="true" class="size-3.5"><use href="{% static 'vendor/lucide/sprite.svg' %}#copy"></use></svg>
                         <span data-copy-label>Copy</span>
