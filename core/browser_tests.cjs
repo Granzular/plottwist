@@ -145,6 +145,26 @@ const path = require('node:path');
         assert.equal(engineControl.engine, null);
         assert.ok(engineControl.width <= 200, 'The native toggle should remain compact.');
         assert.ok(engineControl.height <= 40, 'The native toggle must not increase the editor header height.');
+        const clearControl = await evaluate(`() => {
+            const toolbar = document.querySelector('#native-transpiler-toggle').closest('div');
+            const controls = [...toolbar.children].filter(item => item.matches('button, a'));
+            const clear = document.querySelector('#clear-source');
+            return {
+                order: controls.map(item => item.id),
+                label: clear.getAttribute('aria-label'),
+                title: clear.title,
+                text: clear.textContent.trim(),
+                width: clear.getBoundingClientRect().width,
+                height: clear.getBoundingClientRect().height,
+                mobileMenuEntry: !!document.querySelector('[data-workspace-action="clear"]')
+            };
+        })();
+        assert.deepEqual(clearControl.order.slice(0, 2), ['clear-source', 'copy-matlab']);
+        assert.equal(clearControl.label, 'Clear MATLAB source');
+        assert.equal(clearControl.title, 'Clear source');
+        assert.equal(clearControl.text, '');
+        assert.ok(clearControl.width <= 32 && clearControl.height <= 32);
+        assert.equal(clearControl.mobileMenuEntry, false);
         await click('#native-transpiler-toggle');
         assert.deepEqual(await evaluate(`({
             checked: document.querySelector('#native-transpiler-toggle').checked,
