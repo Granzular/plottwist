@@ -11,35 +11,14 @@
         <div class="workspace-toolbar-main">
             <div class="workspace-toolbar-actions" aria-label="Workspace actions">
                 <div id="workspace-menu" class="workspace-save-action">
-                    <button id="workspace-menu-toggle" type="button" aria-label="Save workspace or open saved workspaces" aria-haspopup="dialog" aria-expanded="false" aria-controls="workspace-menu-panel" class="workspace-toolbar-button">
+                    <button id="workspace-menu-toggle" type="button" aria-label="Save workspace" aria-haspopup="dialog" aria-expanded="false" aria-controls="workspace-menu-panel" class="workspace-toolbar-button">
                         <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#save"></use></svg>
                         <span>Save</span>
                     </button>
-                    <div id="workspace-menu-panel" hidden class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                        <section role="dialog" aria-modal="true" aria-labelledby="workspace-dialog-title" class="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-rule bg-white text-ink shadow-2xl">
-                            <div class="flex shrink-0 items-center justify-between border-b border-rule px-4 py-3 sm:px-5">
-                                <h2 id="workspace-dialog-title" class="text-base font-semibold">Workspaces</h2>
-                                <button id="workspace-menu-close" type="button" aria-label="Close workspaces" class="inline-flex size-9 items-center justify-center rounded text-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">×</button>
-                            </div>
-                            <div class="min-h-0 overflow-y-auto p-4 sm:p-5">
-                                <label for="workspace-name" class="mb-1 block text-xs font-medium text-muted">Workspace name</label>
-                                <input id="workspace-name" type="text" maxlength="100" autocomplete="off" placeholder="Enter a name to save" class="mb-3 min-h-10 w-full rounded border border-rule bg-white px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent">
-                                <button id="workspace-save" type="button" data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}" data-login-url="{% url 'core:login' %}" data-save-url="{% url 'core:workspace_save' %}" data-list-url="{% url 'core:workspace_list' %}" data-detail-url="{% url 'core:workspace_detail' 0 %}" class="mb-5 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded bg-accent px-3 py-2 text-sm font-semibold text-white hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-                                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4"><use href="{% static 'vendor/lucide/sprite.svg' %}#save"></use></svg>
-                                    <span id="workspace-save-label">Save workspace</span>
-                                </button>
-                                <div class="border-t border-rule pt-4">
-                                    <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">Saved workspaces</h3>
-                                    <p id="workspace-list-status" class="mb-3 text-sm text-muted" role="status" aria-live="polite">Open workspaces to load your saved items.</p>
-                                    <ul id="workspace-list" class="max-h-64 space-y-2 overflow-y-auto text-sm"></ul>
-                                </div>
-                            </div>
-                        </section>
-                    </div>
                 </div>
-                <button id="clear-source" type="button" hidden class="workspace-toolbar-button workspace-clear-desktop">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#trash"></use></svg>
-                    <span>Clear</span>
+                <button id="workspace-open-toggle" type="button" aria-label="Open saved workspace" aria-haspopup="dialog" aria-expanded="false" aria-controls="workspace-open-panel" class="workspace-toolbar-button workspace-open-desktop">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#folder"></use></svg>
+                    <span>Open</span>
                 </button>
                 <button id="workspace-help-toggle" type="button" class="workspace-toolbar-button workspace-help-desktop" aria-expanded="false" aria-controls="workspace-actions-panel">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#circle-question-mark"></use></svg>
@@ -71,13 +50,13 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#save"></use></svg>
                     Save workspace
                 </button>
+                <button type="button" data-workspace-action="open">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#folder"></use></svg>
+                    Open workspace
+                </button>
                 <button type="button" data-workspace-action="ai-assistant">
                     <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#sparkles"></use></svg>
                     Assistant
-                </button>
-                <button type="button" data-workspace-action="clear" class="workspace-menu-destructive">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" class="size-5"><use href="{% static 'vendor/lucide/sprite.svg' %}#trash"></use></svg>
-                    Clear source
                 </button>
                 <div class="workspace-menu-divider"></div>
                 <a id="workspace-labs-link" href="{% url 'core:labs' %}">
@@ -94,6 +73,36 @@
             </button>
         </div>
     </header>
+        <div id="workspace-menu-panel" hidden class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <section role="dialog" aria-modal="true" aria-labelledby="workspace-dialog-title" class="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-rule bg-white text-ink shadow-2xl">
+                <div class="flex shrink-0 items-center justify-between border-b border-rule px-4 py-3 sm:px-5">
+                    <h2 id="workspace-dialog-title" class="text-base font-semibold">Save workspace</h2>
+                    <button id="workspace-menu-close" type="button" aria-label="Close workspaces" class="inline-flex size-9 items-center justify-center rounded text-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">×</button>
+                </div>
+                <div class="min-h-0 overflow-y-auto p-4 sm:p-5">
+                    <label for="workspace-name" class="mb-1 block text-xs font-medium text-muted">Workspace name</label>
+                    <input id="workspace-name" type="text" maxlength="100" autocomplete="off" placeholder="Enter a name to save" class="mb-3 min-h-10 w-full rounded border border-rule bg-white px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent">
+                    <button id="workspace-save" type="button" data-authenticated="{{ user.is_authenticated|yesno:'true,false' }}" data-login-url="{% url 'core:login' %}" data-save-url="{% url 'core:workspace_save' %}" data-list-url="{% url 'core:workspace_list' %}" data-detail-url="{% url 'core:workspace_detail' 0 %}" class="mb-5 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded bg-accent px-3 py-2 text-sm font-semibold text-white hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" class="size-4"><use href="{% static 'vendor/lucide/sprite.svg' %}#save"></use></svg>
+                        <span id="workspace-save-label">Save workspace</span>
+                    </button>
+                    <p id="workspace-save-status" class="text-sm text-muted" role="status" aria-live="polite"></p>
+                </div>
+            </section>
+        </div>
+        <div id="workspace-open-panel" hidden class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <section role="dialog" aria-modal="true" aria-labelledby="workspace-open-title" class="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-rule bg-white text-ink shadow-2xl">
+                <div class="flex shrink-0 items-center justify-between border-b border-rule px-4 py-3 sm:px-5">
+                    <h2 id="workspace-open-title" class="text-base font-semibold">Open workspace</h2>
+                    <button id="workspace-open-close" type="button" aria-label="Close saved workspaces" class="inline-flex size-9 items-center justify-center rounded text-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">×</button>
+                </div>
+                <div class="min-h-0 overflow-y-auto p-4 sm:p-5">
+                    <p id="workspace-list-status" class="mb-3 text-sm text-muted" role="status" aria-live="polite">Loading saved workspaces…</p>
+                    <ul id="workspace-list" class="max-h-[min(65dvh,32rem)] space-y-2 overflow-y-auto text-sm"></ul>
+                </div>
+            </section>
+        </div>
+
     <div id="workspace-auth-dialog" class="workspace-auth-overlay" hidden>
         <section role="dialog" aria-modal="true" aria-labelledby="workspace-auth-title" aria-describedby="workspace-auth-description" class="workspace-auth-dialog" tabindex="-1">
             <button id="workspace-auth-close" type="button" class="workspace-auth-close" aria-label="Close sign-in message">×</button>
@@ -188,6 +197,9 @@
                             <span class="translation-engine-switch-thumb"></span>
                         </span>
                     </label>
+                    <button id="clear-source" type="button" hidden class="workspace-editor-clear" aria-label="Clear MATLAB source" title="Clear source">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="{% static 'vendor/lucide/sprite.svg' %}#trash"></use></svg>
+                    </button>
                     <button id="copy-matlab" type="button" data-copy-target="matlab" hidden aria-label="Copy MATLAB source" aria-describedby="matlab-copy-status" class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-accent disabled:cursor-default disabled:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                         <svg viewBox="0 0 24 24" aria-hidden="true" class="size-3.5"><use href="{% static 'vendor/lucide/sprite.svg' %}#copy"></use></svg>
                         <span data-copy-label>Copy</span>

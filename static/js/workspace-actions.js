@@ -4,13 +4,13 @@
     const helpToggle = document.querySelector('#workspace-help-toggle');
     const moreToggle = document.querySelector('#workspace-more-toggle');
     const saveToggle = document.querySelector('#workspace-menu-toggle');
+    const openToggle = document.querySelector('#workspace-open-toggle');
     const saveButton = document.querySelector('#workspace-save');
-    const clearButton = document.querySelector('#clear-source');
     const authDialog = document.querySelector('#workspace-auth-dialog');
     const authClose = document.querySelector('#workspace-auth-close');
     const authDismiss = document.querySelector('#workspace-auth-dismiss');
     const authSignIn = document.querySelector('#workspace-auth-signin');
-    if (!toolbar || !actionPanel || !saveToggle || !authDialog) return;
+    if (!toolbar || !actionPanel || !saveToggle || !openToggle || !authDialog) return;
 
     let menuTrigger = null;
     let authReturnFocus = null;
@@ -71,7 +71,7 @@
             event.preventDefault();
             setActionMenu(false);
             if (action.dataset.workspaceAction === 'save') saveToggle.click();
-            if (action.dataset.workspaceAction === 'clear') clearButton?.click();
+            if (action.dataset.workspaceAction === 'open') openToggle.click();
             if (action.dataset.workspaceAction === 'ai-assistant') {
                 document.dispatchEvent(new Event('plottwist:open-ai-assistant'));
             }
@@ -125,6 +125,7 @@
         openAuthDialog(event.currentTarget);
     };
     saveToggle.addEventListener('click', requireAuthentication, true);
+    openToggle.addEventListener('click', requireAuthentication, true);
     saveButton?.addEventListener('click', requireAuthentication, true);
 
     authClose.addEventListener('click', closeAuthDialog);
