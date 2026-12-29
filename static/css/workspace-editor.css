@@ -1,3 +1,27 @@
+.workspace-editor-clear {
+    display: inline-grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    color: var(--color-muted, #68736b);
+    transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+.workspace-editor-clear svg { width: .875rem; height: .875rem; }
+.workspace-editor-clear:hover:not(:disabled) {
+    border-color: var(--color-rule, #d9ded9);
+    background: var(--color-surface, #f5f7f5);
+    color: #9a3838;
+}
+.workspace-editor-clear:focus-visible {
+    outline: 2px solid var(--color-accent, #31543f);
+    outline-offset: 2px;
+}
+.workspace-editor-clear:disabled { cursor: not-allowed; opacity: .45; }
+html[data-theme="dark"] .workspace-editor-clear:hover:not(:disabled) { color: #efaaaa; }
+
 .matlab-editor {
     height: clamp(18rem, 55dvh, 42rem);
     flex: 0 0 auto;
