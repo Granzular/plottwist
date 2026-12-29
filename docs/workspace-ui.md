@@ -47,3 +47,23 @@ The change does not alter translation, execution, saved workspace data, generate
 The template and source changes have not been visually verified in a live browser in this task. The figure gallery still uses two columns on larger screens by design. The Python disclosure remains visible as a collapsed full-width summary row; it is not removed from the page.
 
 The earlier page-restoration reset deliberately closes the disclosure when the page is shown again, including when returning through browser history. The asynchronous reset closes it after each new result fragment is inserted. Deployment must include the updated template and compiled workspace JavaScript asset for the complete behaviour to be present in production.
+
+
+## Save Workspace dialog: mobile visibility
+
+### Feature and scope
+
+The Save Workspace dialog is shared across desktop and mobile. Mobile opens it from the toolbar's More actions menu; desktop opens it from the visible Save control. Saving, restoring, authentication, and dialog content remain unchanged.
+
+### Diagnosis and decision
+
+The dialog was nested inside `.workspace-save-action`. The mobile toolbar stylesheet sets that entire wrapper to `display: none`, which also removes every descendant from layout and painting. Toggling the dialog's `hidden` attribute therefore could not make it visible on small screens.
+
+Move the dialog outside the mobile-hidden toolbar wrapper while keeping the Save trigger in the toolbar. Update the dialog's keyboard and backdrop event listeners to listen on the dialog panel itself rather than its former wrapper.
+
+### Verification
+
+- Add a browser regression covering the mobile More → Save workspace action.
+- Assert that the dialog panel and dialog have non-zero rendered dimensions at a 360px viewport.
+- Preserve existing Escape handling, focus trapping, close behaviour, saved-workspace loading, and desktop trigger behaviour.
+- Live browser execution and visual inspection remain required before merge.
