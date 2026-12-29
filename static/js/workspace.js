@@ -244,7 +244,6 @@ hljs.registerLanguage("python", python);
 
     // Saved workspaces are independent database snapshots; Run never saves them.
     const saveButton = document.querySelector('#workspace-save');
-    const menu = document.querySelector('#workspace-menu');
     const menuToggle = document.querySelector('#workspace-menu-toggle');
     const menuPanel = document.querySelector('#workspace-menu-panel');
     const menuClose = document.querySelector('#workspace-menu-close');
@@ -392,7 +391,7 @@ hljs.registerLanguage("python", python);
             menuToggle.focus();
         }
     });
-    menu.addEventListener('keydown', event => {
+    menuPanel.addEventListener('keydown', event => {
         if (event.key === 'Escape' && !menuPanel.hidden) {
             setMenuOpen(false);
             menuToggle.focus();
