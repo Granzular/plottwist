@@ -139,3 +139,21 @@ This is a visual treatment adjustment to assess a lighter toolbar. It does not c
 - [x] Kept the hover background and keyboard focus indicator.
 - [x] Left the Run button and editor controls unchanged.
 - [ ] Inspect the borderless toolbar at desktop and mobile widths; live visual verification remains outstanding.
+
+
+## Borderless website header icon controls
+
+### Feature and scope
+
+The theme-mode and hamburger menu controls in the global website header no longer have a resting border. Their 40px hit areas, icon sizing, hover background, and keyboard focus outlines remain unchanged. The header divider and sign-in/sign-out controls are not affected.
+
+### Implementation decision
+
+Updated both the Tailwind input stylesheet and the checked-in compiled stylesheet so development builds and the deployed static asset use the same treatment. No template or JavaScript changes are needed.
+
+### Progress and verification
+
+- [x] Removed the border from `.site-theme-toggle` and `.site-menu-toggle`.
+- [x] Preserved hover feedback and visible keyboard focus.
+- [x] Updated source and compiled CSS.
+- [ ] Inspect desktop and mobile header rendering in a live browser; visual verification remains outstanding.
