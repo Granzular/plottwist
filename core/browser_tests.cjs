@@ -224,6 +224,37 @@ const path = require('node:path');
         assert.deepEqual(all.disabled, [false, false]);
         await inspectLayout('desktop', 1280, 900, false);
         await inspectLayout('mobile', 360, 800, true);
+
+        // The Save Workspace dialog must remain renderable when its desktop
+        // toolbar trigger is hidden and the mobile action menu opens it.
+        await evaluate(`(() => {
+            document.querySelector('#workspace-save').dataset.authenticated = 'true';
+            window.originalWorkspaceFetch = window.fetch;
+            window.fetch = async () => new Response(JSON.stringify({workspaces: []}), {
+                status: 200, headers: {'Content-Type': 'application/json'}
+            });
+        })()`);
+        await click('#workspace-more-toggle');
+        await click('[data-workspace-action="save"]');
+        await waitFor('!document.querySelector("#workspace-menu-panel").hidden');
+        const mobileWorkspaceDialog = await evaluate(`(() => {
+            const panel = document.querySelector('#workspace-menu-panel');
+            const dialog = panel.querySelector('[role="dialog"]');
+            const rect = dialog.getBoundingClientRect();
+            return {
+                parentDisplay: getComputedStyle(panel.parentElement).display,
+                width: rect.width,
+                height: rect.height,
+                panelDisplay: getComputedStyle(panel).display,
+                dialogVisible: rect.width > 0 && rect.height > 0
+            };
+        })()`);
+        assert.notEqual(mobileWorkspaceDialog.parentDisplay, 'none');
+        assert.notEqual(mobileWorkspaceDialog.panelDisplay, 'none');
+        assert.equal(mobileWorkspaceDialog.dialogVisible, true);
+        assert.ok(mobileWorkspaceDialog.width > 0 && mobileWorkspaceDialog.width <= 360);
+        await click('#workspace-menu-close');
+        await evaluate('window.fetch = window.originalWorkspaceFetch');
         await inspectLayout('zoom', 640, 450, false);
         await evaluate(`window.savedSource = document.querySelector('#matlab-code').value`);
         await setSource('x = ' + '1234567890'.repeat(100));
