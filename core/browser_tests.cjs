@@ -165,6 +165,8 @@ const path = require('node:path');
         assert.equal(clearControl.text, '');
         assert.ok(clearControl.width <= 32 && clearControl.height <= 32);
         assert.equal(clearControl.mobileMenuEntry, false);
+        assert.equal(await evaluate(`[...document.querySelectorAll('#workspace-open-toggle use, [data-workspace-action="open"] use')]
+            .every(icon => icon.getAttribute('href').endsWith('#folder'))`), true);
         await click('#native-transpiler-toggle');
         assert.deepEqual(await evaluate(`({
             checked: document.querySelector('#native-transpiler-toggle').checked,
