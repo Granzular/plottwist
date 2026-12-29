@@ -119,5 +119,5 @@ Clear is an editor operation, not a top-level workspace action. The control sits
 - [x] Replaced the visible label with a compact icon-only control.
 - [x] Removed Clear from top-level desktop and mobile workspace actions.
 - [x] Added browser regression assertions for order, accessible name, compact dimensions, and absence from the mobile menu.
-- [ ] Rebuild the compiled workspace JavaScript asset and run the browser regression.
+- [ ] Run the existing browser regression; the JavaScript behaviour is unchanged, so no JavaScript bundle rebuild is required.
 - [ ] Inspect the control visually at desktop and mobile widths.
