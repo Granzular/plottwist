@@ -199,3 +199,95 @@ A feature is not complete because it works in the development checkout. Verify f
 - Confirmed hosted settings currently place SQLite and execution artifacts relative to the checkout; desktop mode requires a separate settings/data-path strategy.
 - No desktop runtime, shell, replacement local account implementation, or installer has been implemented yet.
 - Framework and initial target operating system remain open pending the first prototype comparison.
+
+## Desktop workflow isolation
+
+Desktop and hosted application workflows are independently managed. Sharing an AI provider or domain service does not mean sharing the surrounding application workflow, persistence, ownership, or history.
+
+- The hosted application retains its existing request flows and central persistence.
+- Desktop owns local workspace state, assistant history, and other local application state in its local database.
+- Desktop calls central AI capabilities directly. The local Django backend is not a proxy for remote AI requests.
+- A desktop remote AI request must not create, append to, or otherwise mutate hosted workspace conversations or standalone assistant history.
+- Desktop assistant requests send the prompt and any required conversation context to a central generation service. The central service generates and returns the answer; the desktop saves both messages locally.
+- Desktop workspace assistant requests must not assume local workspace IDs exist centrally. Any context needed for generation is supplied explicitly by the desktop.
+- Local and remote translation are separate execution paths behind the same application-facing translation contract. Higher application layers must not need provider-specific knowledge.
+- Reuse existing central service logic only where it can be separated reliably from hosted workflow side effects. Refactor a shared service boundary when that is safe. If the existing endpoint cannot be forked reliably, add a desktop-specific endpoint rather than risking hosted behavior.
+- Prefer preserving the hosted request flow unchanged. Any shared-service refactor must have regression coverage for the hosted path.
+
+## Phase 1 — Shell prototype comparison
+
+**Status:** Inspection and candidate research started; runnable prototypes and measurements are pending.
+
+### Candidates
+
+The comparison is limited to two candidates for the first Windows prototype:
+
+1. **Python + pywebview.** A Python desktop process owns the window and runs the local Django WSGI application. pywebview uses the Windows WebView2 engine and can be frozen with PyInstaller. Its advantage is a direct fit with the existing Python runtime and a single-process option. The prototype must verify clean shutdown, WebView2 availability, and the packaging footprint.
+2. **Tauri v2 + Python sidecar.** A small Rust/Tauri shell owns the window and supervises a separately packaged Python/Django sidecar. Tauri's documented sidecar mechanism supports Python API servers packaged with PyInstaller. Its advantage is a native shell and explicit process supervision; its costs include the Rust/C++ build toolchain and an additional integration boundary.
+
+PySide6/Qt WebEngine is not part of this first comparison because its bundled browser-engine footprint is a poor initial fit for the download-size constraint. It can be reconsidered only if both selected candidates fail a required capability.
+
+### Fair comparison rules
+
+Both prototypes must use the same Django application entry point, Python version, scientific dependencies, local data-path policy, and test page. Do not compare a minimal mock server in one candidate against the full Plottwist runtime in the other.
+
+For the Tauri candidate, the Python server is a packaged sidecar. For pywebview, first test the simplest in-process WSGI arrangement; if it cannot provide reliable lifecycle isolation, test a supervised server process and record that added cost separately.
+
+The prototypes must not modify core/, hosted account flows, hosted settings, or the production UI. Use prototype-only configuration and temporary/per-user data paths.
+
+### Required prototype checks
+
+- Build and launch on clean Windows 10/11 environments.
+- Confirm the application opens an embedded WebView and does not launch an external browser.
+- Start the local Django application on loopback only, using an available dynamic port.
+- Do not navigate until a real readiness check succeeds.
+- Confirm the existing Plottwist page and its static assets render.
+- Confirm startup failure, occupied-port handling, readiness timeout, and deterministic shutdown.
+- Confirm closing the window terminates the local server and any child processes.
+- Confirm mutable files are written outside the installation directory.
+- Confirm the system WebView2 runtime requirement and behavior when it is absent.
+- Build a clean installer and record compressed installer size, installed size, first-launch time, and startup time to first rendered page.
+- Record development prerequisites, build complexity, dependency count, and any maintenance or security concerns.
+
+### Selection criteria
+
+Lifecycle correctness, safe process management, and compatibility with the existing Django/Python application are hard requirements. Among candidates that pass those requirements, compare:
+
+1. Clean installer size and installed footprint.
+2. Startup time and memory usage.
+3. WebView2 availability and recovery behavior.
+4. Build reproducibility and maintenance burden.
+5. Ability to keep the local server private and the native shell's privileges narrow.
+
+The below-100-MB download target remains a measured constraint, not an assumed outcome. Windows 10/11 commonly includes the WebView2 runtime, but the prototype must verify actual behavior on a clean supported Windows installation. Do not silently rely on an online runtime download if the product requirement is offline installation.
+
+### Current findings
+
+- The existing package entry point src/plottwist/__init__.py is a placeholder, so no desktop lifecycle code needs to be preserved.
+- The existing pyproject.toml already defines the plottwist console entry point and the project uses Python 3.13 with uv.
+- The hosted Django settings currently require DJANGO_SECRET_KEY, use a checkout-relative SQLite path, and place execution artifacts below the project directory. Prototype configuration must override these paths without changing hosted defaults.
+- pywebview documentation describes a native window using the operating system's web engine and supports freezing with PyInstaller. On Windows its Chromium renderer depends on WebView2.
+- Tauri v2 documents Python API servers packaged with PyInstaller as a supported sidecar use case. Windows development requires the Rust toolchain, Microsoft C++ Build Tools, and WebView2.
+- Both candidates therefore depend on the same Windows WebView2 platform component. The meaningful comparison is primarily Python in-process integration versus a native shell supervising a Python sidecar, not browser-engine quality.
+
+### Phase 1 deliverables
+
+- Two runnable Windows prototypes using the same Plottwist Django runtime.
+- A repeatable Windows build/test workflow.
+- A comparison report containing actual measurements and known limitations.
+- A documented shell selection decision before Phase 2 begins.
+
+No shell is selected until the prototypes pass the required checks and their results are recorded.
+
+## Progress log
+
+### 2026-12-31 — Desktop workflow isolation and Phase 1
+
+- Settled the workflow isolation rule: desktop and hosted workflows own separate application state, persistence, ownership, and assistant history.
+- Central AI services provide generation/translation capabilities; desktop calls them directly and saves its own assistant history locally.
+- Existing central endpoints may be reused only when hosted persistence and other side effects can be separated reliably. Otherwise, create desktop-specific endpoints.
+- Confirmed the Phase 1 comparison candidates: Python + pywebview and Tauri v2 + Python sidecar. PySide6/Qt WebEngine is deferred from the first comparison due to its bundled engine size risk.
+- Inspected the actual package entry point, project configuration, Django settings, WSGI entry point, application URLs, and project development guidance.
+- Confirmed the public /about/ route is suitable as a low-side-effect page-rendering check; the workspace route creates a session and is not an appropriate first health check.
+- Reviewed current official pywebview and Tauri documentation for Windows WebView2 use, PyInstaller freezing, and Python sidecar support.
+- No prototype code or shell selection has been committed yet. The next action is to implement both minimal prototypes and the Windows build/measurement workflow without changing hosted application behavior.
