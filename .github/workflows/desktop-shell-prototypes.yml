@@ -71,6 +71,9 @@ jobs:
         shell: pwsh
         run: ./desktop/prototypes/build_windows.ps1
 
+      - name: Smoke-test the frozen Django server
+        run: uv run python desktop/prototypes/smoke_test_packaged_server.py dist/plottwist-server.exe
+
       - name: Generate Tauri application icons
         run: npm run icon --prefix desktop/prototypes/tauri
 
