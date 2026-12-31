@@ -23,11 +23,18 @@ The desktop application must not require the user to open an ordinary browser or
 - Plot rendering, workspace persistence, and supported PNG/PDF/DOCX/Python/MATLAB exports.
 - Local settings and data that survive application upgrades and restarts.
 
-### Online-dependent capabilities
+### Online-dependent capabilities currently present
 
-- AI assistant requests and other services that require Plottwist's central backend.
-- An online Plottwist account authenticates those central requests. One online account may be associated with multiple local profiles.
-- Loss of connectivity must not disable offline translation, execution, Labs, local workspaces, or exports.
+The existing application has two principal online-dependent product capabilities:
+
+1. **Groq MATLAB-to-Python translation.** The workspace currently supports the Groq translation engine. The native engine is local and is the offline path; it is not an online feature.
+2. **DSP AI assistant.** This includes the standalone DSP question/solution endpoint and the workspace assistant, which persists conversation messages against a saved workspace. Both call the configured Groq-backed assistant service.
+
+The desktop application adds a third online-facing capability: **signing into an existing central Plottwist account** to authorize access to those services. This is an account integration, not a third AI/product service.
+
+Other hosted account mechanisms include email-based registration/verification, password sign-in and reset, username/email/password management, account deletion, and optional Google sign-in. These are hosted account-management flows, not additional desktop online product capabilities. Desktop must not reproduce them as local-account requirements.
+
+One central online account may be connected to multiple local accounts. Each local account manages its own connection. Loss of connectivity or online sign-out must not disable offline translation, execution, Labs, local workspaces, or exports.
 
 The desktop application must not contain Groq credentials, Django production secrets, or other private server credentials. Online requests must be authenticated through the central service.
 
@@ -75,7 +82,9 @@ There are two distinct identities:
 - **Local profile:** created and authenticated on the device; available without internet; owns local workspaces and local data.
 - **Central Plottwist account:** authenticated online; authorizes central services such as AI assistance.
 
-These identities must not be conflated. A local profile must not require email verification or Google sign-in merely to be created or used offline. Local profiles are username-only. Creating or selecting a local profile requires no password, email address, email verification, or internet connection. Usernames identify local profiles; they are not credentials and must not be presented as proof of identity.
+These identities must not be conflated. A local account must not require email verification or online sign-in merely to be created or used offline. Local accounts are username-only. Creating or selecting a local account requires no password, email address, email verification, or internet connection. Usernames identify local accounts; they are not credentials and must not be presented as proof of identity.
+
+Desktop adds an online-account sign-in capability that the hosted web application's account UI does not need: after entering a local account, the user may sign into their existing central Plottwist account from desktop. This online sign-in is optional, separate from local account selection, and must not replace the active local Django user or transfer local workspace ownership. Signing out of the online account must leave the local account and its offline capabilities intact.
 
 Local workspaces and assistant history must remain available offline. An AI request may be sent only when connectivity and valid central authentication are available. Each local profile manages its own optional central-account connection; the same central account may be connected to multiple local profiles. Switching local profiles must never expose another profile's local data.
 
@@ -123,7 +132,7 @@ Do not introduce multiple shells or commit to a framework based only on theoreti
 - First supported desktop operating system(s).
 - Selected shell after the prototype comparison.
 - Local username uniqueness/normalization, profile switching, rename, and deletion behavior.
-- Secure central-account token storage and revocation behavior.
+- The central-account sign-in protocol/API and secure token storage, refresh, expiry, and revocation behavior. The existing hosted website uses Django browser sessions; whether those can authorize the local desktop service has not been established.
 - Upgrade and migration policy for the local SQLite database.
 - Whether local workspaces need import/export or backup in the first release.
 
@@ -146,8 +155,9 @@ Do not introduce multiple shells or commit to a framework based only on theoreti
    - Integrate native translation when available, existing execution, Labs, figures, and exports.
    - Verify all core workflows with network access disabled.
 5. **Central online services**
-   - Implement explicit central-account linking/authentication and token storage.
-   - Verify assistant behavior online, offline error handling, account switching, and profile isolation.
+   - Implement desktop sign-in to an existing central Plottwist account without replacing the active local account/session.
+   - Establish the supported central authentication/API protocol and secure token storage, refresh, expiry, and revocation behavior.
+   - Authorize Groq translation and both assistant entry points through the central service; verify offline error handling, online sign-out, local account switching, and profile isolation.
 6. **Packaging and release**
    - Build clean installers, measure size and startup performance, test upgrades/uninstall/data retention, and document supported platforms and limitations.
 
@@ -176,7 +186,9 @@ A feature is not complete because it works in the development checkout. Verify f
 - The desktop account layer is intentionally smaller than the hosted account system. Strip unused hosted account features rather than adding desktop-specific patches to the existing account flows.
 - Preserve the rest of the application. Maintain the authenticated-user/application ownership contract where practical and change only necessary integration points; hosted account behavior remains untouched.
 - Username-only accounts provide local account organization and data scoping, not identity verification or OS-level privacy. Separate Windows user accounts are required for protection from other users of the same Windows account.
-- Central Plottwist account remains optional and separate, used only for online services. A central account may be connected to multiple local profiles without merging their local data.
+- Central Plottwist account remains optional and separate. Desktop must add an explicit sign-in flow for an existing online account; this does not replace local account identity.
+- Repository review identified two principal online-dependent product capabilities: Groq MATLAB translation and the DSP AI assistant (standalone and workspace-persisted entry points). Native translation is local/offline.
+- Hosted account features such as email registration/verification, password management, account deletion, and Google sign-in are not desktop local-account requirements.
 - Offline operation must remain independent of central-account connectivity.
 
 - Confirmed repository: `Granzular/plottwist`.
