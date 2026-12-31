@@ -305,3 +305,15 @@ No shell is selected until the prototypes pass the required checks and their res
 - The first CI run failed only because the About page uses a lowercase wordmark while the test expected uppercase text. The test was made case-insensitive. The follow-up Windows workflow is queued; packaging and Rust compilation have not yet been verified.
 - The prototype intentionally does not validate the existing execution child-process path in a frozen build. That path requires a separately designed packaged Python runtime and is outside the shell-only comparison.
 - Native-window rendering, missing-WebView2 behavior, installed footprint, first-launch time, and shutdown behavior still require a successful Windows build and manual desktop verification.
+
+
+### 2026-12-31 — First Windows packaging measurements
+
+- The Windows shell-prototype workflow completed successfully on commit `34c65a9b972b9720b0b3063f1bd502c460d095a0`.
+- The pywebview standalone executable measured **134,991,999 bytes** (about **128.7 MiB**).
+- The Tauri NSIS installer measured **130.27 MiB**. Its packaged Django server sidecar measured **134,830,778 bytes** before installer compression.
+- The uploaded GitHub Actions artifact was **270,189,198 bytes** (about **257.6 MiB**) because the workflow placed both candidate deliverables in one artifact ZIP. This is not the size of one executable: it combines the pywebview executable and the Tauri installer.
+- The measured Tauri installer is still above the initial below-100-MB download target. The current PyInstaller configuration uses broad `--collect-all` directives for Django, allauth, NumPy, SciPy, Matplotlib, Groq, and the shell packages. Build logs show unnecessary test-module collection and optional backend hooks; the current package is not size-optimized.
+- The prototype's desktop client must not contain Groq SDK/provider code or credentials. Remove Groq from desktop packaging when the actual desktop HTTP service boundary is implemented; do not ship it merely because the hosted project currently depends on it.
+- The CI workflow now uploads the pywebview executable, Tauri installer, and size report as separate artifacts so each candidate can be downloaded and assessed independently. This changes artifact organization, not the underlying binary sizes.
+- Framework selection remains open. No production packaging decision has been made from this prototype build.
