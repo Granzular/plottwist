@@ -32,6 +32,7 @@ $env:PLOTTWIST_PROTOTYPE_DATA_DIR = Join-Path $env:TEMP "plottwist-shell-prototy
 uv run python -m unittest desktop.prototypes.test_server
 .\desktop\prototypes\build_windows.ps1
 npm install --prefix desktop/prototypes/tauri
+npm run icon --prefix desktop/prototypes/tauri
 npm run build --prefix desktop/prototypes/tauri
 ~~~
 
