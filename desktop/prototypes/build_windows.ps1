@@ -1,4 +1,5 @@
 $ErrorActionPreference = "Stop"
+$python = ".venv/Scripts/python.exe"
 
 $common = @(
     "--clean", "--noconfirm", "--onefile", "--paths", ".",
@@ -15,14 +16,14 @@ $common = @(
     "--add-data", "static;static"
 )
 
-python -m PyInstaller @common --name plottwist-server desktop/prototypes/server.py
+& $python -m PyInstaller @common --name plottwist-server desktop/prototypes/server.py
 
 $pywebviewArgs = $common + @(
     "--collect-all", "webview",
     "--collect-all", "pythonnet",
     "--collect-all", "clr_loader"
 )
-python -m PyInstaller @pywebviewArgs --name plottwist-pywebview desktop/prototypes/pywebview_app.py
+& $python -m PyInstaller @pywebviewArgs --name plottwist-pywebview desktop/prototypes/pywebview_app.py
 
 $triple = (rustc --print host-tuple).Trim()
 $sidecarDir = "desktop/prototypes/tauri/src-tauri/binaries"

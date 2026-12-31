@@ -1,0 +1,95 @@
+name: Desktop shell prototypes
+
+on:
+  push:
+    branches:
+      - feat/desktop-app-foundation
+    paths:
+      - "desktop/prototypes/**"
+      - ".github/workflows/desktop-shell-prototypes.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-shell-prototypes-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-prototypes:
+    name: Build Windows shell prototypes
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      DJANGO_SECRET_KEY: desktop-prototype-ci-only-secret
+      DJANGO_DEBUG: "True"
+      DJANGO_ALLOWED_HOSTS: 127.0.0.1,localhost
+      DB_ENGINE: sqlite
+      SITE_URL: https://plottwist-7b8e.onrender.com
+      MPLBACKEND: Agg
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install project dependencies
+        run: uv sync --frozen --all-groups
+
+      - name: Install prototype packaging dependencies
+        run: uv pip install --python .venv/Scripts/python.exe -r desktop/prototypes/requirements.txt
+
+      - name: Run shared Django server checks
+        shell: pwsh
+        run: |
+          $env:PLOTTWIST_PROTOTYPE_DATA_DIR = Join-Path $env:RUNNER_TEMP "plottwist-prototype-tests"
+          uv run python -m unittest desktop.prototypes.test_server
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build both Python prototypes and Tauri sidecar
+        shell: pwsh
+        run: ./desktop/prototypes/build_windows.ps1
+
+      - name: Build Tauri Windows installer
+        shell: pwsh
+        run: |
+          npm install --prefix desktop/prototypes/tauri
+          npm run build --prefix desktop/prototypes/tauri
+
+      - name: Collect prototype build measurements
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          Copy-Item dist/plottwist-pywebview.exe artifacts/
+          $installer = Get-ChildItem desktop/prototypes/tauri/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          if (-not $installer) { throw "Tauri NSIS installer was not produced." }
+          Copy-Item $installer.FullName artifacts/
+          Get-ChildItem artifacts -File | ForEach-Object {
+            "{0} {1}" -f $_.Name, $_.Length
+          } | Set-Content artifacts/build-sizes.txt
+
+      - name: Upload prototype installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: plottwist-windows-shell-prototypes
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
