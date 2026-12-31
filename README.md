@@ -459,6 +459,10 @@ DSP Labs contains three browser-based practicals: continuous signal generation a
 
 The main workspace translates MATLAB through Groq, validates the generated Python, executes it in a separate Python process, and provides temporary session-owned results and source/figure downloads. Workspace-user accounts, saved plot history, CSV exports, and a complete operating-system sandbox are not part of the implemented scope. Translation quality still requires review against the user's intended mathematics; DOCX pagination can vary by word processor.
 
+## Desktop application
+
+The desktop application is being developed as a separate packaged local runtime that reuses the existing Django frontend and backend in an embedded WebView. Its architecture, scope, decisions, progress, limitations, and implementation sequence are tracked in [docs/desktop-app.md](docs/desktop-app.md). The shell framework and first supported operating system remain subject to prototype validation.
+
 ## License
 
 plottwist is licensed under the [MIT License](LICENSE).
