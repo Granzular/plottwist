@@ -1,0 +1,11 @@
+{
+  "name": "plottwist-shell-prototype",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "build": "tauri build --bundles nsis"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}
