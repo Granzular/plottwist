@@ -290,4 +290,18 @@ No shell is selected until the prototypes pass the required checks and their res
 - Inspected the actual package entry point, project configuration, Django settings, WSGI entry point, application URLs, and project development guidance.
 - Confirmed the public /about/ route is suitable as a low-side-effect page-rendering check; the workspace route creates a session and is not an appropriate first health check.
 - Reviewed current official pywebview and Tauri documentation for Windows WebView2 use, PyInstaller freezing, and Python sidecar support.
-- No prototype code or shell selection has been committed yet. The next action is to implement both minimal prototypes and the Windows build/measurement workflow without changing hosted application behavior.
+- Prototype source and a Windows build workflow are now committed under desktop/prototypes/ and .github/workflows/desktop-shell-prototypes.yml. The first Windows CI attempt exposed an overly strict case-sensitive assertion in the About-page smoke test; the assertion was corrected. The subsequent build is pending. No shell has been selected.
+
+
+### 2026-12-31 — Phase 1 prototype implementation
+
+- Added a prototype-only Django settings override that redirects the SQLite database, media, and execution artifacts to a per-user prototype data directory. Hosted settings remain unchanged.
+- Added a shared WSGI server that binds to 127.0.0.1 on a dynamic port and exposes a readiness endpoint.
+- Added a pywebview prototype that runs Django in a background thread in the Python desktop process and shuts the server down when the window closes.
+- Added a Tauri v2 prototype that launches the same packaged Django server as a Python sidecar, waits for its readiness message, then creates the WebView window. A startup watchdog and exit-time child-process cleanup are included.
+- Added HTTP smoke tests for the existing About page and static CSS.
+- Added a Windows PowerShell build script and a manually dispatchable/push-triggered GitHub Actions workflow. The workflow builds the Python executables and Tauri NSIS installer and uploads the resulting installers as a short-lived artifact.
+- Added ignore rules for generated Tauri build outputs and sidecar binaries.
+- The first CI run failed only because the About page uses a lowercase wordmark while the test expected uppercase text. The test was made case-insensitive. The follow-up Windows workflow is queued; packaging and Rust compilation have not yet been verified.
+- The prototype intentionally does not validate the existing execution child-process path in a frozen build. That path requires a separately designed packaged Python runtime and is outside the shell-only comparison.
+- Native-window rendering, missing-WebView2 behavior, installed footprint, first-launch time, and shutdown behavior still require a successful Windows build and manual desktop verification.
