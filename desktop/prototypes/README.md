@@ -1,0 +1,55 @@
+# Desktop shell prototypes
+
+Temporary Phase 1 prototypes only. They are not production runtime code and
+must not be imported by the hosted application.
+
+## Candidates
+
+- **pywebview:** Python owns the native window and runs Django WSGI in a
+  background thread in the same process.
+- **Tauri v2:** Rust owns the native window and supervises the same Django WSGI
+  server as a packaged Python sidecar.
+
+Both use the same Django settings override, Python version, scientific
+dependencies, route, and static assets. The public About page is the render
+check because it does not create a session or mutate application data.
+
+## Windows 10/11 requirements
+
+- Python 3.13 and uv.
+- Node.js 22.
+- Rust stable and Microsoft C++ Build Tools.
+- Microsoft Edge WebView2 Runtime.
+
+## Local verification
+
+From the repository root:
+
+~~~powershell
+uv sync --frozen --all-groups
+uv pip install --python .venv/Scripts/python.exe -r desktop/prototypes/requirements.txt
+$env:PLOTTWIST_PROTOTYPE_DATA_DIR = Join-Path $env:TEMP "plottwist-shell-prototype"
+uv run python -m unittest desktop.prototypes.test_server
+.\desktop\prototypes\build_windows.ps1
+npm install --prefix desktop/prototypes/tauri
+npm run build --prefix desktop/prototypes/tauri
+~~~
+
+The pywebview executable is dist/plottwist-pywebview.exe. The Tauri NSIS
+installer is below desktop/prototypes/tauri/src-tauri/target/release/bundle/nsis/.
+
+The Tauri sidecar is the same packaged Django server executable used by the
+pywebview build. pywebview runs WSGI in-process; Tauri supervises the server
+as a child process.
+
+## Limitations
+
+- Frozen Python execution is not validated. The existing execution service
+  launches a child Python process and needs a separate packaged-runtime design.
+- The prototypes do not implement desktop accounts, local migrations, central
+  authentication, or remote AI endpoints.
+- They do not provide an OS security sandbox for submitted Python.
+- CI can build and run HTTP tests, but native-window rendering and clean
+  installation require a manual test on Windows.
+- Record installer size, installed size, first-launch time, time to first page,
+  process shutdown, and WebView2-missing behavior in docs/desktop-app.md.
