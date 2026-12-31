@@ -80,19 +80,37 @@ jobs:
       - name: Collect prototype build measurements
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
-          Copy-Item dist/plottwist-pywebview.exe artifacts/
+          New-Item -ItemType Directory -Force -Path artifacts/pywebview, artifacts/tauri, artifacts/measurements | Out-Null
+          Copy-Item dist/plottwist-pywebview.exe artifacts/pywebview/
           $installer = Get-ChildItem desktop/prototypes/tauri/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
           if (-not $installer) { throw "Tauri NSIS installer was not produced." }
-          Copy-Item $installer.FullName artifacts/
-          Get-ChildItem artifacts -File | ForEach-Object {
+          Copy-Item $installer.FullName artifacts/tauri/
+          Get-ChildItem artifacts/pywebview, artifacts/tauri -File | ForEach-Object {
             "{0} {1}" -f $_.Name, $_.Length
-          } | Set-Content artifacts/build-sizes.txt
+          } | Set-Content artifacts/measurements/build-sizes.txt
 
-      - name: Upload prototype installers
+      - name: Upload pywebview prototype
         uses: actions/upload-artifact@v7
         with:
-          name: plottwist-windows-shell-prototypes
-          path: artifacts/
+          name: plottwist-pywebview-prototype
+          path: artifacts/pywebview/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload Tauri installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: plottwist-tauri-prototype
+          path: artifacts/tauri/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload build measurements
+        uses: actions/upload-artifact@v7
+        with:
+          name: plottwist-desktop-build-measurements
+          path: artifacts/measurements/
           if-no-files-found: error
           retention-days: 14
