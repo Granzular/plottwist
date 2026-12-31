@@ -100,7 +100,7 @@ The below-100-MB download target is not yet verified. A complete offline install
 - Existing Django frontend and backend are reused.
 - Local Django/Python runtime provides offline capabilities.
 - Local profile identity and central online identity remain separate.
-- Windows/macOS/Linux framework choice is not yet final.
+- Windows is the first target. macOS/Linux are deferred. Framework choice is not yet final.
 - No Electron and no Android target.
 - Desktop implementation is independent of the ongoing native transpiler expansion and later package extraction.
 
@@ -165,6 +165,10 @@ A feature is not complete because it works in the development checkout. Verify f
 ## Progress log
 
 ### 2026-12-31 — Foundation started
+
+- Confirmed Windows-only first release (Windows 10/11); macOS/Linux are deferred.
+- Identified local account and offline/online lifecycle as first-class design work that must be specified before runtime implementation.
+- Proposed first-launch local profile creation, local authentication on subsequent launches, optional central-account linking, and non-blocking offline operation. These flows are proposals pending user confirmation.
 
 - Confirmed repository: `Granzular/plottwist`.
 - Confirmed default branch: `main`.
