@@ -8,7 +8,7 @@ use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 use url::Url;
 
-struct ServerProcess(Mutex<CommandChild>);
+struct ServerProcess(Mutex<Option<CommandChild>>);
 
 #[derive(Deserialize)]
 struct ReadyMessage {
@@ -25,7 +25,7 @@ fn main() {
                 .sidecar("plottwist-server")?
                 .args(["--json-ready"]);
             let (mut events, child) = sidecar.spawn()?;
-            app.manage(ServerProcess(Mutex::new(child)));
+            app.manage(ServerProcess(Mutex::new(Some(child))));
 
             let handle = app.handle().clone();
             let ready = Arc::new(AtomicBool::new(false));
@@ -97,7 +97,9 @@ fn main() {
         if matches!(event, RunEvent::Exit) {
             if let Some(server) = app_handle.try_state::<ServerProcess>() {
                 if let Ok(mut child) = server.0.lock() {
-                    let _ = child.kill();
+                    if let Some(child) = child.take() {
+                        let _ = child.kill();
+                    }
                 }
             }
         }
