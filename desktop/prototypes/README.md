@@ -31,6 +31,7 @@ uv pip install --python .venv/Scripts/python.exe -r desktop/prototypes/requireme
 $env:PLOTTWIST_PROTOTYPE_DATA_DIR = Join-Path $env:TEMP "plottwist-shell-prototype"
 uv run python -m unittest desktop.prototypes.test_server
 .\desktop\prototypes\build_windows.ps1
+uv run python desktop/prototypes/smoke_test_packaged_server.py dist/plottwist-server.exe
 npm install --prefix desktop/prototypes/tauri
 npm run icon --prefix desktop/prototypes/tauri
 npm run build --prefix desktop/prototypes/tauri
@@ -50,7 +51,8 @@ as a child process.
 - The prototypes do not implement desktop accounts, local migrations, central
   authentication, or remote AI endpoints.
 - They do not provide an OS security sandbox for submitted Python.
-- CI can build and run HTTP tests, but native-window rendering and clean
-  installation require a manual test on Windows.
+- CI runs source-level HTTP tests and smoke-tests the frozen Django server
+  executable. Native-window rendering and clean installation still require a
+  manual test on Windows.
 - Record installer size, installed size, first-launch time, time to first page,
   process shutdown, and WebView2-missing behavior in docs/desktop-app.md.
