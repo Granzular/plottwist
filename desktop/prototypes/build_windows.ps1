@@ -7,6 +7,7 @@ $common = @(
     "--collect-submodules", "config",
     "--collect-submodules", "core",
     "--collect-all", "django",
+    "--collect-all", "whitenoise",
     "--collect-all", "allauth",
     "--collect-all", "numpy",
     "--collect-all", "scipy",
