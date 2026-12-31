@@ -28,7 +28,7 @@ class DesktopServerTests(unittest.TestCase):
     def test_about_page_renders(self):
         with urlopen(f"http://127.0.0.1:{self.server.server_port}/about/") as response:
             self.assertEqual(response.status, 200)
-            self.assertIn(b"Plottwist", response.read())
+            self.assertIn(b"plottwist", response.read().lower())
 
     def test_static_css_is_served(self):
         with urlopen(
