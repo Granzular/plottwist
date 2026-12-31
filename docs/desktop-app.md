@@ -75,9 +75,11 @@ There are two distinct identities:
 - **Local profile:** created and authenticated on the device; available without internet; owns local workspaces and local data.
 - **Central Plottwist account:** authenticated online; authorizes central services such as AI assistance.
 
-These identities must not be conflated. A local profile must not require email verification or Google sign-in merely to be created or used offline. The exact local-profile creation, password recovery, profile switching, and central-account linking flows remain to be designed and tested.
+These identities must not be conflated. A local profile must not require email verification or Google sign-in merely to be created or used offline. Local profiles are username-only. Creating or selecting a local profile requires no password, email address, email verification, or internet connection. Usernames identify local profiles; they are not credentials and must not be presented as proof of identity.
 
-Local workspaces and assistant history must remain available offline. An AI request may be sent only when connectivity and valid central authentication are available. The policy for associating a central account with multiple local profiles must be explicit and must not cause local data to leak between profiles.
+Local workspaces and assistant history must remain available offline. An AI request may be sent only when connectivity and valid central authentication are available. Each local profile manages its own optional central-account connection; the same central account may be connected to multiple local profiles. Switching local profiles must never expose another profile's local data.
+
+**Security limitation:** username-only profiles provide organization and separation within the application, not authentication or a security boundary against someone with access to the same Windows user account or filesystem. Do not describe profile selection as secure login. Users who need OS-enforced privacy should use separate Windows user accounts. The application must still prevent accidental cross-profile data access through its own routing, queries, and UI.
 
 No cloud synchronization is implied by central-account linking. Sync, backup, and cross-device workspace transfer are outside the initial scope unless separately specified.
 
@@ -118,7 +120,7 @@ Do not introduce multiple shells or commit to a framework based only on theoreti
 
 - First supported desktop operating system(s).
 - Selected shell after the prototype comparison.
-- Local profile creation, authentication, recovery, and switching behavior.
+- Local profile creation, username uniqueness/normalization, profile switching, rename, and deletion behavior.
 - Secure central-account token storage and revocation behavior.
 - Upgrade and migration policy for the local SQLite database.
 - Whether local workspaces need import/export or backup in the first release.
@@ -137,7 +139,7 @@ Do not introduce multiple shells or commit to a framework based only on theoreti
    - Move SQLite, execution artifacts, caches, and other mutable data to the user-data directory.
    - Verify migrations and static asset serving from an installed build.
 4. **Offline product behavior**
-   - Implement local profile flows and local workspace ownership.
+   - Implement username-only local profile creation/selection and local workspace ownership. Do not add password or email fields.
    - Integrate native translation when available, existing execution, Labs, figures, and exports.
    - Verify all core workflows with network access disabled.
 5. **Central online services**
@@ -167,8 +169,10 @@ A feature is not complete because it works in the development checkout. Verify f
 ### 2026-12-31 — Foundation started
 
 - Confirmed Windows-only first release (Windows 10/11); macOS/Linux are deferred.
-- Identified local account and offline/online lifecycle as first-class design work that must be specified before runtime implementation.
-- Proposed first-launch local profile creation, local authentication on subsequent launches, optional central-account linking, and non-blocking offline operation. These flows are proposals pending user confirmation.
+- Settled local account identity: username only. No password, email address, email verification, or internet requirement for local profile creation or selection.
+- Local usernames identify profiles but do not authenticate users. Profile separation is an application-level organization boundary, not protection from other people using the same Windows account; document this limitation and rely on separate Windows accounts when OS-level privacy is required.
+- Central Plottwist account remains optional and separate, used only for online services. A central account may be connected to multiple local profiles without merging their local data.
+- Offline operation must remain independent of central-account connectivity.
 
 - Confirmed repository: `Granzular/plottwist`.
 - Confirmed default branch: `main`.
