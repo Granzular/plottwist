@@ -68,6 +68,9 @@ jobs:
         shell: pwsh
         run: ./desktop/prototypes/build_windows.ps1
 
+      - name: Generate Tauri application icons
+        run: npm run icon --prefix desktop/prototypes/tauri
+
       - name: Build Tauri Windows installer
         shell: pwsh
         run: |
