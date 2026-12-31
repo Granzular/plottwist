@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-shell-prototypes-\${{ github.ref }}
+  group: desktop-shell-prototypes-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -64,6 +64,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install Tauri CLI
+        run: npm install --prefix desktop/prototypes/tauri
+
       - name: Build both Python prototypes and Tauri sidecar
         shell: pwsh
         run: ./desktop/prototypes/build_windows.ps1
@@ -72,10 +75,7 @@ jobs:
         run: npm run icon --prefix desktop/prototypes/tauri
 
       - name: Build Tauri Windows installer
-        shell: pwsh
-        run: |
-          npm install --prefix desktop/prototypes/tauri
-          npm run build --prefix desktop/prototypes/tauri
+        run: npm run build --prefix desktop/prototypes/tauri
 
       - name: Collect prototype build measurements
         shell: pwsh
