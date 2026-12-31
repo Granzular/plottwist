@@ -79,7 +79,9 @@ These identities must not be conflated. A local profile must not require email v
 
 Local workspaces and assistant history must remain available offline. An AI request may be sent only when connectivity and valid central authentication are available. Each local profile manages its own optional central-account connection; the same central account may be connected to multiple local profiles. Switching local profiles must never expose another profile's local data.
 
-**Security limitation:** username-only profiles provide organization and separation within the application, not authentication or a security boundary against someone with access to the same Windows user account or filesystem. Do not describe profile selection as secure login. Users who need OS-enforced privacy should use separate Windows user accounts. The application must still prevent accidental cross-profile data access through its own routing, queries, and UI.
+**Security limitation:** username-only local accounts provide application-level account organization and data scoping, not identity verification or protection against someone with access to the same Windows user account or filesystem. Users who need OS-enforced privacy should use separate Windows user accounts. The application must still enforce active-account scoping in backend queries, routing, and UI to prevent accidental cross-account data access.
+
+**Replacement boundary:** replace the desktop account model and account-specific views/templates as a coherent unit. Do not rewrite workspace, Labs, translation, execution, plotting, or export features merely to accommodate the new account implementation. Preserve the application-facing authenticated-user contract where practical (for example, a stable user ID, username, and authenticated request identity), and adapt only the narrow ownership integration points that genuinely depend on hosted-account-specific fields or behavior. The hosted website's account model and flows remain unchanged.
 
 No cloud synchronization is implied by central-account linking. Sync, backup, and cross-device workspace transfer are outside the initial scope unless separately specified.
 
@@ -120,7 +122,7 @@ Do not introduce multiple shells or commit to a framework based only on theoreti
 
 - First supported desktop operating system(s).
 - Selected shell after the prototype comparison.
-- Local profile creation, username uniqueness/normalization, profile switching, rename, and deletion behavior.
+- Local username uniqueness/normalization, profile switching, rename, and deletion behavior.
 - Secure central-account token storage and revocation behavior.
 - Upgrade and migration policy for the local SQLite database.
 - Whether local workspaces need import/export or backup in the first release.
@@ -139,7 +141,8 @@ Do not introduce multiple shells or commit to a framework based only on theoreti
    - Move SQLite, execution artifacts, caches, and other mutable data to the user-data directory.
    - Verify migrations and static asset serving from an installed build.
 4. **Offline product behavior**
-   - Implement username-only local profile creation/selection and local workspace ownership. Do not add password or email fields.
+   - Replace the desktop account model and account-specific views/templates with a minimal username-only local account system.
+   - Integrate local account selection/session handling with the existing application-facing user contract and workspace ownership. Do not add password or email fields; do not alter hosted account flows.
    - Integrate native translation when available, existing execution, Labs, figures, and exports.
    - Verify all core workflows with network access disabled.
 5. **Central online services**
@@ -169,8 +172,10 @@ A feature is not complete because it works in the development checkout. Verify f
 ### 2026-12-31 — Foundation started
 
 - Confirmed Windows-only first release (Windows 10/11); macOS/Linux are deferred.
-- Settled local account identity: username only. No password, email address, email verification, or internet requirement for local profile creation or selection.
-- Local usernames identify profiles but do not authenticate users. Profile separation is an application-level organization boundary, not protection from other people using the same Windows account; document this limitation and rely on separate Windows accounts when OS-level privacy is required.
+- Settled desktop account architecture: completely replace the desktop account model and account-specific views/templates with a minimal username-only local account system. No password, email address, email verification, OTP, social login, or internet requirement.
+- The desktop account layer is intentionally smaller than the hosted account system. Strip unused hosted account features rather than adding desktop-specific patches to the existing account flows.
+- Preserve the rest of the application. Maintain the authenticated-user/application ownership contract where practical and change only necessary integration points; hosted account behavior remains untouched.
+- Username-only accounts provide local account organization and data scoping, not identity verification or OS-level privacy. Separate Windows user accounts are required for protection from other users of the same Windows account.
 - Central Plottwist account remains optional and separate, used only for online services. A central account may be connected to multiple local profiles without merging their local data.
 - Offline operation must remain independent of central-account connectivity.
 
@@ -180,5 +185,5 @@ A feature is not complete because it works in the development checkout. Verify f
 - Inspected the root project configuration, Django settings, account/workspace models, execution view, package entry point, and project development guidance.
 - Confirmed `src/plottwist/__init__.py` is a placeholder and the existing console entry point is not yet a desktop launcher.
 - Confirmed hosted settings currently place SQLite and execution artifacts relative to the checkout; desktop mode requires a separate settings/data-path strategy.
-- No desktop runtime, shell, local profile flow, or installer has been implemented yet.
+- No desktop runtime, shell, replacement local account implementation, or installer has been implemented yet.
 - Framework and initial target operating system remain open pending the first prototype comparison.
