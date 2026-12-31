@@ -317,3 +317,42 @@ No shell is selected until the prototypes pass the required checks and their res
 - The prototype's desktop client must not contain Groq SDK/provider code or credentials. Remove Groq from desktop packaging when the actual desktop HTTP service boundary is implemented; do not ship it merely because the hosted project currently depends on it.
 - The CI workflow now uploads the pywebview executable, Tauri installer, and size report as separate artifacts so each candidate can be downloaded and assessed independently. This changes artifact organization, not the underlying binary sizes.
 - Framework selection remains open. No production packaging decision has been made from this prototype build.
+
+
+## 2026-12-31 — First packaged runtime failure
+
+Manual Windows testing found that the PyWebView executable crashed before
+opening its window:
+
+`ModuleNotFoundError: No module named 'whitenoise'`
+
+The cause is the PyInstaller build configuration. Django's
+`MIDDLEWARE` setting names `whitenoise.middleware.WhiteNoiseMiddleware` as
+a string, so PyInstaller's static import analysis does not reliably discover
+that runtime import. The Tauri sidecar uses the same frozen Django server
+build, so it is affected by the same missing module. Its supervisor exits
+when the sidecar terminates before reporting readiness; this is the leading
+explanation for the Tauri launch failure, pending a rebuilt installer test.
+
+### Corrective changes
+
+- Added explicit collection of the `whitenoise` package to the shared
+  PyInstaller configuration. This covers both the middleware import and
+  WhiteNoise's storage backend.
+- Added a CI smoke test that launches the actual frozen server executable,
+  waits for its JSON readiness message, requests the About page over loopback,
+  and terminates the process.
+- Added the packaged-server smoke test to the local build instructions.
+- Source-level Django server tests alone are insufficient for frozen builds;
+  the packaged executable is now tested before the Tauri installer is built.
+
+### Current verification status
+
+- Confirmed from the traceback: PyWebView fails during Django middleware
+  initialization because WhiteNoise is absent from the frozen executable.
+- Confirmed from the shared build configuration: Tauri uses that same
+  executable as its sidecar.
+- Fix committed to the working branch; the next Windows CI run must pass the
+  frozen-server smoke test before either rebuilt artifact is considered ready.
+- Native window rendering and the rebuilt Tauri install/launch still require
+  manual verification on Windows.
