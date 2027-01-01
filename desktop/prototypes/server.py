@@ -35,12 +35,17 @@ class DesktopHealthMiddleware:
 def initialize_database():
     """Apply pending migrations before either shell reports the server ready."""
     import django
-    from django.core.management import call_command
     from django.db import connections
+    from django.db.migrations.executor import MigrationExecutor
 
     django.setup()
     try:
-        call_command("migrate", interactive=False, verbosity=0)
+        executor = MigrationExecutor(connections["default"])
+        targets = executor.loader.graph.leaf_nodes()
+        # A clean launch only needs the migration-state check. Avoid invoking
+        # the migration runner unless this app version actually has work to do.
+        if executor.migration_plan(targets):
+            executor.migrate(targets)
     finally:
         # Release the migration connection before the server starts. This is
         # important on Windows, where an open SQLite handle prevents cleanup
