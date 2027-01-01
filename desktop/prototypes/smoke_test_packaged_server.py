@@ -67,10 +67,14 @@ def main():
 
         fetch(message["health_url"])
         _, page = fetch(message["url"])
-        if b"plottwist" not in page.lower():
-            raise RuntimeError("Packaged Django About page did not render correctly.")
+        if b"workspace" not in page.lower():
+            raise RuntimeError("Packaged Django workspace page did not render correctly.")
 
-        base_url = message["url"].split("/about/", 1)[0]
+        base_url = message["url"].split("/workspace/", 1)[0]
+        _, about_page = fetch(base_url + "/about/")
+        if b"plottwist" not in about_page.lower():
+            raise RuntimeError("Packaged Django About page smoke test failed.")
+
         for path in (
             "/static/css/app.css",
             "/static/js/dist/workspace.js",
@@ -78,8 +82,8 @@ def main():
             fetch(base_url + path)
 
         print(
-            "Packaged Django server readiness, migrations, About page, CSS, "
-            "and workspace JavaScript smoke tests passed."
+            "Packaged Django server readiness, migrations, workspace and About pages, "
+            "CSS, and workspace JavaScript smoke tests passed."
         )
     finally:
         if process.poll() is None:
