@@ -68,10 +68,6 @@
         }
       });
 
-      const eventApi = window.__TAURI__ && window.__TAURI__.event;
-      if (eventApi && eventApi.listen) {
-        eventApi.listen("startup-status", event => window.setStartupState(event.payload));
-      }
     })();
   </script>
 </body>
