@@ -1,4 +1,4 @@
-"""Smoke-test the frozen Django server executable used by both shells."""
+"""Smoke-test the frozen Django server executable used by the Tauri sidecar."""
 import json
 import os
 import queue
