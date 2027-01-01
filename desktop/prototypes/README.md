@@ -1,25 +1,24 @@
-# Desktop shell prototypes
+# Tauri desktop shell prototype
 
-Temporary Phase 1 prototypes only. They are not production runtime code and
-must not be imported by the hosted application.
+Temporary Phase 1 prototype. This is not production runtime code and must not
+be imported by the hosted application.
 
-## Candidates
+## Selected shell
 
-- **pywebview:** Python owns the native window and runs Django WSGI in a
-  background thread in the same process.
-- **Tauri v2:** Rust owns the native window and supervises the same Django WSGI
-  server as a packaged Python sidecar.
+**Tauri v2** owns the Windows native window and supervises the packaged Django
+WSGI server as a Python sidecar. There is one desktop shell implementation;
+the earlier PyWebView comparison has been removed.
 
-Both use the same Django settings override, Python version, scientific
-dependencies, route, and static assets. The public About page is the render
-check because it does not create a session or mutate application data.
+The Django server binds to 127.0.0.1 on a dynamic port. Tauri waits for its
+readiness message, validates the application and health URLs, checks the health
+endpoint, and only then navigates the WebView to Plottwist.
 
 ## Windows 10/11 requirements
 
 - Python 3.13 and uv.
 - Node.js 22.
 - Rust stable and Microsoft C++ Build Tools.
-- Microsoft Edge WebView2 Runtime.
+- Microsoft Edge WebView2 Evergreen Runtime.
 
 ## Local verification
 
@@ -41,33 +40,33 @@ cargo test --manifest-path desktop/prototypes/tauri/src-tauri/Cargo.toml
 npm run build --prefix desktop/prototypes/tauri
 ~~~
 
-The pywebview executable is dist/plottwist-pywebview.exe. The Tauri NSIS
-installer is below desktop/prototypes/tauri/src-tauri/target/release/bundle/nsis/.
+The Tauri NSIS installer is below
+`desktop/prototypes/tauri/src-tauri/target/release/bundle/nsis/`.
 
-The Tauri sidecar is the same packaged Django server executable used by the
-pywebview build. pywebview runs WSGI in-process; Tauri supervises the server
-as a child process.
+## Runtime behavior
+
+- The Django sidecar applies pending database migrations before reporting
+  readiness.
+- SQLite, media, execution artifacts, and diagnostics are stored in the
+  per-user application-data directory, outside the installation directory.
+- Tauri supervises the sidecar process group and terminates it when the app
+  exits.
+- The NSIS installer checks for WebView2. The runtime is not bundled or
+  silently downloaded; users without it must install the Evergreen Standalone
+  Runtime and rerun the Plottwist installer.
 
 ## Limitations
 
 - Frozen Python execution is not validated. The existing execution service
   launches a child Python process and needs a separate packaged-runtime design.
-- The prototypes do not implement desktop accounts, central
-  authentication, or remote AI endpoints.
-- They do not provide an OS security sandbox for submitted Python.
-- Both shells apply pending Django migrations to their per-user SQLite database before reporting readiness. CI runs source-level HTTP tests and smoke-tests the frozen Django server
-  executable. Native-window rendering and clean installation still require a
-  manual test on Windows.
+- The prototype does not implement desktop accounts, central authentication,
+  or desktop-specific remote AI endpoints.
+- The desktop bundle does not include the Groq SDK or provider credentials.
+  Online AI features must use the central Plottwist HTTP service.
+- It does not provide an OS security sandbox for submitted Python.
+- CI covers source-level HTTP tests, the frozen Django server, Rust validation,
+  and NSIS packaging. Native-window rendering, clean installation, upgrades,
+  and process shutdown still require manual Windows verification.
 - Record installer size, installed size, first-launch time, time to first page,
-  process shutdown, and WebView2-missing behavior in docs/desktop-app.md.
-
-
-## Tauri startup diagnostics and WebView2 prerequisite
-
-The Tauri shell displays a startup window while the local server initializes. It validates the sidecar's loopback application and health URLs before navigating to Plottwist. Startup and sidecar errors are written to:
-
-`%LOCALAPPDATA%\Plottwist\ShellPrototype\logs\desktop.log`
-
-The NSIS installer checks for the Microsoft Edge WebView2 Evergreen Runtime before installing. The runtime is not bundled and is not downloaded silently. If it is missing, install the Evergreen Standalone Runtime from the official Microsoft WebView2 download page and rerun the Plottwist installer.
-
-The prototype continues to use the same local application data directory for its SQLite database, artifacts, media, and diagnostics.
+  upgrade behavior, process shutdown, and WebView2-missing behavior in
+  `docs/desktop-app.md`.
