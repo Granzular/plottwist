@@ -1,6 +1,14 @@
 name: Tauri desktop shell
 
 on:
+  pull_request:
+    branches:
+      - feat/desktop-app-foundation
+    paths:
+      - "desktop/prototypes/**"
+      - "static/js/**"
+      - "templates/core/workspace.html"
+      - ".github/workflows/desktop-shell-prototypes.yml"
   push:
     branches:
       - feat/desktop-app-foundation
