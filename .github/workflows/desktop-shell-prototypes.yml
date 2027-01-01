@@ -1,4 +1,4 @@
-name: Desktop shell prototypes
+name: Tauri desktop shell
 
 on:
   push:
@@ -15,12 +15,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-shell-prototypes-${{ github.ref }}
+  group: tauri-desktop-shell-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  windows-prototypes:
-    name: Build Windows shell prototypes
+  windows-tauri:
+    name: Build Windows Tauri installer
     runs-on: windows-latest
     timeout-minutes: 45
     env:
@@ -49,7 +49,7 @@ jobs:
       - name: Install project dependencies
         run: uv sync --frozen --all-groups
 
-      - name: Install prototype packaging dependencies
+      - name: Install desktop packaging dependency
         run: uv pip install --python .venv/Scripts/python.exe -r desktop/prototypes/requirements.txt
 
       - name: Set up Node.js
@@ -63,7 +63,7 @@ jobs:
       - name: Build packaged frontend assets
         run: npm run build:css && npm run build:js
 
-      - name: Run shared Django server checks
+      - name: Run Django server checks
         shell: pwsh
         run: |
           $env:PLOTTWIST_PROTOTYPE_DATA_DIR = Join-Path $env:RUNNER_TEMP "plottwist-prototype-tests"
@@ -75,7 +75,7 @@ jobs:
       - name: Install Tauri CLI
         run: npm install --prefix desktop/prototypes/tauri
 
-      - name: Build both Python prototypes and Tauri sidecar
+      - name: Build Django sidecar
         shell: pwsh
         run: ./desktop/prototypes/build_windows.ps1
 
@@ -94,31 +94,21 @@ jobs:
       - name: Build Tauri Windows installer
         run: npm run build --prefix desktop/prototypes/tauri
 
-      - name: Collect prototype build measurements
+      - name: Collect installer measurement
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path artifacts/pywebview, artifacts/tauri, artifacts/measurements | Out-Null
-          Copy-Item dist/plottwist-pywebview.exe artifacts/pywebview/
+          New-Item -ItemType Directory -Force -Path artifacts/tauri, artifacts/measurements | Out-Null
           $installer = Get-ChildItem desktop/prototypes/tauri/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
           if (-not $installer) { throw "Tauri NSIS installer was not produced." }
           Copy-Item $installer.FullName artifacts/tauri/
-          Get-ChildItem artifacts/pywebview, artifacts/tauri -File | ForEach-Object {
+          Get-ChildItem artifacts/tauri -File | ForEach-Object {
             "{0} {1}" -f $_.Name, $_.Length
           } | Set-Content artifacts/measurements/build-sizes.txt
-
-      - name: Upload pywebview prototype
-        uses: actions/upload-artifact@v7
-        with:
-          name: plottwist-pywebview-prototype
-          path: artifacts/pywebview/
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 14
 
       - name: Upload Tauri installer
         uses: actions/upload-artifact@v7
         with:
-          name: plottwist-tauri-prototype
+          name: plottwist-tauri-installer
           path: artifacts/tauri/
           if-no-files-found: error
           compression-level: 0
