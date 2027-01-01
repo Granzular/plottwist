@@ -88,7 +88,7 @@ def main():
     if args.json_ready:
         print(json.dumps({
             "event": "ready",
-            "url": f"http://127.0.0.1:{port}/about/",
+            "url": f"http://127.0.0.1:{port}/workspace/",
             "health_url": f"http://127.0.0.1:{port}/__desktop_health__",
         }), flush=True)
     else:
