@@ -75,7 +75,9 @@ fn publish_status(
 
     if let Some(window) = handle.get_webview_window("main") {
         if let Ok(payload) = serde_json::to_string(&update) {
-            let script = format!("window.setStartupState?.({payload});");
+            let script = format!(
+                "window.__plottwistStartupUpdate = {payload}; window.setStartupState?.({payload});"
+            );
             let _ = window.eval(&script);
         }
     }
