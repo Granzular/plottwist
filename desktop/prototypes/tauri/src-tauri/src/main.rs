@@ -271,12 +271,21 @@ fn main() {
         .plugin(tauri_plugin_shell::init())
         .setup(move |app| {
             let handle = app.handle().clone();
-            let window = app
-                .get_webview_window("main")
-                .ok_or("The configured Plottwist startup window was not created.")?;
+            if app.get_webview_window("main").is_none() {
+                return Err("The configured Plottwist startup window was not created.".into());
+            }
             let data_dir = data_root();
-            create_dir_all(&data_dir)?;
             let log_path = data_dir.join("logs").join("desktop.log");
+            if let Err(error) = create_dir_all(&data_dir) {
+                publish_status(
+                    &handle,
+                    &log_path,
+                    "Startup failed",
+                    &format!("Could not create the local application data directory: {error}"),
+                    true,
+                );
+                return Ok(());
+            }
             publish_status(
                 &handle,
                 &log_path,
@@ -440,7 +449,6 @@ fn main() {
                 }
             });
 
-            let _ = window;
             Ok(())
         })
         .build(tauri::generate_context!())
