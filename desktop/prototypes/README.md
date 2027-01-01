@@ -11,7 +11,7 @@ the earlier PyWebView comparison has been removed.
 
 The Django server binds to 127.0.0.1 on a dynamic port. Tauri waits for its
 readiness message, validates the application and health URLs, checks the health
-endpoint, and only then navigates the WebView to Plottwist.
+endpoint, and only then navigates the WebView to `/workspace/`.
 
 ## Windows 10/11 requirements
 
@@ -43,10 +43,23 @@ npm run build --prefix desktop/prototypes/tauri
 The Tauri NSIS installer is below
 `desktop/prototypes/tauri/src-tauri/target/release/bundle/nsis/`.
 
+## Startup presentation
+
+- The Windows application icon is generated from the existing Plottwist emblem at
+  `static/media/favicon.png`; the same emblem is shown beneath the startup animation.
+- The startup canvas reuses the homepage hero animation source. Its first 3.5 seconds
+  morph the graph-like form into the ribbon; the ribbon rotation continues afterward.
+- The emblem fades in at the end of that first phase. After a deliberate hold, the
+  canvas independently transitions into a low-opacity full-window background. The
+  startup status content fades in after that transition; the emblem remains visible.
+- The shell waits for this short intro sequence before navigating, but does not add
+  that delay when the server itself takes longer to become ready.
+
 ## Runtime behavior
 
-- The Django sidecar applies pending database migrations before reporting
-  readiness.
+- The Django sidecar checks the migration graph before reporting readiness and
+  invokes the migration runner only when the current app version has unapplied
+  migrations. A normal subsequent launch does not rerun the migration command.
 - SQLite, media, execution artifacts, and diagnostics are stored in the
   per-user application-data directory, outside the installation directory.
 - Tauri supervises the sidecar process group and terminates it when the app
