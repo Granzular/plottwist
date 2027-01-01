@@ -46,12 +46,10 @@
       line-height: 1;
       letter-spacing: -2px;
       text-align: center;
-      opacity: 0;
-      transform: translateY(6px);
-      transition: opacity .65s ease, transform .65s ease;
+      visibility: hidden;
       pointer-events: none;
     }
-    .startup-wordmark.visible { opacity: 1; transform: translateY(0); }
+    .startup-wordmark.visible { visibility: visible; }
 
     /* Existing startup-copy rules are intentionally unchanged. */
     .startup-copy {
@@ -99,7 +97,7 @@
     #copy-status { min-height: 18px; margin-top: 6px; color: #667069; font-size: 11px; }
 
     @media (prefers-reduced-motion: reduce) {
-      .startup-wordmark, .startup-copy { transition: none; }
+      .startup-copy { transition: none; }
     }
   </style>
 </head>
