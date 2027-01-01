@@ -17,7 +17,14 @@
     let ribbon;
     let projected;
     let elapsed = 0;
+    let morphComplete = false;
     let previousTime = null;
+
+    const announceMorphComplete = () => {
+        if (morphComplete) return;
+        morphComplete = true;
+        document.dispatchEvent(new CustomEvent('plottwist:hero-morph-complete'));
+    };
     let lastPaint = -Infinity;
     let frame = 0;
     let visible = true;
@@ -121,6 +128,7 @@
             }
         }
         if (!motion.matches && width && height) draw();
+        if (motion.matches) announceMorphComplete();
     };
 
     const pause = () => {
@@ -145,6 +153,7 @@
         }
         if (previousTime !== null) elapsed += (now - previousTime) / 1000;
         previousTime = now;
+        if (elapsed >= 3.5) announceMorphComplete();
         if (Math.min(window.devicePixelRatio || 1, 2) !== pixelRatio) resize();
         // Thirty paints per second are sufficient for this restrained background.
         if (now - lastPaint >= 1000 / 30) {
