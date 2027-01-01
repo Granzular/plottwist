@@ -85,7 +85,7 @@ def main():
     if args.json_ready:
         print(json.dumps({
             "event": "starting",
-            "message": "Preparing the local database and application server.",
+            "message": "Checking for required database updates and preparing the application server.",
         }), flush=True)
 
     server = create_server()
