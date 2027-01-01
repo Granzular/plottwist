@@ -12,7 +12,8 @@ use std::{
         Arc, Mutex,
     },
     thread,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    sync::OnceLock,
 };
 use tauri::{AppHandle, Manager, RunEvent};
 use tauri_plugin_shell::{
@@ -20,6 +21,8 @@ use tauri_plugin_shell::{
     ShellExt,
 };
 use url::Url;
+
+static STARTUP_STARTED: OnceLock<Instant> = OnceLock::new();
 
 struct ServerProcess(Mutex<Option<CommandChild>>);
 
@@ -229,12 +232,20 @@ fn handle_stdout_line(
                     false,
                 );
                 let result = (|| -> Result<(), String> {
-                    let app_url = validate_local_url(&raw_url, "/about/")?;
+                    let app_url = validate_local_url(&raw_url, "/workspace/")?;
                     let health_url = validate_local_url(&raw_health_url, "/__desktop_health__")?;
                     if app_url.port() != health_url.port() {
                         return Err("Application and health URLs use different local ports.".to_owned());
                     }
                     wait_for_health(&health_url)?;
+                    // Let the startup animation complete its emblem reveal and background transition.
+                    let minimum_intro = Duration::from_millis(7_600);
+                    if let Some(started) = STARTUP_STARTED.get() {
+                        let elapsed = started.elapsed();
+                        if elapsed < minimum_intro {
+                            thread::sleep(minimum_intro - elapsed);
+                        }
+                    }
                     let window = handle
                         .get_webview_window("main")
                         .ok_or_else(|| "The Plottwist startup window is unavailable.".to_owned())?;
@@ -313,6 +324,7 @@ fn report_window_creation_failure(error: &str) {
 }
 
 fn main() {
+    let _ = STARTUP_STARTED.set(Instant::now());
     let exiting = Arc::new(AtomicBool::new(false));
     let exiting_for_setup = Arc::clone(&exiting);
 
@@ -536,7 +548,7 @@ mod tests {
 
     #[test]
     fn accepts_only_expected_loopback_urls() {
-        assert!(validate_local_url("http://127.0.0.1:4312/about/", "/about/").is_ok());
+        assert!(validate_local_url("http://127.0.0.1:4312/workspace/", "/workspace/").is_ok());
         assert!(validate_local_url(
             "http://127.0.0.1:4312/__desktop_health__",
             "/__desktop_health__"
@@ -546,10 +558,10 @@ mod tests {
 
     #[test]
     fn rejects_external_hosts_and_unexpected_paths() {
-        assert!(validate_local_url("http://example.com:4312/about/", "/about/").is_err());
-        assert!(validate_local_url("http://localhost:4312/about/", "/about/").is_err());
-        assert!(validate_local_url("http://127.0.0.1:4312/run/", "/about/").is_err());
-        assert!(validate_local_url("https://127.0.0.1:4312/about/", "/about/").is_err());
+        assert!(validate_local_url("http://example.com:4312/workspace/", "/workspace/").is_err());
+        assert!(validate_local_url("http://localhost:4312/workspace/", "/workspace/").is_err());
+        assert!(validate_local_url("http://127.0.0.1:4312/about/", "/workspace/").is_err());
+        assert!(validate_local_url("https://127.0.0.1:4312/workspace/", "/workspace/").is_err());
     }
 
     #[test]
@@ -563,7 +575,7 @@ mod tests {
         assert!(starting.url.is_none());
 
         let ready = parse_sidecar_message(
-            r#"{"event":"ready","url":"http://127.0.0.1:4312/about/","health_url":"http://127.0.0.1:4312/__desktop_health__"}"#,
+            r#"{"event":"ready","url":"http://127.0.0.1:4312/workspace/","health_url":"http://127.0.0.1:4312/__desktop_health__"}"#,
         )
         .unwrap();
         assert_eq!(ready.event, "ready");
