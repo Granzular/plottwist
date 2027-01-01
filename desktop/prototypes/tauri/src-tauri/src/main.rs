@@ -170,6 +170,10 @@ fn wait_for_health(url: &Url) -> Result<(), String> {
     Err(last_error)
 }
 
+fn parse_sidecar_message(line: &str) -> Result<SidecarMessage, serde_json::Error> {
+    serde_json::from_str(line)
+}
+
 fn handle_stdout_line(
     line: &[u8],
     handle: &AppHandle,
@@ -182,7 +186,7 @@ fn handle_stdout_line(
         return;
     }
 
-    let message = match serde_json::from_str::<SidecarMessage>(&text) {
+    let message = match parse_sidecar_message(&text) {
         Ok(message) => message,
         Err(_) => {
             log_message(log_path, &format!("SIDECAR stdout: {text}"));
@@ -520,7 +524,13 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::validate_local_url;
+    use super::{check_health, parse_sidecar_message, validate_local_url};
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+        thread,
+    };
+    use url::Url;
 
     #[test]
     fn accepts_only_expected_loopback_urls() {
@@ -538,5 +548,61 @@ mod tests {
         assert!(validate_local_url("http://localhost:4312/about/", "/about/").is_err());
         assert!(validate_local_url("http://127.0.0.1:4312/run/", "/about/").is_err());
         assert!(validate_local_url("https://127.0.0.1:4312/about/", "/about/").is_err());
+    }
+
+    #[test]
+    fn parses_starting_and_ready_messages() {
+        let starting = parse_sidecar_message(
+            r#"{"event":"starting","message":"Applying migrations"}"#,
+        )
+        .unwrap();
+        assert_eq!(starting.event, "starting");
+        assert_eq!(starting.message.as_deref(), Some("Applying migrations"));
+        assert!(starting.url.is_none());
+
+        let ready = parse_sidecar_message(
+            r#"{"event":"ready","url":"http://127.0.0.1:4312/about/","health_url":"http://127.0.0.1:4312/__desktop_health__"}"#,
+        )
+        .unwrap();
+        assert_eq!(ready.event, "ready");
+        assert!(ready.url.is_some());
+        assert!(ready.health_url.is_some());
+    }
+
+    #[test]
+    fn rejects_malformed_sidecar_messages() {
+        assert!(parse_sidecar_message(r#"{"event":"ready""#).is_err());
+    }
+
+    fn health_url_with_response(status: &str, body: &str) -> Url {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let status = status.to_owned();
+        let body = body.to_owned();
+
+        thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0_u8; 512];
+            let _ = stream.read(&mut request);
+            let response = format!(
+                "HTTP/1.0 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.write_all(response.as_bytes());
+        });
+
+        Url::parse(&format!("http://127.0.0.1:{port}/__desktop_health__")).unwrap()
+    }
+
+    #[test]
+    fn health_check_requires_success_status_and_ready_payload() {
+        let healthy = health_url_with_response("200 OK", r#"{"status":"ready"}"#);
+        assert!(check_health(&healthy).is_ok());
+
+        let unavailable = health_url_with_response("503 Service Unavailable", r#"{"status":"ready"}"#);
+        assert!(check_health(&unavailable).is_err());
+
+        let incorrect_payload = health_url_with_response("200 OK", r#"{"status":"starting"}"#);
+        assert!(check_health(&incorrect_payload).is_err());
     }
 }
