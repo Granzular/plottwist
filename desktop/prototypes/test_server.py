@@ -30,6 +30,13 @@ class DesktopServerTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertIn(b"plottwist", response.read().lower())
 
+    def test_database_migrations_are_applied(self):
+        from django.db import connection
+
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT COUNT(*) FROM django_migrations")
+            self.assertGreater(cursor.fetchone()[0], 0)
+
     def test_static_css_is_served(self):
         with urlopen(
             f"http://127.0.0.1:{self.server.server_port}/static/css/app.css"

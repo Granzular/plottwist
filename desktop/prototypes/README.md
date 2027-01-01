@@ -48,10 +48,10 @@ as a child process.
 
 - Frozen Python execution is not validated. The existing execution service
   launches a child Python process and needs a separate packaged-runtime design.
-- The prototypes do not implement desktop accounts, local migrations, central
+- The prototypes do not implement desktop accounts, central
   authentication, or remote AI endpoints.
 - They do not provide an OS security sandbox for submitted Python.
-- CI runs source-level HTTP tests and smoke-tests the frozen Django server
+- Both shells apply pending Django migrations to their per-user SQLite database before reporting readiness. CI runs source-level HTTP tests and smoke-tests the frozen Django server
   executable. Native-window rendering and clean installation still require a
   manual test on Windows.
 - Record installer size, installed size, first-launch time, time to first page,

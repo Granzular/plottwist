@@ -40,22 +40,33 @@ fn main() {
             });
 
             tauri::async_runtime::spawn(async move {
+                let mut stdout_buffer = Vec::<u8>::new();
+                let mut window_created = false;
+
                 while let Some(event) = events.recv().await {
                     match event {
                         CommandEvent::Stdout(bytes) => {
-                            let line = String::from_utf8_lossy(&bytes);
-                            if let Ok(message) =
-                                serde_json::from_str::<ReadyMessage>(line.trim())
-                            {
-                                if message.event == "ready" {
+                            stdout_buffer.extend_from_slice(&bytes);
+
+                            while let Some(newline) = stdout_buffer.iter().position(|byte| *byte == b'\\n') {
+                                let line: Vec<u8> = stdout_buffer.drain(..=newline).collect();
+                                let line = String::from_utf8_lossy(&line);
+                                let Ok(message) = serde_json::from_str::<ReadyMessage>(line.trim()) else {
+                                    continue;
+                                };
+
+                                if message.event == "ready" && !window_created {
                                     let url = match Url::parse(&message.url) {
                                         Ok(url) => url,
-                                        Err(_) => {
+                                        Err(error) => {
+                                            eprintln!("Invalid local server URL: {error}");
                                             handle.exit(1);
-                                            break;
+                                            return;
                                         }
                                     };
                                     ready.store(true, Ordering::Release);
+                                    window_created = true;
+
                                     let window_handle = handle.clone();
                                     std::thread::spawn(move || {
                                         let result = WebviewWindowBuilder::new(
@@ -68,18 +79,23 @@ fn main() {
                                         .min_inner_size(900.0, 640.0)
                                         .build();
 
-                                        if result.is_err() {
+                                        if let Err(error) = result {
+                                            eprintln!("Failed to create Plottwist window: {error}");
                                             window_handle.exit(1);
                                         }
                                     });
-                                    break;
                                 }
                             }
                         }
                         CommandEvent::Stderr(bytes) => {
-                            eprintln!("{}", String::from_utf8_lossy(&bytes));
+                            eprintln!("Plottwist server: {}", String::from_utf8_lossy(&bytes));
                         }
-                        CommandEvent::Terminated(_) => {
+                        CommandEvent::Terminated(payload) => {
+                            if !window_created {
+                                eprintln!("Plottwist server exited before readiness: {payload:?}");
+                            } else {
+                                eprintln!("Plottwist server terminated: {payload:?}");
+                            }
                             handle.exit(1);
                             break;
                         }

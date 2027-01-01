@@ -356,3 +356,16 @@ explanation for the Tauri launch failure, pending a rebuilt installer test.
   frozen-server smoke test before either rebuilt artifact is considered ready.
 - Native window rendering and the rebuilt Tauri install/launch still require
   manual verification on Windows.
+
+
+### 2027-01-01 — Packaged startup and database initialization corrections
+
+Manual testing confirmed that the PyWebView shell can open after the WhiteNoise packaging correction, but the local database remained uninitialized. Inspection found that the shared server started WSGI without invoking Django migrations.
+
+- Added a shared database initialization step that runs `django.setup()` and `migrate --noinput` before WSGI is created. Both PyWebView and the Tauri sidecar use this path, so migrations complete before either shell can report readiness.
+- Added a server test that verifies the `django_migrations` table contains applied migrations.
+- Hardened Tauri sidecar output handling: stdout is buffered until complete newline-delimited JSON messages are available. The previous implementation attempted to parse each OS output chunk independently and could miss a valid readiness message split across chunks.
+- Tauri now continues monitoring the sidecar after readiness and logs premature termination/window-creation failures instead of silently dropping the event receiver.
+- Scope remains the shell prototype. This does not yet implement the final desktop account model, production database upgrade policy, or packaged Python execution runtime.
+
+Verification pending: Windows CI must pass the migration test and frozen-server smoke test; the rebuilt Tauri installer must then be manually launched on Windows. The earlier Tauri install remains a failed build for acceptance purposes.

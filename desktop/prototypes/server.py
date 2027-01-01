@@ -32,10 +32,20 @@ class DesktopHealthMiddleware:
         return self.application(environ, start_response)
 
 
+def initialize_database():
+    """Apply pending migrations before either shell reports the server ready."""
+    import django
+    from django.core.management import call_command
+
+    django.setup()
+    call_command("migrate", interactive=False, verbosity=0)
+
+
 def create_server():
     from django.contrib.staticfiles.handlers import StaticFilesHandler
     from django.core.wsgi import get_wsgi_application
 
+    initialize_database()
     application = StaticFilesHandler(get_wsgi_application())
     return make_server(
         "127.0.0.1", 0, DesktopHealthMiddleware(application),
