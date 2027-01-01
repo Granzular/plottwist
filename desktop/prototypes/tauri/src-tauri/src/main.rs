@@ -9,11 +9,10 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
     },
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
-    sync::OnceLock,
 };
 use tauri::{AppHandle, Manager, RunEvent};
 use tauri_plugin_shell::{
