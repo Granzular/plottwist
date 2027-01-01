@@ -11,21 +11,6 @@ import "../css/workspace-editor.css";
 hljs.registerLanguage("python", python);
 
 (() => {
-    const form = document.querySelector('#run-form');
-    const engineToggle = document.querySelector('#native-transpiler-toggle');
-    if (form && engineToggle) {
-        const baseAction = new URL(form.action, window.location.href);
-        baseAction.searchParams.delete('engine');
-
-        const updateEngine = () => {
-            const action = new URL(baseAction.href);
-            if (engineToggle.checked) action.searchParams.set('engine', 'native');
-            form.action = action.href;
-        };
-
-        engineToggle.addEventListener('change', updateEngine);
-        updateEngine();
-    }
     const source = document.querySelector('#matlab-code');
     const button = document.querySelector('#run-button');
     const label = document.querySelector('#run-label');
