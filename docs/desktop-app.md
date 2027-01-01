@@ -1,6 +1,6 @@
 # Plottwist Desktop Application
 
-**Status:** Architecture and implementation foundation  
+**Status:** Tauri selected; shell reliability and desktop runtime implementation in progress  
 **Working branch:** `feat/desktop-app-foundation`  
 **Baseline:** `main` at the start of this work  
 **Product boundary:** Desktop is a packaged local application; the hosted web application remains independently deployable and responsive for mobile browsers.
@@ -113,13 +113,15 @@ The below-100-MB download target is not yet verified. A complete offline install
 - Existing Django frontend and backend are reused.
 - Local Django/Python runtime provides offline capabilities.
 - Local profile identity and central online identity remain separate.
-- Windows is the first target. macOS/Linux are deferred. Framework choice is not yet final.
+- Windows is the first target. macOS/Linux are deferred. Tauri v2 is the selected shell.
 - No Electron and no Android target.
 - Desktop implementation is independent of the ongoing native transpiler expansion and later package extraction.
 
 ### Shell/framework selection
 
-Candidates require a measured prototype before commitment:
+**Decision (2027-01-01): Tauri v2 is selected.** Both prototypes were manually exercised to the current shell scope, and the user-observed installer-size difference was approximately 1 MB. That difference is not material enough to justify maintaining two shells. Continue with Tauri v2 and its packaged Django sidecar. PyWebView remains historical comparison work, not a supported product candidate.
+
+The selection does not mean the Tauri prototype has passed final acceptance. Its persistent initial black-screen issue remains unresolved and must be diagnosed before shell foundation acceptance.
 
 - **Python + pywebview:** direct fit with the Python/Django runtime and a relatively small shell; native WebView availability and packaging behavior must be validated per target OS.
 - **Tauri + system WebView:** small native shell and strong lifecycle integration, but requires a separately packaged Python runtime/sidecar and Rust build toolchain.
@@ -130,7 +132,6 @@ Do not introduce multiple shells or commit to a framework based only on theoreti
 ### Decisions still required
 
 - First supported desktop operating system(s).
-- Selected shell after the prototype comparison.
 - Local username uniqueness/normalization, profile switching, rename, and deletion behavior.
 - The central-account sign-in protocol/API and secure token storage, refresh, expiry, and revocation behavior. The existing hosted website uses Django browser sessions; whether those can authorize the local desktop service has not been established.
 - Upgrade and migration policy for the local SQLite database.
@@ -277,7 +278,7 @@ The below-100-MB download target remains a measured constraint, not an assumed o
 - A comparison report containing actual measurements and known limitations.
 - A documented shell selection decision before Phase 2 begins.
 
-No shell is selected until the prototypes pass the required checks and their results are recorded.
+The shell decision is recorded above. Remaining Tauri acceptance checks must pass before the desktop foundation is considered complete.
 
 ## Progress log
 
@@ -400,7 +401,7 @@ Verification pending: Windows CI must pass the migration test and frozen-server 
 - Keep mutable application data and diagnostics under the per-user local application data directory, outside the installation directory.
 - Keep the Tauri installer independent of an online WebView2 download. WebView2 remains an explicit Windows prerequisite; the installer now fails early with instructions if it is missing. A fully offline bundled WebView2 runtime would materially increase installer size and has not been selected.
 - Do not change hosted account flows, workspace ownership, production settings, or the final desktop account model in this shell correction.
-- Do not select a desktop shell from source inspection or CI compilation alone.
+- The shell selection is now Tauri v2, based on the user's manual comparison of both candidates. This does not waive installed-build acceptance.
 
 ### Verification added
 
@@ -434,3 +435,14 @@ Verification pending: Windows CI must pass the migration test and frozen-server 
 ### Correction to the earlier parser diagnosis
 
 The earlier progress entry suggested that Tauri's output chunking could split the JSON readiness line and that the parser correction might explain the launch failure. Tauri's shell plugin emits line-delimited stdout events; the available evidence did not establish that the prior parser was the cause. The defensive buffering remains, but the black-screen root cause was not proven by that parser change.
+
+
+## 2027-01-01 — Tauri shell selected
+
+- Selected Tauri v2 with the packaged Django sidecar as the sole desktop shell direction.
+- Both candidates worked to the current prototype scope; the observed installer-size difference was approximately 1 MB and was not considered a meaningful reason to retain two implementations.
+- PyWebView is no longer an active candidate. Keep its prototype only as historical comparison evidence until the build workflow and documentation are simplified.
+- The Tauri application's initial black screen remains an open defect. The configured initial window should load the bundled local `desktop/prototypes/tauri/ui/index.html` before the Django sidecar is ready. Therefore, a black screen at this stage points first to WebView2/window rendering or bundled-asset loading, not to Django migrations or the local About route.
+- Current Rust diagnostics record sidecar lifecycle events but do not capture WebView2 navigation failures or renderer console errors. The existing log alone may narrow the failure to before/after sidecar readiness, but may not identify a failed initial asset load.
+- Next diagnostic step: inspect the installed application's `%LOCALAPPDATA%\\Plottwist\\ShellPrototype\\logs\\desktop.log`, then add explicit initial-page load diagnostics and a non-black native window background so the failure stage is observable. Do not treat a cosmetic background change as the root-cause fix.
+- Shell acceptance remains blocked on resolving the initial black screen, passing fresh Windows CI, and manually verifying the rebuilt installed Tauri application.
