@@ -539,3 +539,6 @@ The earlier progress entry suggested that Tauri's output chunking could split th
 - Startup timings are explicit presentation timings derived from the homepage animation's 3.5-second first phase. They still require visual review against the live homepage and installed WebView.
 - No startup performance benchmark has yet been recorded for a clean first launch versus a subsequent launch.
 - The shell remains a prototype. These changes do not implement the final desktop account model, packaged Python execution runtime, central account linking, or desktop-specific remote AI endpoints.
+
+
+- Startup navigation is synchronized with the UI's intro-complete event; a 12-second fallback avoids an indefinite wait if the event is unavailable.
