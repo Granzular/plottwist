@@ -442,7 +442,27 @@ The earlier progress entry suggested that Tauri's output chunking could split th
 - Selected Tauri v2 with the packaged Django sidecar as the sole desktop shell direction.
 - Both candidates worked to the current prototype scope; the observed installer-size difference was approximately 1 MB and was not considered a meaningful reason to retain two implementations.
 - PyWebView is no longer an active candidate. Keep its prototype only as historical comparison evidence until the build workflow and documentation are simplified.
-- The Tauri application's initial black screen remains an open defect. The configured initial window should load the bundled local `desktop/prototypes/tauri/ui/index.html` before the Django sidecar is ready. Therefore, a black screen at this stage points first to WebView2/window rendering or bundled-asset loading, not to Django migrations or the local About route.
-- Current Rust diagnostics record sidecar lifecycle events but do not capture WebView2 navigation failures or renderer console errors. The existing log alone may narrow the failure to before/after sidecar readiness, but may not identify a failed initial asset load.
-- Next diagnostic step: inspect the installed application's `%LOCALAPPDATA%\\Plottwist\\ShellPrototype\\logs\\desktop.log`, then add explicit initial-page load diagnostics and a non-black native window background so the failure stage is observable. Do not treat a cosmetic background change as the root-cause fix.
-- Shell acceptance remains blocked on resolving the initial black screen, passing fresh Windows CI, and manually verifying the rebuilt installed Tauri application.
+- The user clarified that the apparent second window is a black window alongside the usable Plottwist window; closing either closes the other. The Tauri configuration declares only one WebView window, and Rust navigates that same `main` window from the bundled startup page to the local Django page. The two visible windows are therefore not two configured Tauri WebView windows.
+- The Rust entry point did not declare the Windows GUI subsystem for release builds. Without `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]`, the Tauri executable can retain a console window in addition to its native WebView window. This is the likely source of the black companion window.
+- Added the standard Windows subsystem attribute to the Tauri Rust entry point. Tauri's shell plugin already launches Windows sidecars with `CREATE_NO_WINDOW` while piping stdin/stdout/stderr, so the Django sidecar's JSON readiness protocol remains intact. Do not switch the PyInstaller server to windowed mode: its stdout readiness messages are part of the current supervisor contract.
+- The rebuilt release must confirm that only the native Plottwist window is visible. Source inspection supports this diagnosis, but the fix is not considered manually verified until a fresh Windows installer is built and launched.
+- Shell acceptance remains blocked on fresh Windows CI and manual verification of the rebuilt installed Tauri application.
+
+
+## 2027-01-01 — Tauri companion console window and first-run behavior
+
+### Window correction
+
+- Added the Windows GUI-subsystem attribute to the Tauri release entry point so release builds do not create a separate console window.
+- The configured Tauri app has exactly one WebView window. Startup content and the Django application are loaded sequentially in that same window.
+- The sidecar is launched by Tauri's shell plugin, which uses Windows `CREATE_NO_WINDOW` and redirects its standard streams. This preserves the newline-delimited JSON startup/readiness messages consumed by Rust.
+- Do not add PyInstaller `--windowed` / `--noconsole` to the Django sidecar unless its readiness and diagnostic IPC is deliberately moved away from stdout/stderr.
+- Verification pending: rebuild the NSIS installer and confirm that startup shows one native window, the application loads in it, and closing the window terminates the sidecar.
+
+### First-run and repeat-launch guarantees
+
+- The per-user data directory and SQLite database are persistent application data. Normal startup must never delete, recreate, or reset them.
+- Django migrations are checked at each launch so upgrades can apply newly introduced migrations. Django's migration recorder ensures already-applied migrations are not run again; only unapplied migrations execute. Repeating the migration command is an idempotent schema-upgrade check, not a database reset.
+- First-launch initialization must therefore be safe across restarts and interrupted launches. Existing local profiles, workspaces, settings, artifacts, and other persisted user data must remain intact.
+- Do not add a startup cleanup that removes the database, migration history, local profile data, or user artifacts. Any future one-time data bootstrap must have an explicit persisted completion marker or a naturally idempotent operation, and must be covered by restart tests.
+- Current automated coverage verifies migration application and that a second initialization does not reapply already-recorded migrations. Full persistence acceptance still requires a Windows installed-build restart test with data created before closing and checked after reopening.
