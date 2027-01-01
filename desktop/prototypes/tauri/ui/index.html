@@ -153,7 +153,16 @@
       // into the background independently.
       window.setTimeout(() => stage.classList.add("emblem-visible"), 3500);
       window.setTimeout(() => stage.classList.add("background-mode"), 5200);
-      window.setTimeout(() => copy.classList.add("visible"), 6800);
+      window.setTimeout(() => {
+        copy.classList.add("visible");
+        window.setTimeout(() => {
+          const emit = window.__TAURI__?.event?.emit;
+          if (emit) {
+            const result = emit("plottwist-startup-intro-complete");
+            result?.catch?.(() => {});
+          }
+        }, 700);
+      }, 6800);
 
       document.querySelector("#copy-log").addEventListener("click", async () => {
         try {
