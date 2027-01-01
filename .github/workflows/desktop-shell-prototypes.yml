@@ -3,7 +3,7 @@ name: Tauri desktop shell
 on:
   pull_request:
     branches:
-      - feat/desktop-app-foundation
+      - main
     paths:
       - "desktop/prototypes/**"
       - "static/js/**"
