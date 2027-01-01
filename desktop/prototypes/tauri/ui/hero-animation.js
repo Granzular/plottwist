@@ -7,7 +7,7 @@
 
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const events = new AbortController();
-    const accent = getComputedStyle(hero).getPropertyValue('--color-accent').trim() || '#31543f';
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim() || '#31543f';
     let width = 0;
     let height = 0;
     let pixelRatio = 1;
@@ -19,17 +19,17 @@
     let elapsed = 0;
     let morphComplete = false;
     let previousTime = null;
+    let lastPaint = -Infinity;
+    let frame = 0;
+    let visible = true;
+    let suspended = false;
+    let disposed = false;
 
     const announceMorphComplete = () => {
         if (morphComplete) return;
         morphComplete = true;
         document.dispatchEvent(new CustomEvent('plottwist:hero-morph-complete'));
     };
-    let lastPaint = -Infinity;
-    let frame = 0;
-    let visible = true;
-    let suspended = false;
-    let disposed = false;
 
     const clear = () => {
         context.clearRect(0, 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
@@ -37,7 +37,7 @@
 
     const draw = () => {
         clear();
-        // One eased morph over 3.5 seconds, then continued ribbon rotation.
+        // Keep the homepage's original 3.5-second eased graph-to-ribbon morph.
         const progress = Math.min(elapsed / 3.5, 1);
         const morph = progress < 0.5
             ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2;
@@ -48,6 +48,7 @@
         const mobile = width < 768;
         const centerX = width * (mobile ? 0.52 : 0.48);
         const centerY = height * (mobile ? 0.28 : 0.5);
+        const backgroundMode = document.querySelector('.startup-stage')?.classList.contains('background-mode');
 
         for (let i = 0; i <= uSteps; i++) {
             const wave = Math.sin(i / uSteps * 10 + elapsed * 2);
@@ -64,8 +65,10 @@
         }
 
         context.strokeStyle = accent;
-        context.lineWidth = 0.8;
-        context.globalAlpha = mobile ? 0.16 : 0.23;
+        context.lineWidth = backgroundMode ? 0.8 : 1.5;
+        context.globalAlpha = backgroundMode
+            ? (mobile ? 0.16 : 0.23)
+            : (mobile ? 0.30 : 0.44);
         context.beginPath();
         for (let j = 0; j <= vSteps; j++) {
             for (let i = 0; i <= uSteps; i++) {
@@ -75,7 +78,10 @@
             }
         }
         context.stroke();
-        context.globalAlpha = mobile ? 0.09 : 0.13;
+
+        context.globalAlpha = backgroundMode
+            ? (mobile ? 0.09 : 0.13)
+            : (mobile ? 0.20 : 0.30);
         context.beginPath();
         for (let i = 0; i <= uSteps; i++) {
             for (let j = 0; j <= vSteps; j++) {
@@ -85,6 +91,7 @@
             }
         }
         context.stroke();
+        context.globalAlpha = 1;
     };
 
     const resize = () => {
@@ -118,7 +125,7 @@
                     graph[offset] = (u - 0.5) * 450;
                     graph[offset + 1] = Math.cos(v * 6) * 35;
                     graph[offset + 2] = (v - 0.5) * 260;
-                    // Preserve the supplied figure-eight curve and ribbon twist.
+                    // Preserve the homepage figure-eight curve and ribbon twist.
                     ribbon[offset] = (Math.sin(angle) + 0.45 * Math.sin(2 * angle)
                         + Math.cos(twist) * band) * 130;
                     ribbon[offset + 1] = Math.cos(angle) * 1.45 * 130;
@@ -137,6 +144,7 @@
         previousTime = null;
         lastPaint = -Infinity;
     };
+
     const dispose = () => {
         disposed = true;
         pause();
@@ -145,7 +153,8 @@
         visibilityObserver?.disconnect();
         clear();
     };
-    const animate = (now) => {
+
+    const animate = now => {
         frame = 0;
         if (!hero.isConnected) {
             dispose();
@@ -162,13 +171,20 @@
         }
         frame = requestAnimationFrame(animate);
     };
+
     const update = () => {
         if (disposed) return;
         if (motion.matches || document.hidden || !visible || suspended || !width || !height) {
             pause();
-            if (motion.matches) clear();
-        } else if (!frame) frame = requestAnimationFrame(animate);
+            if (motion.matches) {
+                announceMorphComplete();
+                clear();
+            }
+        } else if (!frame) {
+            frame = requestAnimationFrame(animate);
+        }
     };
+
     const sizeObserver = window.ResizeObserver ? new ResizeObserver(() => {
         resize();
         update();
