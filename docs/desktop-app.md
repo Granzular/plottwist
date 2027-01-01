@@ -369,3 +369,68 @@ Manual testing confirmed that the PyWebView shell can open after the WhiteNoise 
 - Scope remains the shell prototype. This does not yet implement the final desktop account model, production database upgrade policy, or packaged Python execution runtime.
 
 Verification pending: Windows CI must pass the migration test and frozen-server smoke test; the rebuilt Tauri installer must then be manually launched on Windows. The earlier Tauri install remains a failed build for acceptance purposes.
+
+
+## Phase 1 — Desktop shell audit and corrective implementation
+
+**Audit date:** 2027-01-01  
+**Scope:** Windows prototype startup, sidecar lifecycle, local database initialization, packaged static assets, diagnostics, installer prerequisites, and the CI regression found during the audit.
+
+### Findings and corrections
+
+| Area | Finding | Correction |
+|---|---|---|
+| Startup visibility | The Tauri configuration declared no initial window. The HTML splash was never displayed, and a window appeared only after sidecar readiness. | Tauri now creates the startup window immediately and navigates that same window to the local Plottwist page only after health verification. |
+| Startup progress | Migrations ran before readiness without a user-visible state. A fixed 25-second watchdog exited the application. | The sidecar emits a startup event before migrations. The splash reports startup state, and a three-minute watchdog reports a recoverable error instead of silently terminating the app. |
+| Sidecar startup | Spawn errors propagated out of setup and could terminate the shell. | Sidecar lookup and spawn failures are caught and shown in the startup window. |
+| Readiness | The shell trusted the URL in the ready message and did not use the supplied health URL. | Both URLs are validated as explicit loopback HTTP URLs with expected paths and the same dynamic port. The health endpoint is checked before navigation. |
+| Process events | Process errors were ignored. Premature termination caused an automatic exit. | Stdout, stderr, process errors, termination, malformed output, and channel closure are recorded and surfaced. Unexpected server exit after startup displays a blocking in-app failure message. |
+| Diagnostics | Only eprintln was used, which is not useful to users launching a GUI installer. | Tauri writes a persistent log to the local application data directory at Plottwist/ShellPrototype/logs/desktop.log. Startup failures show the log path and provide a copy action. |
+| Shutdown | Killing the direct PyInstaller sidecar did not guarantee termination of its child process tree. | Tauri launches the sidecar in a Windows Job Object using set_process_group(true) and enables kill-on-drop. The child is explicitly killed on application exit. |
+| SQLite lifecycle | Migration setup left a connection open; Windows refused to remove the test database. | Migration connections are closed in a finally block. Tests use one isolated database for the class and close Django connections before deleting it. |
+| Migration behavior | Only a migration-table count was checked. | Tests verify migrations are applied and re-running initialization is idempotent. |
+| Packaged static files | The frozen-server smoke test checked only the About page. | The packaged executable smoke test now checks the health endpoint, About page, CSS, and the built workspace JavaScript. |
+| Workspace engine regression | The CI browser test found that enabling the native-transpiler switch did not update the form action. The engine handler was a separately loaded static script, while the test workflow did not rebuild the workspace bundle from its source. | Engine selection is now initialized and handled in the workspace JavaScript entry point. Both CI workflows build the workspace bundle before tests/package smoke checks. The redundant standalone script include and file are removed. |
+| WebView2 prerequisite | The NSIS installer skipped runtime installation without checking whether WebView2 existed. | A pre-install NSIS hook checks the documented machine/user WebView2 registry entries and stops with installation instructions if no runtime is registered. It does not silently download or bundle the runtime. |
+
+### Decisions
+
+- Keep the current comparison as two prototypes: PyWebView and Tauri v2 with the same packaged Django sidecar.
+- Keep the local Django server bound to 127.0.0.1 on a dynamic port. The shell validates this boundary before navigation.
+- Keep mutable application data and diagnostics under the per-user local application data directory, outside the installation directory.
+- Keep the Tauri installer independent of an online WebView2 download. WebView2 remains an explicit Windows prerequisite; the installer now fails early with instructions if it is missing. A fully offline bundled WebView2 runtime would materially increase installer size and has not been selected.
+- Do not change hosted account flows, workspace ownership, production settings, or the final desktop account model in this shell correction.
+- Do not select a desktop shell from source inspection or CI compilation alone.
+
+### Verification added
+
+- Windows source-level HTTP tests cover loopback health, About rendering, static CSS and workspace JavaScript, applied migrations, and migration idempotency.
+- The frozen-server smoke test covers readiness, health, About rendering, CSS, and the built workspace bundle.
+- Rust unit tests cover acceptance of the expected loopback URLs and rejection of external hosts, unexpected paths, and non-HTTP URLs.
+- The Windows workflow builds frontend assets before freezing the Django server, runs Rust unit tests, and builds the NSIS installer.
+- The Django browser test continues to assert that the native-transpiler switch updates the run URL. It is not weakened or skipped.
+
+### Remaining acceptance work and limitations
+
+- CI compilation and automated tests do not verify native WebView rendering, the actual installed NSIS experience, or process-tree termination on a user's Windows installation. Those still require a clean Windows 10/11 installed-build test.
+- The WebView2 pre-install check is a registry-based prerequisite check using Microsoft's documented Evergreen Runtime registration keys. The runtime is not bundled; users without it must install it separately.
+- The three-minute startup watchdog reports a problem but does not kill a server that may still be initializing. A later valid readiness event can still complete startup.
+- The shell prototype still does not implement local desktop accounts, the final execution runtime, central account linking, or desktop-specific remote AI endpoints.
+- No shell has been selected. No production release is authorized by this audit.
+
+### Progress
+
+- [x] Inspect the current startup and shutdown implementation.
+- [x] Correct database connection cleanup and migration test isolation.
+- [x] Add visible Tauri startup window and progress/error states.
+- [x] Validate sidecar URLs and health before navigation.
+- [x] Add persistent logs and process-tree shutdown.
+- [x] Add WebView2 installer prerequisite check.
+- [x] Correct the native-transpiler browser regression at its bundle boundary.
+- [x] Expand packaged runtime and Rust URL validation tests.
+- [ ] Pass the updated Windows and Django CI workflows.
+- [ ] Manually verify the rebuilt installed Tauri application on Windows 10/11.
+
+### Correction to the earlier parser diagnosis
+
+The earlier progress entry suggested that Tauri's output chunking could split the JSON readiness line and that the parser correction might explain the launch failure. Tauri's shell plugin emits line-delimited stdout events; the available evidence did not establish that the prior parser was the cause. The defensive buffering remains, but the black-screen root cause was not proven by that parser change.
