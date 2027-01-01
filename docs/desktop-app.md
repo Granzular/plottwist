@@ -591,3 +591,39 @@ This corrects synchronization between the actual animation and the emblem/backgr
 ### Scope and direction
 
 This is a narrowly scoped restoration of the established script boundary. Keep the native engine toggle independent from the CodeMirror editor bundle unless a future change demonstrates a need to consolidate them and includes browser coverage for the resulting event behavior.
+
+
+## 2027-01-01 — Correct desktop startup branding and direct animation handoff
+
+### Current implementation (supersedes the earlier emblem-based startup description)
+
+- Removed the Plottwist emblem image from the startup page. The startup wordmark is plain lowercase text, not an SVG/raster logo or animated canvas element.
+- Added a large, bold, static `plottwist` heading using the public website's Georgia / Times New Roman serif wordmark family, the existing accent colour, and a larger desktop heading size.
+- The wordmark is a separate sibling of the animation viewport and the existing `.startup-copy` section. It is not part of the animation layer and has no opacity, transform, or position animation.
+- Its vertical position is calculated from the existing startup-copy element's rendered top edge. This places it above the existing heading/content without inserting it into that section or changing the existing `.startup-copy` layout rules. Resize and content-size changes recalculate its position.
+- Preserved the existing startup-copy markup, text, bottom positioning, width, typography, and reveal behavior.
+- The animation viewport now fills the startup window from the first frame. The morph-complete handoff does not change the canvas dimensions, viewport position, scale, or geometry.
+- At the 3.5-second morph boundary, the animation switches directly from the stronger initial stroke treatment to the quieter background treatment. No delayed second phase, canvas movement, scaling, or fade transition is used for the handoff.
+- Increased initial line thickness and brightness while retaining the homepage animation's graph/ribbon geometry, easing, 3.5-second morph, and continuing ribbon rotation.
+- The UI still emits `plottwist-startup-intro-complete` after the normal startup content is revealed. The Tauri navigation gate and Django sidecar lifecycle are not changed.
+
+### Scope and decisions
+
+- Changed only `desktop/prototypes/tauri/ui/index.html`, `desktop/prototypes/tauri/ui/hero-animation.js`, and this documentation entry.
+- The homepage's `static/js/hero-animation.js` and hosted application styles were not modified.
+- No change to sidecar launch, migration checks, readiness validation, persistent data paths, health checks, or the `/workspace/` destination.
+- The older progress entry describing an emblem reveal followed by a delayed background transition is historical and is superseded by this section.
+
+### Verification and limitations
+
+- [x] Inspected the current branch versions of the startup HTML, desktop animation, homepage animation, website CSS, and desktop architecture documentation before editing.
+- [x] Confirmed the existing startup-copy block and its CSS rules were retained.
+- [x] Confirmed the startup wordmark is separate from both the animation canvas and startup-copy section.
+- [x] Confirmed the animation viewport is full-window from initialization and has no CSS handoff transition.
+- [x] Confirmed the desktop animation retains the homepage geometry and morph timing while applying a stronger initial stroke treatment.
+- [x] Confirmed the reduced-motion path still dispatches the morph-complete event so the startup sequence cannot wait indefinitely for animation frames.
+- [ ] Run the Tauri Windows workflow against the updated branch.
+- [ ] Launch the rebuilt installed application on Windows 10/11 and verify wordmark placement, direct handoff, reduced-motion behavior, startup error state, and workspace navigation.
+- [ ] Confirm the startup intro event still coordinates correctly with slow and fast Django readiness in the installed build.
+
+The code has been updated on the feature branch, but no installed Windows WebView visual or interactive verification has been performed in this change. Do not mark desktop startup acceptance complete until the remaining checks pass.
