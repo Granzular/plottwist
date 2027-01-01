@@ -263,6 +263,49 @@ fn handle_stdout_line(
     }
 }
 
+#[cfg(windows)]
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn MessageBoxW(
+        window: *mut std::ffi::c_void,
+        text: *const u16,
+        caption: *const u16,
+        kind: u32,
+    ) -> i32;
+}
+
+fn report_window_creation_failure(error: &str) {
+    let log_path = data_root().join("logs").join("desktop.log");
+    log_message(
+        &log_path,
+        &format!("TAURI WEBVIEW CREATION FAILED: {error}"),
+    );
+    let message = format!(
+        "Plottwist could not create its desktop window.\n\n{error}\n\nDiagnostic log: {}",
+        log_path.display()
+    );
+
+    #[cfg(windows)]
+    {
+        let text = message.encode_utf16().chain(std::iter::once(0)).collect::<Vec<_>>();
+        let caption = "Plottwist startup error"
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect::<Vec<_>>();
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                text.as_ptr(),
+                caption.as_ptr(),
+                0x10,
+            );
+        }
+    }
+
+    #[cfg(not(windows))]
+    eprintln!("{message}");
+}
+
 fn main() {
     let exiting = Arc::new(AtomicBool::new(false));
     let exiting_for_setup = Arc::clone(&exiting);
@@ -451,8 +494,15 @@ fn main() {
 
             Ok(())
         })
-        .build(tauri::generate_context!())
-        .expect("failed to initialize the Plottwist desktop shell");
+        .build(tauri::generate_context!());
+
+    let application = match application {
+        Ok(application) => application,
+        Err(error) => {
+            report_window_creation_failure(&error.to_string());
+            return;
+        }
+    };
 
     application.run(move |app_handle, event| {
         if matches!(event, RunEvent::Exit) {
