@@ -504,3 +504,38 @@ The earlier progress entry suggested that Tauri's output chunking could split th
 - The installer artifact is available from the workflow run for 14 days. This is a CI build artifact, not a signed public release.
 - The separate Django test workflow was cancelled before dependency installation and did not run. Its suite is not verified by this run.
 - Manual Windows installation, the single-window startup fix, installed-app upgrade/data preservation, and process shutdown remain unverified.
+
+
+## 2027-01-01 — Desktop startup branding, destination, and repeat-launch optimization
+
+### Implemented on `feat/desktop-app-foundation`
+
+- Replaced the temporary geometric Tauri icon with the existing Plottwist emblem sourced from `static/media/favicon.png`. The generated Tauri icon set uses that mark; no new logo was invented.
+- Added the same emblem beneath the desktop startup animation. It fades in at the boundary between the homepage animation's two phases.
+- Reused the actual homepage hero animation implementation in the Tauri startup page. The first phase is the 3.5-second graph-to-ribbon morph; the second phase continues the ribbon rotation.
+- Kept the emblem reveal and the animation's transition to a background as separate events. The emblem begins appearing at 3.5 seconds; the background transition starts at 5.2 seconds; startup status content appears after that transition. The emblem remains visible over the final background composition.
+- The startup shell holds its intro sequence only when the server becomes ready sooner than the intro. A slow first launch does not receive an additional fixed delay after readiness.
+- Changed the sidecar's application URL and Rust validation to open `/workspace/`. `/about/` remains available for the existing server smoke test, but is no longer the desktop landing destination.
+- Changed database startup initialization to inspect the migration graph and invoke the migration runner only when unapplied migrations exist. Existing SQLite data and migration history are retained. The test suite now asserts that a current database does not invoke the migration runner on a subsequent initialization.
+
+### Scope and decisions
+
+- Keep Django as a Tauri-managed sidecar. No Windows service is introduced.
+- First launch still performs required initial database migrations. Later launches perform a pending-migration check; they do not repeat the migration runner when the database is current.
+- The homepage animation is reused from its source file, not approximated or re-created. Its 3.5-second morph and continuing ribbon phase remain unchanged.
+- The app icon and startup emblem use the existing favicon emblem asset. The startup status copy is a separate element and fades in only after the background transition.
+
+### Verification and remaining work
+
+- [ ] Run the Windows Tauri workflow after these changes; it builds the frozen server, runs server tests, runs Rust URL validation tests, generates the app icon set, and builds the NSIS installer.
+- [ ] Inspect the generated Windows icon at taskbar, Start menu, and installer sizes. The SVG embeds the repository's existing raster emblem; verify the generated icon is crisp at small sizes.
+- [ ] Manually verify the full startup timing and composition on Windows, including the interval between emblem reveal and background transition.
+- [ ] Confirm the startup screen waits for the intro only when server readiness arrives early, and opens the workspace immediately after readiness when startup takes longer.
+- [ ] Confirm subsequent installed launches are faster with a real persisted database. Migration-plan checks and Django initialization still have a cost; this change removes unnecessary migration-runner execution but does not claim to eliminate all startup overhead.
+- [ ] Confirm workspace rendering, data preservation, process shutdown, and installed-app upgrade behavior in the Windows installer.
+
+### Current limitations
+
+- Startup timings are explicit presentation timings derived from the homepage animation's 3.5-second first phase. They still require visual review against the live homepage and installed WebView.
+- No startup performance benchmark has yet been recorded for a clean first launch versus a subsequent launch.
+- The shell remains a prototype. These changes do not implement the final desktop account model, packaged Python execution runtime, central account linking, or desktop-specific remote AI endpoints.
