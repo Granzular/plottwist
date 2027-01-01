@@ -549,3 +549,27 @@ The earlier progress entry suggested that Tauri's output chunking could split th
 - Tauri workflow run [#65](https://github.com/Granzular/plottwist/actions/runs/53146318648): Django desktop-server tests passed; the frozen sidecar built successfully; the packaged-server smoke test passed for the workspace/About routes and static assets; Tauri icon generation passed. Rust validation and NSIS packaging were still running at the time of this update.
 - Django test workflow [#1815](https://github.com/Granzular/plottwist/actions/runs/53146318622) completed with 265 of 266 tests passing. The remaining failure is the separate browser test `WorkspaceBrowserTests.test_workspace_selection_downloads_and_responsive_layout`: after toggling the native-transpiler checkbox, the form action did not contain `engine=native`. This workspace-engine browser failure is outside the desktop-startup changes and was not modified in this pass. It remains a separate merge blocker to diagnose.
 - The workflow run was started before the later explicit `bundle.icon` path list was added to `tauri.conf.json`; the icon-generation step itself passed using the same Plottwist emblem source. The latest configuration still needs a current-head packaging check.
+
+
+## 2027-01-01 — Synchronize startup reveal with animation progress
+
+### Implemented
+
+- Added a one-shot `plottwist:hero-morph-complete` DOM event to the homepage hero animation. It fires when the animation's elapsed time reaches the actual 3.5-second morph boundary, rather than when a separate startup-page timer reaches 3.5 seconds.
+- The same animation source is used by the desktop startup page with only its canvas/container selectors adapted. The desktop copy was refreshed from the updated homepage source.
+- The startup page now listens for the morph-complete event before revealing the Plottwist emblem. The background transition begins 1.7 seconds after that event; the startup status copy begins 3.3 seconds after it.
+- Tauri navigation remains gated on the later intro-complete event, emitted after the status-copy fade. The existing 12-second fallback remains as protection against a missing UI event.
+- Reduced-motion mode dispatches the morph-complete event immediately so the startup handoff cannot stall when the animation is intentionally paused.
+
+### Verification
+
+- [x] Confirmed the desktop animation file matches the homepage animation source after adapting only the two expected selectors.
+- [x] Confirmed the emblem is no longer controlled by an independent 3.5-second timer.
+- [x] Confirmed the event is emitted from the animation's elapsed-time phase boundary and in reduced-motion mode.
+- [x] Confirmed the startup sequence still emits the Tauri intro-complete event after the status fade.
+- [ ] Run the Windows Tauri build and Django workflow on this updated commit.
+- [ ] Visually verify timing under normal load, CPU load, and reduced-motion settings in the installed Windows app.
+
+### Scope
+
+This corrects synchronization between the actual animation and the emblem/background/text sequence. It does not change the animation geometry, duration, ribbon behavior, startup content, workspace destination, or server startup lifecycle. The separate native-transpiler browser-test failure and Chromium CI environment failures remain open and are not altered by this fix.
