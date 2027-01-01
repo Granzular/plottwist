@@ -396,12 +396,12 @@ Verification pending: Windows CI must pass the migration test and frozen-server 
 
 ### Decisions
 
-- Keep the current comparison as two prototypes: PyWebView and Tauri v2 with the same packaged Django sidecar.
+- The shell comparison has concluded: Tauri v2 is the selected and only active desktop shell.
 - Keep the local Django server bound to 127.0.0.1 on a dynamic port. The shell validates this boundary before navigation.
 - Keep mutable application data and diagnostics under the per-user local application data directory, outside the installation directory.
 - Keep the Tauri installer independent of an online WebView2 download. WebView2 remains an explicit Windows prerequisite; the installer now fails early with instructions if it is missing. A fully offline bundled WebView2 runtime would materially increase installer size and has not been selected.
 - Do not change hosted account flows, workspace ownership, production settings, or the final desktop account model in this shell correction.
-- The shell selection is now Tauri v2, based on the user's manual comparison of both candidates. This does not waive installed-build acceptance.
+- Tauri v2 is the selected shell, based on the user's manual comparison. This does not waive installed-build acceptance.
 
 ### Verification added
 
@@ -466,3 +466,31 @@ The earlier progress entry suggested that Tauri's output chunking could split th
 - First-launch initialization must therefore be safe across restarts and interrupted launches. Existing local profiles, workspaces, settings, artifacts, and other persisted user data must remain intact.
 - Do not add a startup cleanup that removes the database, migration history, local profile data, or user artifacts. Any future one-time data bootstrap must have an explicit persisted completion marker or a naturally idempotent operation, and must be covered by restart tests.
 - Current automated coverage verifies migration application and that a second initialization does not reapply already-recorded migrations. Full persistence acceptance still requires a Windows installed-build restart test with data created before closing and checked after reopening.
+
+
+## 2027-01-01 — Tauri-only build and application updates
+
+### Shell scope cleanup
+
+- Tauri v2 is the sole desktop shell. The PyWebView entry point, dependency, executable build, and CI artifact have been removed.
+- The Windows build script now packages only the Django sidecar required by Tauri and copies it into Tauri's target-triple sidecar directory.
+- The desktop packaging dependencies no longer include PyWebView.
+- The Tauri CI workflow now runs the server checks, frozen-sidecar smoke test, Rust tests, and NSIS installer build once. It uploads one Tauri installer artifact and its size measurement.
+- Removed Groq from the frozen desktop server package. Desktop AI/translation requests must use the central Plottwist HTTP API; provider SDKs and credentials do not belong in the desktop bundle.
+- Earlier PyWebView measurements and observations in the dated history are retained as historical evidence, not as a supported build path.
+
+### Updating an installed app
+
+- The current prototype has no automatic in-app updater. Updates are distributed as a new Tauri NSIS installer.
+- The expected manual update path is to close Plottwist, run the newer installer over the existing installation, and launch the application again.
+- Application data is stored under the per-user LocalAppData directory, separately from the installation directory. The installer must not remove that data during an upgrade.
+- Startup runs Django migrations so only unapplied schema changes are applied. It must not reset the database or recreate local user data.
+- **Upgrade preservation is not yet accepted:** test an installed prior build containing a local profile and workspace, install the newer build over it, then verify the same profile and workspace remain accessible.
+- Automatic updates are out of current scope. They require Tauri updater configuration, signed update artifacts, a secure published update manifest, and an end-to-end update test.
+
+### Current direction
+
+- Continue implementation and validation on the Tauri-only path.
+- Keep Windows as the first packaging target.
+- Do not reintroduce PyWebView or maintain parallel desktop shell implementations.
+- Do not claim that manual upgrades preserve user data until the installed-build upgrade test passes.
