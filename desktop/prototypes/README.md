@@ -52,8 +52,11 @@ The Tauri NSIS installer is below
 - The emblem fades in at the end of that first phase. After a deliberate hold, the
   canvas independently transitions into a low-opacity full-window background. The
   startup status content fades in after that transition; the emblem remains visible.
-- The shell waits for this short intro sequence before navigating, but does not add
-  that delay when the server itself takes longer to become ready.
+- The startup page signals completion to Tauri after the emblem, background, and
+  status transitions finish. If the server is ready first, navigation waits for
+  that signal; if the server takes longer, the signal is already queued and adds
+  no further delay. A 12-second fallback prevents a missing UI event from hanging
+  startup indefinitely.
 
 ## Runtime behavior
 
