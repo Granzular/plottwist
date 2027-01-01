@@ -573,3 +573,21 @@ The earlier progress entry suggested that Tauri's output chunking could split th
 ### Scope
 
 This corrects synchronization between the actual animation and the emblem/background/text sequence. It does not change the animation geometry, duration, ribbon behavior, startup content, workspace destination, or server startup lifecycle. The separate native-transpiler browser-test failure and Chromium CI environment failures remain open and are not altered by this fix.
+
+## 2027-01-01 — Restore native-transpiler toggle isolation
+
+### Implementation
+
+- Restored `static/js/workspace-engine.js` as a dedicated page script and restored its template include.
+- Removed the native-engine URL-toggle handler from the large CodeMirror/workspace bundle. The dedicated script retains the previous behavior: Groq remains the default, and enabling the checkbox adds `engine=native` to the run form action; disabling it removes the parameter.
+- This reverses an unnecessary consolidation that left the browser test observing a checked checkbox without the corresponding form-action update. No translation backend behavior or workspace UI was changed.
+
+### Verification status
+
+- The previous current-head Django workflow reached 266 tests and failed only the native-transpiler browser assertion. The earlier Chromium startup and temporary-profile cleanup errors did not recur on that run.
+- The fix is committed to this branch. A fresh CI run is required to verify the restored script and the current Tauri installer build.
+- The Windows installed-app visual sequence, icon sharpness, persisted-data restart, and upgrade behavior still require manual Windows acceptance.
+
+### Scope and direction
+
+This is a narrowly scoped restoration of the established script boundary. Keep the native engine toggle independent from the CodeMirror editor bundle unless a future change demonstrates a need to consolidate them and includes browser coverage for the resulting event behavior.
