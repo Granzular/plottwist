@@ -28,12 +28,16 @@ From the repository root:
 ~~~powershell
 uv sync --frozen --all-groups
 uv pip install --python .venv/Scripts/python.exe -r desktop/prototypes/requirements.txt
+npm install --no-save --no-package-lock
+npm run build:css
+npm run build:js
 $env:PLOTTWIST_PROTOTYPE_DATA_DIR = Join-Path $env:TEMP "plottwist-shell-prototype"
 uv run python -m unittest desktop.prototypes.test_server
 .\desktop\prototypes\build_windows.ps1
 uv run python desktop/prototypes/smoke_test_packaged_server.py dist/plottwist-server.exe
 npm install --prefix desktop/prototypes/tauri
 npm run icon --prefix desktop/prototypes/tauri
+cargo test --manifest-path desktop/prototypes/tauri/src-tauri/Cargo.toml
 npm run build --prefix desktop/prototypes/tauri
 ~~~
 
@@ -56,3 +60,14 @@ as a child process.
   manual test on Windows.
 - Record installer size, installed size, first-launch time, time to first page,
   process shutdown, and WebView2-missing behavior in docs/desktop-app.md.
+
+
+## Tauri startup diagnostics and WebView2 prerequisite
+
+The Tauri shell displays a startup window while the local server initializes. It validates the sidecar's loopback application and health URLs before navigating to Plottwist. Startup and sidecar errors are written to:
+
+`%LOCALAPPDATA%\Plottwist\ShellPrototype\logs\desktop.log`
+
+The NSIS installer checks for the Microsoft Edge WebView2 Evergreen Runtime before installing. The runtime is not bundled and is not downloaded silently. If it is missing, install the Evergreen Standalone Runtime from the official Microsoft WebView2 download page and rerun the Plottwist installer.
+
+The prototype continues to use the same local application data directory for its SQLite database, artifacts, media, and diagnostics.
