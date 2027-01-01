@@ -36,9 +36,16 @@ def initialize_database():
     """Apply pending migrations before either shell reports the server ready."""
     import django
     from django.core.management import call_command
+    from django.db import connections
 
     django.setup()
-    call_command("migrate", interactive=False, verbosity=0)
+    try:
+        call_command("migrate", interactive=False, verbosity=0)
+    finally:
+        # Release the migration connection before the server starts. This is
+        # important on Windows, where an open SQLite handle prevents cleanup
+        # and replacement of the database file.
+        connections.close_all()
 
 
 def create_server():
@@ -53,7 +60,7 @@ def create_server():
     )
 
 
-def wait_for_ready(port, timeout=15):
+def wait_for_ready(port, timeout=30):
     url = f"http://127.0.0.1:{port}/__desktop_health__"
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -69,6 +76,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--json-ready", action="store_true")
     args = parser.parse_args()
+
+    if args.json_ready:
+        print(json.dumps({
+            "event": "starting",
+            "message": "Preparing the local database and application server.",
+        }), flush=True)
+
     server = create_server()
     port = server.server_port
     if args.json_ready:
@@ -79,6 +93,7 @@ def main():
         }), flush=True)
     else:
         print(f"Plottwist prototype listening on 127.0.0.1:{port}", flush=True)
+
     try:
         server.serve_forever()
     except KeyboardInterrupt:
