@@ -12,7 +12,7 @@ use std::{
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tauri::{AppHandle, Emitter, Manager, RunEvent};
+use tauri::{AppHandle, Manager, RunEvent};
 use tauri_plugin_shell::{
     process::{CommandChild, CommandEvent},
     ShellExt,
@@ -71,8 +71,6 @@ fn publish_status(
         log_path: log_path.to_string_lossy().into_owned(),
         error,
     };
-    let _ = handle.emit("startup-status", update.clone());
-
     if let Some(window) = handle.get_webview_window("main") {
         if let Ok(payload) = serde_json::to_string(&update) {
             let script = format!(
