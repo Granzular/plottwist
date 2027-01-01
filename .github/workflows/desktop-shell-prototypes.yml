@@ -6,6 +6,8 @@ on:
       - feat/desktop-app-foundation
     paths:
       - "desktop/prototypes/**"
+      - "static/js/**"
+      - "templates/core/workspace.html"
       - ".github/workflows/desktop-shell-prototypes.yml"
   workflow_dispatch:
 
@@ -64,6 +66,12 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install frontend build dependencies
+        run: npm install --no-save --no-package-lock
+
+      - name: Build packaged frontend assets
+        run: npm run build:css && npm run build:js
+
       - name: Install Tauri CLI
         run: npm install --prefix desktop/prototypes/tauri
 
@@ -72,10 +80,16 @@ jobs:
         run: ./desktop/prototypes/build_windows.ps1
 
       - name: Smoke-test the frozen Django server
-        run: uv run python desktop/prototypes/smoke_test_packaged_server.py dist/plottwist-server.exe
+        shell: pwsh
+        run: |
+          $env:PLOTTWIST_PROTOTYPE_DATA_DIR = Join-Path $env:RUNNER_TEMP "plottwist-packaged-smoke"
+          uv run python desktop/prototypes/smoke_test_packaged_server.py dist/plottwist-server.exe
 
       - name: Generate Tauri application icons
         run: npm run icon --prefix desktop/prototypes/tauri
+
+      - name: Run Tauri startup URL validation tests
+        run: cargo test --manifest-path desktop/prototypes/tauri/src-tauri/Cargo.toml
 
       - name: Build Tauri Windows installer
         run: npm run build --prefix desktop/prototypes/tauri
