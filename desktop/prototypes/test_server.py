@@ -3,6 +3,7 @@ import os
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from urllib.request import urlopen
 
 from desktop.prototypes.server import create_server, initialize_database, wait_for_ready
@@ -60,12 +61,19 @@ class DesktopServerTests(unittest.TestCase):
             first_count = cursor.fetchone()[0]
         self.assertGreater(first_count, 0)
 
-        initialize_database()
+        with patch("django.db.migrations.executor.MigrationExecutor.migrate") as migrate:
+            initialize_database()
+            migrate.assert_not_called()
 
         with connection.cursor() as cursor:
             cursor.execute("SELECT COUNT(*) FROM django_migrations")
             second_count = cursor.fetchone()[0]
         self.assertEqual(second_count, first_count)
+
+    def test_workspace_page_is_the_desktop_destination(self):
+        with urlopen(f"http://127.0.0.1:{self.server.server_port}/workspace/") as response:
+            self.assertEqual(response.status, 200)
+            self.assertIn(b"workspace", response.read().lower())
 
     def test_health_endpoint_is_loopback_ready(self):
         with urlopen(
