@@ -365,7 +365,7 @@ fn main() {
                         CommandEvent::Stdout(bytes) => {
                             stdout_buffer.extend_from_slice(&bytes);
                             while let Some(newline) =
-                                stdout_buffer.iter().position(|byte| *byte == b'\n')
+                                stdout_buffer.iter().position(|byte| *byte == b'\n' || *byte == b'\r')
                             {
                                 let line: Vec<u8> = stdout_buffer.drain(..=newline).collect();
                                 handle_stdout_line(
