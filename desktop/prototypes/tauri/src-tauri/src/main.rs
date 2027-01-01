@@ -238,7 +238,7 @@ fn handle_stdout_line(
                     }
                     wait_for_health(&health_url)?;
                     // Let the startup animation complete its emblem reveal and background transition.
-                    let minimum_intro = Duration::from_millis(7_600);
+                    let minimum_intro = Duration::from_millis(8_200);
                     if let Some(started) = STARTUP_STARTED.get() {
                         let elapsed = started.elapsed();
                         if elapsed < minimum_intro {
