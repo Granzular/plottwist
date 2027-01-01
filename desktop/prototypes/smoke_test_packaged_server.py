@@ -5,6 +5,7 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 from urllib.request import urlopen
 
 
@@ -35,13 +36,24 @@ def main():
     threading.Thread(target=read_output, daemon=True).start()
     try:
         message = None
+        deadline = time.monotonic() + 180
+        output = []
         while message is None:
             try:
-                line = lines.get(timeout=180)
+                line = lines.get(timeout=1)
             except queue.Empty:
-                raise RuntimeError(
-                    "Packaged Django server did not report readiness within 180 seconds."
-                )
+                if process.poll() is not None:
+                    raise RuntimeError(
+                        "Packaged Django server exited before readiness. Output: "
+                        + "".join(output[-30:])
+                    )
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(
+                        "Packaged Django server did not report readiness within 180 seconds. "
+                        "Output: " + "".join(output[-30:])
+                    )
+                continue
+            output.append(line)
             try:
                 candidate = json.loads(line)
             except json.JSONDecodeError:
