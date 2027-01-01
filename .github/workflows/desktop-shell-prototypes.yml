@@ -52,15 +52,6 @@ jobs:
       - name: Install prototype packaging dependencies
         run: uv pip install --python .venv/Scripts/python.exe -r desktop/prototypes/requirements.txt
 
-      - name: Run shared Django server checks
-        shell: pwsh
-        run: |
-          $env:PLOTTWIST_PROTOTYPE_DATA_DIR = Join-Path $env:RUNNER_TEMP "plottwist-prototype-tests"
-          uv run python -m unittest desktop.prototypes.test_server
-
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
-
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
@@ -71,6 +62,15 @@ jobs:
 
       - name: Build packaged frontend assets
         run: npm run build:css && npm run build:js
+
+      - name: Run shared Django server checks
+        shell: pwsh
+        run: |
+          $env:PLOTTWIST_PROTOTYPE_DATA_DIR = Join-Path $env:RUNNER_TEMP "plottwist-prototype-tests"
+          uv run python -m unittest desktop.prototypes.test_server
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Install Tauri CLI
         run: npm install --prefix desktop/prototypes/tauri
