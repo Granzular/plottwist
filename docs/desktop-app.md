@@ -542,3 +542,10 @@ The earlier progress entry suggested that Tauri's output chunking could split th
 
 
 - Startup navigation is synchronized with the UI's intro-complete event; a 12-second fallback avoids an indefinite wait if the event is unavailable.
+
+
+### CI update — 2027-01-01 (PR #58)
+
+- Tauri workflow run [#65](https://github.com/Granzular/plottwist/actions/runs/53146318648): Django desktop-server tests passed; the frozen sidecar built successfully; the packaged-server smoke test passed for the workspace/About routes and static assets; Tauri icon generation passed. Rust validation and NSIS packaging were still running at the time of this update.
+- Django test workflow [#1815](https://github.com/Granzular/plottwist/actions/runs/53146318622) completed with 265 of 266 tests passing. The remaining failure is the separate browser test `WorkspaceBrowserTests.test_workspace_selection_downloads_and_responsive_layout`: after toggling the native-transpiler checkbox, the form action did not contain `engine=native`. This workspace-engine browser failure is outside the desktop-startup changes and was not modified in this pass. It remains a separate merge blocker to diagnose.
+- The workflow run was started before the later explicit `bundle.icon` path list was added to `tauri.conf.json`; the icon-generation step itself passed using the same Plottwist emblem source. The latest configuration still needs a current-head packaging check.
