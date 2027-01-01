@@ -48,7 +48,7 @@ fn main() {
                         CommandEvent::Stdout(bytes) => {
                             stdout_buffer.extend_from_slice(&bytes);
 
-                            while let Some(newline) = stdout_buffer.iter().position(|byte| *byte == b'\\n') {
+                            while let Some(newline) = stdout_buffer.iter().position(|byte| *byte == b'\n') {
                                 let line: Vec<u8> = stdout_buffer.drain(..=newline).collect();
                                 let line = String::from_utf8_lossy(&line);
                                 let Ok(message) = serde_json::from_str::<ReadyMessage>(line.trim()) else {
