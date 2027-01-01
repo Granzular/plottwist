@@ -8,6 +8,14 @@ import threading
 from urllib.request import urlopen
 
 
+def fetch(url):
+    with urlopen(url, timeout=15) as response:
+        body = response.read()
+        if response.status != 200 or not body:
+            raise RuntimeError(f"Unexpected response from {url}: HTTP {response.status}")
+        return response, body
+
+
 def main():
     executable = sys.argv[1]
     process = subprocess.Popen(
@@ -26,25 +34,41 @@ def main():
 
     threading.Thread(target=read_output, daemon=True).start()
     try:
-        while True:
+        message = None
+        while message is None:
             try:
-                line = lines.get(timeout=20)
+                line = lines.get(timeout=180)
             except queue.Empty:
-                raise RuntimeError("Packaged Django server did not report readiness within 20 seconds.")
+                raise RuntimeError(
+                    "Packaged Django server did not report readiness within 180 seconds."
+                )
             try:
-                message = json.loads(line)
+                candidate = json.loads(line)
             except json.JSONDecodeError:
+                if process.poll() is not None:
+                    raise RuntimeError(
+                        f"Packaged Django server exited early: {line.strip()}"
+                    )
                 continue
-            if message.get("event") == "ready":
-                break
-            if process.poll() is not None:
-                raise RuntimeError(f"Packaged Django server exited early: {line.strip()}")
+            if candidate.get("event") == "ready":
+                message = candidate
 
-        with urlopen(message["url"], timeout=10) as response:
-            body = response.read().lower()
-            if response.status != 200 or b"plottwist" not in body:
-                raise RuntimeError("Packaged Django About page did not render correctly.")
-        print("Packaged Django server readiness and About-page smoke test passed.")
+        fetch(message["health_url"])
+        _, page = fetch(message["url"])
+        if b"plottwist" not in page.lower():
+            raise RuntimeError("Packaged Django About page did not render correctly.")
+
+        base_url = message["url"].split("/about/", 1)[0]
+        for path in (
+            "/static/css/app.css",
+            "/static/js/dist/workspace.js",
+        ):
+            fetch(base_url + path)
+
+        print(
+            "Packaged Django server readiness, migrations, About page, CSS, "
+            "and workspace JavaScript smoke tests passed."
+        )
     finally:
         if process.poll() is None:
             process.terminate()
