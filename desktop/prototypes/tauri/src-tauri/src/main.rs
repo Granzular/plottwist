@@ -76,7 +76,7 @@ fn publish_status(
             let script = format!(
                 "window.__plottwistStartupUpdate = {payload}; window.setStartupState?.({payload});"
             );
-            let _ = window.eval(&script);
+            let _ = window.eval(script);
         }
     }
 }
