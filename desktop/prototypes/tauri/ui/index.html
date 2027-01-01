@@ -8,6 +8,7 @@
   <style>
     :root {
       color-scheme: light;
+      --color-accent: #31543f;
       font-family: "Segoe UI", Arial, sans-serif;
       color: #222a24;
       background: #fafaf8;
@@ -18,37 +19,41 @@
     html, body { width: 100%; min-width: 900px; min-height: 100%; margin: 0; overflow: hidden; }
     body { min-height: 100vh; background: #fafaf8; }
     .startup-stage { position: fixed; inset: 0; overflow: hidden; isolation: isolate; background: #fafaf8; }
+
+    /* Full-window from the first frame; handoff never changes its geometry. */
     .animation-viewport {
       position: absolute;
       z-index: 0;
-      top: 7%;
-      left: 50%;
-      width: min(78vw, 900px);
-      height: 49vh;
-      transform: translateX(-50%);
-      opacity: 1;
-      transition:
-        top 1.5s cubic-bezier(.2,.7,.2,1),
-        left 1.5s cubic-bezier(.2,.7,.2,1),
-        width 1.5s cubic-bezier(.2,.7,.2,1),
-        height 1.5s cubic-bezier(.2,.7,.2,1),
-        transform 1.5s cubic-bezier(.2,.7,.2,1),
-        opacity 1.5s ease;
-      will-change: top, left, width, height, opacity;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
     }
     #startup-animation { display: block; width: 100%; height: 100%; }
-    .brand-mark {
+
+    /* Static heading, independent of both the canvas and existing copy layout. */
+    .startup-wordmark {
       position: absolute;
       z-index: 2;
-      top: 60%;
-      left: 50%;
-      width: 76px;
-      height: 57px;
-      object-fit: contain;
+      top: 0;
+      left: 24px;
+      right: 24px;
+      margin: 0;
+      color: #31543f;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(48px, 6vw, 68px);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -2px;
+      text-align: center;
       opacity: 0;
-      transform: translate(-50%, 9px);
-      transition: opacity .8s ease, transform .8s cubic-bezier(.2,.7,.2,1);
+      transform: translateY(6px);
+      transition: opacity .65s ease, transform .65s ease;
+      pointer-events: none;
     }
+    .startup-wordmark.visible { opacity: 1; transform: translateY(0); }
+
+    /* Existing startup-copy rules are intentionally unchanged. */
     .startup-copy {
       position: absolute;
       z-index: 2;
@@ -92,17 +97,9 @@
     #copy-log:hover { background: #eef1ed; }
     #copy-log:focus-visible { outline: 2px solid #31543f; outline-offset: 3px; }
     #copy-status { min-height: 18px; margin-top: 6px; color: #667069; font-size: 11px; }
-    .startup-stage.background-mode .animation-viewport {
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      transform: none;
-      opacity: .13;
-    }
-    .startup-stage.emblem-visible .brand-mark { opacity: 1; transform: translate(-50%, 0); }
+
     @media (prefers-reduced-motion: reduce) {
-      .animation-viewport, .brand-mark, .startup-copy { transition: none; }
+      .startup-wordmark, .startup-copy { transition: none; }
     }
   </style>
 </head>
@@ -111,7 +108,11 @@
     <div class="animation-viewport" aria-hidden="true">
       <canvas id="startup-animation"></canvas>
     </div>
-    <img class="brand-mark" src="brand-mark.svg" alt="Plottwist emblem">
+
+    <h1 class="startup-wordmark" id="startup-wordmark" aria-label="Plottwist">
+      plottwist
+    </h1>
+
     <section class="startup-copy" id="startup-copy" aria-labelledby="startup-heading">
       <h1 id="startup-heading">Preparing your workspace</h1>
       <p id="status" role="status" aria-live="polite">Starting the local application service</p>
@@ -125,9 +126,11 @@
       </section>
     </section>
   </main>
+
   <script>
     (() => {
       const stage = document.querySelector(".startup-stage");
+      const wordmark = document.querySelector("#startup-wordmark");
       const copy = document.querySelector("#startup-copy");
       const status = document.querySelector("#status");
       const message = document.querySelector("#message");
@@ -135,41 +138,58 @@
       const logPath = document.querySelector("#log-path");
       const copyStatus = document.querySelector("#copy-status");
 
+      const positionWordmark = () => {
+        const copyBounds = copy.getBoundingClientRect();
+        const wordmarkHeight = wordmark.getBoundingClientRect().height;
+        const gap = 18;
+        const top = Math.max(24, copyBounds.top - wordmarkHeight - gap);
+        wordmark.style.top = `${top}px`;
+      };
+
+      const wordmarkObserver = window.ResizeObserver
+        ? new ResizeObserver(positionWordmark)
+        : null;
+      wordmarkObserver?.observe(copy);
+      wordmarkObserver?.observe(wordmark);
+      window.addEventListener("resize", positionWordmark);
+
       window.setStartupState = update => {
         status.textContent = update.status || "Starting Plottwist";
         message.textContent = update.message || "";
         if (update.error) {
           error.classList.add("visible");
           logPath.textContent = update.log_path || "Diagnostic log location unavailable";
-          copy.style.pointerEvents = "auto";
+          positionWordmark();
         }
       };
+
       if (window.__plottwistStartupUpdate) {
         window.setStartupState(window.__plottwistStartupUpdate);
       }
 
-      // Drive the reveal from the animation's actual morph-complete event,
-      // not a second clock that can drift when WebView rendering is delayed.
       let introStarted = false;
       document.addEventListener("plottwist:hero-morph-complete", () => {
         if (introStarted) return;
         introStarted = true;
-        stage.classList.add("emblem-visible");
 
-        // The emblem appears at the first-phase boundary. The ribbon keeps
-        // moving before it independently settles into the faded background.
-        window.setTimeout(() => stage.classList.add("background-mode"), 1700);
+        /*
+         * The animation changes directly into its background treatment.
+         * The canvas itself remains in the same full-window viewport.
+         */
+        stage.classList.add("background-mode");
+
+        positionWordmark();
+        wordmark.classList.add("visible");
+        copy.classList.add("visible");
+
         window.setTimeout(() => {
-          copy.classList.add("visible");
-          window.setTimeout(() => {
-            const emit = window.__TAURI__?.event?.emit;
-            if (emit) {
-              const result = emit("plottwist-startup-intro-complete");
-              result?.catch?.(() => {});
-            }
-          }, 700);
-        }, 3300);
-      }, {once: true});
+          const emit = window.__TAURI__?.event?.emit;
+          if (emit) {
+            const result = emit("plottwist-startup-intro-complete");
+            result?.catch?.(() => {});
+          }
+        }, 700);
+      }, { once: true });
 
       document.querySelector("#copy-log").addEventListener("click", async () => {
         try {
