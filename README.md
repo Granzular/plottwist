@@ -461,7 +461,7 @@ The main workspace translates MATLAB through Groq, validates the generated Pytho
 
 ## Desktop application
 
-The desktop application is being developed as a separate packaged local runtime that reuses the existing Django frontend and backend in an embedded WebView. Its architecture, scope, decisions, progress, limitations, and implementation sequence are tracked in [docs/desktop-app.md](docs/desktop-app.md). The shell framework and first supported operating system remain subject to prototype validation.
+The desktop application is being prototyped as a Windows 10/11 app using Tauri v2 with the existing Django application running locally as a Tauri-managed sidecar in an embedded WebView. It is not a Windows service or a production release yet. Its architecture, scope, decisions, progress, limitations, and acceptance work are tracked in [docs/desktop-app.md](docs/desktop-app.md).
 
 ## License
 
