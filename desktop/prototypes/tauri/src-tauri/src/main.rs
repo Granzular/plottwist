@@ -9,19 +9,18 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc, Mutex, OnceLock,
+        mpsc::{self, Receiver},
+        Arc, Mutex,
     },
     thread,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tauri::{AppHandle, Manager, RunEvent};
+use tauri::{AppHandle, Listener, Manager, RunEvent};
 use tauri_plugin_shell::{
     process::{CommandChild, CommandEvent},
     ShellExt,
 };
 use url::Url;
-
-static STARTUP_STARTED: OnceLock<Instant> = OnceLock::new();
 
 struct ServerProcess(Mutex<Option<CommandChild>>);
 
@@ -184,6 +183,7 @@ fn handle_stdout_line(
     log_path: &Path,
     ready_received: &Arc<AtomicBool>,
     startup_complete: &Arc<AtomicBool>,
+    intro_complete: &Arc<Mutex<Receiver<()>>>,
 ) {
     let text = String::from_utf8_lossy(line).trim().to_owned();
     if text.is_empty() {
@@ -222,6 +222,7 @@ fn handle_stdout_line(
             let handle = handle.clone();
             let log_path = log_path.to_path_buf();
             let startup_complete = Arc::clone(startup_complete);
+            let intro_complete = Arc::clone(intro_complete);
             thread::spawn(move || {
                 publish_status(
                     &handle,
@@ -237,13 +238,17 @@ fn handle_stdout_line(
                         return Err("Application and health URLs use different local ports.".to_owned());
                     }
                     wait_for_health(&health_url)?;
-                    // Let the startup animation complete its emblem reveal and background transition.
-                    let minimum_intro = Duration::from_millis(8_200);
-                    if let Some(started) = STARTUP_STARTED.get() {
-                        let elapsed = started.elapsed();
-                        if elapsed < minimum_intro {
-                            thread::sleep(minimum_intro - elapsed);
-                        }
+                    // Wait for the startup page to finish its emblem reveal,
+                    // background transition, and status fade before navigating.
+                    let intro_signal = intro_complete
+                        .lock()
+                        .map_err(|_| "The startup animation signal is unavailable.".to_owned())?
+                        .recv_timeout(Duration::from_secs(12));
+                    if intro_signal.is_err() {
+                        log_message(
+                            &log_path,
+                            "Startup intro completion signal was not received; continuing after timeout.",
+                        );
                     }
                     let window = handle
                         .get_webview_window("main")
@@ -323,7 +328,6 @@ fn report_window_creation_failure(error: &str) {
 }
 
 fn main() {
-    let _ = STARTUP_STARTED.set(Instant::now());
     let exiting = Arc::new(AtomicBool::new(false));
     let exiting_for_setup = Arc::clone(&exiting);
 
@@ -331,6 +335,11 @@ fn main() {
         .plugin(tauri_plugin_shell::init())
         .setup(move |app| {
             let handle = app.handle().clone();
+            let (intro_sender, intro_receiver) = mpsc::channel();
+            let _intro_listener = app.listen("plottwist-startup-intro-complete", move |_| {
+                let _ = intro_sender.send(());
+            });
+            let intro_complete = Arc::new(Mutex::new(intro_receiver));
             if app.get_webview_window("main").is_none() {
                 return Err("The configured Plottwist startup window was not created.".into());
             }
@@ -416,6 +425,7 @@ fn main() {
             let event_log = log_path.clone();
             let event_ready = Arc::clone(&ready_received);
             let event_complete = Arc::clone(&startup_complete);
+            let event_intro_complete = Arc::clone(&intro_complete);
             let event_exiting = Arc::clone(&exiting_for_setup);
             tauri::async_runtime::spawn(async move {
                 let mut stdout_buffer = Vec::<u8>::new();
@@ -434,6 +444,7 @@ fn main() {
                                     &event_log,
                                     &event_ready,
                                     &event_complete,
+                                    &event_intro_complete,
                                 );
                             }
                             if stdout_buffer.len() > 65_536 {
@@ -505,6 +516,7 @@ fn main() {
                         &event_log,
                         &event_ready,
                         &event_complete,
+                        &event_intro_complete,
                     );
                 }
             });
