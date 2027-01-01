@@ -148,21 +148,28 @@
         window.setStartupState(window.__plottwistStartupUpdate);
       }
 
-      // The homepage morph reaches its ribbon phase at 3.5s. Reveal the emblem
-      // at that boundary, hold the composition, then transition the animation
-      // into the background independently.
-      window.setTimeout(() => stage.classList.add("emblem-visible"), 3500);
-      window.setTimeout(() => stage.classList.add("background-mode"), 5200);
-      window.setTimeout(() => {
-        copy.classList.add("visible");
+      // Drive the reveal from the animation's actual morph-complete event,
+      // not a second clock that can drift when WebView rendering is delayed.
+      let introStarted = false;
+      document.addEventListener("plottwist:hero-morph-complete", () => {
+        if (introStarted) return;
+        introStarted = true;
+        stage.classList.add("emblem-visible");
+
+        // The emblem appears at the first-phase boundary. The ribbon keeps
+        // moving before it independently settles into the faded background.
+        window.setTimeout(() => stage.classList.add("background-mode"), 1700);
         window.setTimeout(() => {
-          const emit = window.__TAURI__?.event?.emit;
-          if (emit) {
-            const result = emit("plottwist-startup-intro-complete");
-            result?.catch?.(() => {});
-          }
-        }, 700);
-      }, 6800);
+          copy.classList.add("visible");
+          window.setTimeout(() => {
+            const emit = window.__TAURI__?.event?.emit;
+            if (emit) {
+              const result = emit("plottwist-startup-intro-complete");
+              result?.catch?.(() => {});
+            }
+          }, 700);
+        }, 3300);
+      }, {once: true});
 
       document.querySelector("#copy-log").addEventListener("click", async () => {
         try {
