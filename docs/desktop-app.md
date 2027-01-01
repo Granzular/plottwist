@@ -494,3 +494,13 @@ The earlier progress entry suggested that Tauri's output chunking could split th
 - Keep Windows as the first packaging target.
 - Do not reintroduce PyWebView or maintain parallel desktop shell implementations.
 - Do not claim that manual upgrades preserve user data until the installed-build upgrade test passes.
+
+
+### Tauri-only Windows build result — 2027-01-01
+
+- GitHub Actions run [#42](https://github.com/Granzular/plottwist/actions/runs/53123263537) completed successfully on commit `5c1fb0e6e405d2818a766774ca5052b65e7d9cfb`.
+- The Windows job passed the Django server tests, PyInstaller sidecar build, frozen-server smoke test, Tauri Rust tests, NSIS installer build, and artifact uploads.
+- The produced NSIS installer measured **135,188,010 bytes (about 128.9 MiB)**. The build remains above the original 100 MB download target.
+- The installer artifact is available from the workflow run for 14 days. This is a CI build artifact, not a signed public release.
+- The separate Django test workflow was cancelled before dependency installation and did not run. Its suite is not verified by this run.
+- Manual Windows installation, the single-window startup fix, installed-app upgrade/data preservation, and process shutdown remain unverified.
