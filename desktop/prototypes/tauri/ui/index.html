@@ -55,6 +55,9 @@
           logPath.textContent = update.log_path || "Diagnostic log location unavailable";
         }
       };
+      if (window.__plottwistStartupUpdate) {
+        window.setStartupState(window.__plottwistStartupUpdate);
+      }
 
       document.querySelector("#copy-log").addEventListener("click", async () => {
         try {
