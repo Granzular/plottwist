@@ -32,7 +32,12 @@ class DesktopHealthMiddleware:
         return self.application(environ, start_response)
 
 
-def initialize_database():
+def is_initial_database_setup(applied_migrations, migration_plan):
+    """Return whether this launch is creating the database schema for the first time."""
+    return bool(migration_plan) and not applied_migrations
+
+
+def initialize_database(on_prepare=None):
     """Apply pending migrations before either shell reports the server ready."""
     import django
     from django.db import connections
@@ -42,9 +47,16 @@ def initialize_database():
     try:
         executor = MigrationExecutor(connections["default"])
         targets = executor.loader.graph.leaf_nodes()
-        # A clean launch only needs the migration-state check. Avoid invoking
+        migration_plan = executor.migration_plan(targets)
+        first_initialization = is_initial_database_setup(
+            executor.loader.applied_migrations,
+            migration_plan,
+        )
+        if on_prepare is not None:
+            on_prepare(first_initialization)
+        # A clean subsequent launch only checks migration state. Avoid invoking
         # the migration runner unless this app version actually has work to do.
-        if executor.migration_plan(targets):
+        if migration_plan:
             executor.migrate(targets)
     finally:
         # Release the migration connection before the server starts. This is
@@ -53,11 +65,11 @@ def initialize_database():
         connections.close_all()
 
 
-def create_server():
+def create_server(on_database_prepare=None):
     from django.contrib.staticfiles.handlers import StaticFilesHandler
     from django.core.wsgi import get_wsgi_application
 
-    initialize_database()
+    initialize_database(on_prepare=on_database_prepare)
     application = StaticFilesHandler(get_wsgi_application())
     return make_server(
         "127.0.0.1", 0, DesktopHealthMiddleware(application),
@@ -82,13 +94,17 @@ def main():
     parser.add_argument("--json-ready", action="store_true")
     args = parser.parse_args()
 
-    if args.json_ready:
-        print(json.dumps({
-            "event": "starting",
-            "message": "Checking for required database updates and preparing the application server.",
-        }), flush=True)
+    def report_database_preparation(first_initialization):
+        if args.json_ready:
+            print(json.dumps({
+                "event": "starting",
+                "message": (
+                    "Initializing the local database."
+                    if first_initialization else ""
+                ),
+            }), flush=True)
 
-    server = create_server()
+    server = create_server(on_database_prepare=report_database_preparation)
     port = server.server_port
     if args.json_ready:
         print(json.dumps({
