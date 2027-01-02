@@ -1,7 +1,7 @@
 [package]
-name = "plottwist-shell-prototype"
+name = "plottwist"
 version = "0.1.0"
-description = "Temporary Tauri shell prototype for Plottwist"
+description = "Plottwist desktop application"
 authors = ["Plottwist"]
 edition = "2021"
 
