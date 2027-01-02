@@ -121,7 +121,7 @@ The below-100-MB download target is not yet verified. A complete offline install
 
 **Decision (2027-01-01): Tauri v2 is selected.** Both prototypes were manually exercised to the current shell scope, and the user-observed installer-size difference was approximately 1 MB. That difference is not material enough to justify maintaining two shells. Continue with Tauri v2 and its packaged Django sidecar. PyWebView remains historical comparison work, not a supported product candidate.
 
-The selection does not mean the Tauri prototype has passed final acceptance. Its persistent initial black-screen issue remains unresolved and must be diagnosed before shell foundation acceptance.
+The selection does not mean the Tauri prototype has passed final acceptance. Earlier startup-window and black-screen investigations are documented in the progress log; the current startup sequence still requires verification in a freshly rebuilt installed Windows application.
 
 - **Python + pywebview:** direct fit with the Python/Django runtime and a relatively small shell; native WebView availability and packaging behavior must be validated per target OS.
 - **Tauri + system WebView:** small native shell and strong lifecycle integration, but requires a separately packaged Python runtime/sidecar and Rust build toolchain.
@@ -627,3 +627,14 @@ This is a narrowly scoped restoration of the established script boundary. Keep t
 - [ ] Confirm the startup intro event still coordinates correctly with slow and fast Django readiness in the installed build.
 
 The code has been updated on the feature branch, but no installed Windows WebView visual or interactive verification has been performed in this change. Do not mark desktop startup acceptance complete until the remaining checks pass.
+
+
+## 2027-01-02 — Startup implementation follow-up
+
+- Corrected the Rust startup-gate comment to describe the current morph handoff and normal content reveal. The previous comment still referred to the superseded emblem reveal.
+- The startup UI keeps the plain-text static wordmark separate from both the canvas and the original startup-copy section. Its position is derived from the rendered startup-copy top edge, so error-state content growth and window resizing do not require changing the original copy layout.
+- The animation viewport remains full-window from initialization. The handoff changes drawing treatment only; the canvas is not moved, resized, scaled, or faded.
+- The native-transpiler form controller now listens to both `input` and `change` events while retaining Groq as the default. This addresses the previously failing browser assertion that expected the form action to switch to `?engine=native` when the checkbox is activated.
+- Current-head CI runs for the Windows Tauri installer, Django tests, and parser proof of concept were started after the controller correction. Their results are pending; do not infer success from an in-progress run.
+- The actual homepage animation source was inspected alongside the desktop adaptation. The desktop copy retains the homepage's 3.5-second easing and rotation progression, with a stronger initial stroke treatment and the existing subdued background values after handoff.
+- No installed Windows WebView visual verification has been completed in this follow-up. The wordmark's computed placement, the complete startup sequence, reduced-motion behavior, startup errors, slow/fast server readiness, and workspace navigation remain part of installed-build acceptance.
