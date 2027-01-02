@@ -21,3 +21,14 @@ webview2_missing:
 
 webview2_check_complete:
 !macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  ; Tauri's uninstaller confirmation page records the user's "Delete app data"
+  ; checkbox in this state. Preserve the local database and user files by default.
+  ; The update flag protects data during Tauri's non-interactive update path.
+  ${If} $DeleteAppDataCheckboxState = 1
+  ${AndIf} $UpdateMode <> 1
+    SetShellVarContext current
+    RMDir /r "$LOCALAPPDATA\\Plottwist\\ShellPrototype"
+  ${EndIf}
+!macroend
