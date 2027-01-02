@@ -203,7 +203,7 @@ fn handle_stdout_line(
             handle,
             log_path,
             "Preparing local application",
-            message.message.as_deref().unwrap_or("Initializing the local database."),
+            message.message.as_deref().unwrap_or_default(),
             false,
         ),
         "ready" => {
@@ -366,7 +366,7 @@ fn main() {
                 &handle,
                 &log_path,
                 "Starting Plottwist",
-                "Starting the local application service. First launch may take longer while the database is initialized.",
+                "",
                 false,
             );
 
