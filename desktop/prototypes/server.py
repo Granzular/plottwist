@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+from pathlib import Path
 import time
 from socketserver import ThreadingMixIn
 from urllib.request import urlopen
@@ -32,12 +33,12 @@ class DesktopHealthMiddleware:
         return self.application(environ, start_response)
 
 
-def is_initial_database_setup(applied_migrations, migration_plan):
-    """Return whether this launch is creating the database schema for the first time."""
-    return bool(migration_plan) and not applied_migrations
+def is_first_database_launch(data_dir):
+    """Return whether the persistent SQLite database has yet to be created."""
+    return not (Path(data_dir) / "prototype.sqlite3").is_file()
 
 
-def initialize_database(on_prepare=None):
+def initialize_database():
     """Apply pending migrations before either shell reports the server ready."""
     import django
     from django.db import connections
@@ -48,12 +49,6 @@ def initialize_database(on_prepare=None):
         executor = MigrationExecutor(connections["default"])
         targets = executor.loader.graph.leaf_nodes()
         migration_plan = executor.migration_plan(targets)
-        first_initialization = is_initial_database_setup(
-            executor.loader.applied_migrations,
-            migration_plan,
-        )
-        if on_prepare is not None:
-            on_prepare(first_initialization)
         # A clean subsequent launch only checks migration state. Avoid invoking
         # the migration runner unless this app version actually has work to do.
         if migration_plan:
@@ -65,11 +60,11 @@ def initialize_database(on_prepare=None):
         connections.close_all()
 
 
-def create_server(on_database_prepare=None):
+def create_server():
     from django.contrib.staticfiles.handlers import StaticFilesHandler
     from django.core.wsgi import get_wsgi_application
 
-    initialize_database(on_prepare=on_database_prepare)
+    initialize_database()
     application = StaticFilesHandler(get_wsgi_application())
     return make_server(
         "127.0.0.1", 0, DesktopHealthMiddleware(application),
@@ -94,17 +89,23 @@ def main():
     parser.add_argument("--json-ready", action="store_true")
     args = parser.parse_args()
 
-    def report_database_preparation(first_initialization):
-        if args.json_ready:
-            print(json.dumps({
-                "event": "starting",
-                "message": (
-                    "Initializing the local database."
-                    if first_initialization else ""
-                ),
-            }), flush=True)
+    data_dir = os.environ.get("PLOTTWIST_PROTOTYPE_DATA_DIR")
+    if data_dir is None:
+        data_dir = (
+            Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+            / "Plottwist" / "ShellPrototype"
+        )
 
-    server = create_server(on_database_prepare=report_database_preparation)
+    if args.json_ready:
+        print(json.dumps({
+            "event": "starting",
+            "message": (
+                "Initializing the local database."
+                if is_first_database_launch(data_dir) else ""
+            ),
+        }), flush=True)
+
+    server = create_server()
     port = server.server_port
     if args.json_ready:
         print(json.dumps({
