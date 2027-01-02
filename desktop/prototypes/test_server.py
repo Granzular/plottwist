@@ -1,5 +1,6 @@
 """HTTP, migration, and lifecycle checks for the shared prototype server."""
 import os
+from pathlib import Path
 import tempfile
 import threading
 import unittest
@@ -9,19 +10,17 @@ from urllib.request import urlopen
 from desktop.prototypes.server import (
     create_server,
     initialize_database,
-    is_initial_database_setup,
+    is_first_database_launch,
     wait_for_ready,
 )
 
 
 class DesktopServerTests(unittest.TestCase):
-    def test_first_database_setup_requires_empty_migration_history_and_pending_work(self):
-        pending = [("core", "0001_initial")]
-        self.assertTrue(is_initial_database_setup({}, pending))
-        self.assertFalse(
-            is_initial_database_setup({"core": "0001_initial"}, pending)
-        )
-        self.assertFalse(is_initial_database_setup({}, []))
+    def test_first_database_launch_is_based_on_persistent_database_presence(self):
+        with tempfile.TemporaryDirectory(prefix="plottwist-first-run-") as data_dir:
+            self.assertTrue(is_first_database_launch(data_dir))
+            (Path(data_dir) / "prototype.sqlite3").touch()
+            self.assertFalse(is_first_database_launch(data_dir))
 
     @classmethod
     def setUpClass(cls):
@@ -74,11 +73,9 @@ class DesktopServerTests(unittest.TestCase):
             first_count = cursor.fetchone()[0]
         self.assertGreater(first_count, 0)
 
-        preparation_states = []
         with patch("django.db.migrations.executor.MigrationExecutor.migrate") as migrate:
-            initialize_database(on_prepare=preparation_states.append)
+            initialize_database()
             migrate.assert_not_called()
-        self.assertEqual(preparation_states, [False])
 
         with connection.cursor() as cursor:
             cursor.execute("SELECT COUNT(*) FROM django_migrations")
