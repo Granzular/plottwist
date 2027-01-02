@@ -343,12 +343,13 @@ fn main() {
             if app.get_webview_window("main").is_none() {
                 return Err("The configured Plottwist startup window was not created.".into());
             }
-            // Apply the generated Plottwist icon to the native window and taskbar.
+            // Reuse the Plottwist icon resource embedded in the Windows executable.
+            // Windows uses this native window icon for the window chrome and taskbar.
             let window = app
                 .get_webview_window("main")
                 .ok_or("The configured Plottwist startup window was not created.")?;
-            let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/128x128.png"))?;
-            window.set_icon(icon)?;
+            #[cfg(windows)]
+            window.set_icon(tauri::image::Image::from_app_icon_resource(128)?)?;
             let data_dir = data_root();
             let log_path = data_dir.join("logs").join("desktop.log");
             if let Err(error) = create_dir_all(&data_dir) {
