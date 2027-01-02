@@ -238,8 +238,8 @@ fn handle_stdout_line(
                         return Err("Application and health URLs use different local ports.".to_owned());
                     }
                     wait_for_health(&health_url)?;
-                    // Wait for the startup page to finish its emblem reveal,
-                    // background transition, and status fade before navigating.
+                    // Wait for the startup page's morph handoff and normal content reveal
+                    // before navigating to the local workspace.
                     let intro_signal = intro_complete
                         .lock()
                         .map_err(|_| "The startup animation signal is unavailable.".to_owned())?
