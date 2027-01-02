@@ -646,8 +646,8 @@ The code has been updated on the feature branch, but no installed Windows WebVie
 
 - The startup status labels and visual presentation are unchanged.
 - The `Starting Plottwist` state has no explanatory message.
-- The sidecar determines whether the database has no applied migrations and has pending initial schema work. Only that first initialization emits `Initializing the local database.` under `Preparing local application`.
-- Subsequent launches still perform the migration-state check, but emit an empty message for `Preparing local application`. The existing checking and ready messages remain unchanged.
+- Before Django initialization begins, the sidecar checks whether the persistent `prototype.sqlite3` file exists. Only when it does not yet exist does the first-run launch emit `Initializing the local database.` under `Preparing local application`.
+- Subsequent launches emit an empty message for `Preparing local application`; the existing migration-state check still runs, and the checking and ready messages remain unchanged. The status event is emitted at the same point in startup as before, so this copy change does not delay the startup sequence.
 - The startup HTML's initial message is empty so it cannot briefly show stale first-run copy before the sidecar reports its state.
 - Pinned the Tauri CLI to 2.11.2, whose NSIS uninstaller includes the standard, unchecked-by-default `Delete app data` checkbox.
 - The NSIS post-uninstall hook maps that checkbox to the desktop sidecar's actual data directory, `%LOCALAPPDATA%\\Plottwist\\ShellPrototype`. Data is removed only when the user checks the option and the uninstaller is not running in update mode.
