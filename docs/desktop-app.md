@@ -638,3 +638,36 @@ The code has been updated on the feature branch, but no installed Windows WebVie
 - Current-head CI runs for the Windows Tauri installer, Django tests, and parser proof of concept were started after the controller correction. Their results are pending; do not infer success from an in-progress run.
 - The actual homepage animation source was inspected alongside the desktop adaptation. The desktop copy retains the homepage's 3.5-second easing and rotation progression, with a stronger initial stroke treatment and the existing subdued background values after handoff.
 - No installed Windows WebView visual verification has been completed in this follow-up. The wordmark's computed placement, the complete startup sequence, reduced-motion behavior, startup errors, slow/fast server readiness, and workspace navigation remain part of installed-build acceptance.
+
+
+## 2027-01-02 — First-run startup copy and optional data removal
+
+### Implemented
+
+- The startup status labels and visual presentation are unchanged.
+- The `Starting Plottwist` state has no explanatory message.
+- The sidecar determines whether the database has no applied migrations and has pending initial schema work. Only that first initialization emits `Initializing the local database.` under `Preparing local application`.
+- Subsequent launches still perform the migration-state check, but emit an empty message for `Preparing local application`. The existing checking and ready messages remain unchanged.
+- The startup HTML's initial message is empty so it cannot briefly show stale first-run copy before the sidecar reports its state.
+- Pinned the Tauri CLI to 2.11.2, whose NSIS uninstaller includes the standard, unchecked-by-default `Delete app data` checkbox.
+- The NSIS post-uninstall hook maps that checkbox to the desktop sidecar's actual data directory, `%LOCALAPPDATA%\\Plottwist\\ShellPrototype`. Data is removed only when the user checks the option and the uninstaller is not running in update mode.
+- The data-removal hook runs after the uninstaller's running-process check and normal uninstall operations. The installer's replace-existing route does not invoke the uninstall data-removal path.
+
+### Decisions and scope
+
+- No startup animation, canvas, logo/wordmark, layout, styling, transition, timing, or status label was changed.
+- Normal uninstall preserves application data. Deletion is an explicit user choice on the uninstaller confirmation page.
+- The uninstaller owns the data-removal decision. The installer continues to choose between replacing the current installation and invoking the uninstaller first.
+- The persistent data location is unchanged.
+
+### Verification and limitations
+
+- Added unit coverage for first-initialization classification and the empty subsequent-launch message callback.
+- [ ] Run desktop-server unit tests and Rust tests.
+- [ ] Run the Windows Tauri workflow and inspect the generated NSIS script to confirm the checkbox state is wired to the custom data path.
+- [ ] On Windows, test a clean first launch, close/reopen, and confirm the database message appears only on first initialization while all other startup copy remains unchanged.
+- [ ] Test normal uninstall with the checkbox clear and confirm the SQLite database, workspaces, artifacts, and logs remain.
+- [ ] Test uninstall with the checkbox selected and confirm only the Plottwist sidecar data directory is removed.
+- [ ] Test the installer's replace-existing path and confirm it preserves all application data.
+- [ ] Test uninstall-first during installation, including both checkbox states.
+- Native Windows installer/uninstaller interaction has not yet been executed in this environment. Do not treat the NSIS UI and filesystem behavior as accepted until those Windows tests pass.
