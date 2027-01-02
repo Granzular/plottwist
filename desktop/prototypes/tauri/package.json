@@ -1,10 +1,10 @@
 {
-  "name": "plottwist-shell-prototype",
+  "name": "plottwist-desktop",
   "private": true,
   "version": "0.1.0",
   "scripts": {
     "icon": "tauri icon icon.svg",
-    "build": "tauri build --bundles nsis"
+    "build": "tauri icon icon.svg && tauri build --bundles nsis"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0"
