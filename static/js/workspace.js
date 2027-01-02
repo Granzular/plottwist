@@ -11,7 +11,6 @@ import "../css/workspace-editor.css";
 hljs.registerLanguage("python", python);
 
 (() => {
-    const form = document.querySelector('#run-form');
     const source = document.querySelector('#matlab-code');
     const button = document.querySelector('#run-button');
     const label = document.querySelector('#run-label');

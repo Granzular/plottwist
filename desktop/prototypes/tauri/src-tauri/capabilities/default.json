@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Restricted permissions for the Plottwist shell prototype.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "shell:allow-spawn",
+      "allow": [
+        {
+          "name": "binaries/plottwist-server",
+          "sidecar": true,
+          "args": ["--json-ready"]
+        }
+      ]
+    }
+  ]
+}

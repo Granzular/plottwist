@@ -233,3 +233,8 @@ media/
 # Generated, production-ready JavaScript bundles
 !static/js/dist/
 !static/js/dist/**
+
+# Temporary Windows desktop shell prototype outputs
+desktop/prototypes/tauri/node_modules/
+desktop/prototypes/tauri/src-tauri/target/
+desktop/prototypes/tauri/src-tauri/binaries/

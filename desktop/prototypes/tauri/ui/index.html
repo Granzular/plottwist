@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Plottwist</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --color-accent: #31543f;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #222a24;
+      background: #fafaf8;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; min-width: 900px; min-height: 100%; margin: 0; overflow: hidden; }
+    body { min-height: 100vh; background: #fafaf8; }
+    .startup-stage { position: fixed; inset: 0; overflow: hidden; isolation: isolate; background: #fafaf8; }
+
+    /* Full-window from the first frame; handoff never changes its geometry. */
+    .animation-viewport {
+      position: absolute;
+      z-index: 0;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #startup-animation { display: block; width: 100%; height: 100%; }
+
+    /* Static heading, independent of both the canvas and existing copy layout. */
+    .startup-wordmark {
+      position: absolute;
+      z-index: 2;
+      top: 0;
+      left: 24px;
+      right: 24px;
+      margin: 0;
+      color: #31543f;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(48px, 6vw, 68px);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -2px;
+      text-align: center;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .startup-wordmark.visible { visibility: visible; }
+
+    /* Existing startup-copy rules are intentionally unchanged. */
+    .startup-copy {
+      position: absolute;
+      z-index: 2;
+      right: 24px;
+      bottom: 9%;
+      left: 24px;
+      max-width: 540px;
+      margin-inline: auto;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity .65s ease, transform .65s ease;
+      pointer-events: none;
+    }
+    .startup-copy.visible { opacity: 1; transform: translateY(0); }
+    .startup-copy h1 {
+      margin: 0 0 12px;
+      color: #222a24;
+      font: 600 clamp(25px, 3vw, 32px)/1.2 "Segoe UI", Arial, sans-serif;
+      letter-spacing: -.035em;
+    }
+    #status { margin: 0 0 7px; color: #31543f; font-size: 14px; font-weight: 600; }
+    #message { max-width: 48ch; margin: 0 auto; color: #667069; font-size: 13px; line-height: 1.65; }
+    #error { display: none; margin-top: 24px; padding-top: 18px; border-top: 1px solid #d9ded7; pointer-events: auto; }
+    #error.visible { display: block; }
+    #error h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+    #error p { margin: 0; color: #667069; font-size: 13px; line-height: 1.6; }
+    #log-path { display: block; margin-top: 8px; color: #31543f; font: 12px/1.6 Consolas, monospace; overflow-wrap: anywhere; }
+    #copy-log {
+      margin-top: 12px;
+      border: 1px solid #aeb8af;
+      border-radius: 3px;
+      padding: 7px 11px;
+      background: #fafaf8;
+      color: #31543f;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+    #copy-log:hover { background: #eef1ed; }
+    #copy-log:focus-visible { outline: 2px solid #31543f; outline-offset: 3px; }
+    #copy-status { min-height: 18px; margin-top: 6px; color: #667069; font-size: 11px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .startup-copy { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="startup-stage" aria-label="Plottwist is starting">
+    <div class="animation-viewport" aria-hidden="true">
+      <canvas id="startup-animation"></canvas>
+    </div>
+
+    <h1 class="startup-wordmark" id="startup-wordmark" aria-label="Plottwist">
+      plottwist
+    </h1>
+
+    <section class="startup-copy" id="startup-copy" aria-labelledby="startup-heading">
+      <h1 id="startup-heading">Preparing your workspace</h1>
+      <p id="status" role="status" aria-live="polite">Starting the local application service</p>
+      <p id="message"></p>
+      <section id="error" aria-labelledby="error-heading">
+        <h2 id="error-heading">Startup needs attention</h2>
+        <p>Plottwist could not finish starting. The diagnostic log contains the detailed error.</p>
+        <span id="log-path"></span>
+        <button id="copy-log" type="button">Copy log location</button>
+        <p id="copy-status" role="status" aria-live="polite"></p>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const stage = document.querySelector(".startup-stage");
+      const wordmark = document.querySelector("#startup-wordmark");
+      const copy = document.querySelector("#startup-copy");
+      const status = document.querySelector("#status");
+      const message = document.querySelector("#message");
+      const error = document.querySelector("#error");
+      const logPath = document.querySelector("#log-path");
+      const copyStatus = document.querySelector("#copy-status");
+
+      const positionWordmark = () => {
+        const copyBounds = copy.getBoundingClientRect();
+        const wordmarkHeight = wordmark.getBoundingClientRect().height;
+        const gap = 18;
+        const top = Math.max(24, copyBounds.top - wordmarkHeight - gap);
+        wordmark.style.top = `${top}px`;
+      };
+
+      const wordmarkObserver = window.ResizeObserver
+        ? new ResizeObserver(positionWordmark)
+        : null;
+      wordmarkObserver?.observe(copy);
+      wordmarkObserver?.observe(wordmark);
+      window.addEventListener("resize", positionWordmark);
+
+      window.setStartupState = update => {
+        status.textContent = update.status || "Starting Plottwist";
+        message.textContent = update.message || "";
+        if (update.error) {
+          error.classList.add("visible");
+          logPath.textContent = update.log_path || "Diagnostic log location unavailable";
+          positionWordmark();
+        }
+      };
+
+      if (window.__plottwistStartupUpdate) {
+        window.setStartupState(window.__plottwistStartupUpdate);
+      }
+
+      let introStarted = false;
+      document.addEventListener("plottwist:hero-morph-complete", () => {
+        if (introStarted) return;
+        introStarted = true;
+
+        /*
+         * The animation changes directly into its background treatment.
+         * The canvas itself remains in the same full-window viewport.
+         */
+        stage.classList.add("background-mode");
+
+        positionWordmark();
+        wordmark.classList.add("visible");
+        copy.classList.add("visible");
+
+        window.setTimeout(() => {
+          const emit = window.__TAURI__?.event?.emit;
+          if (emit) {
+            const result = emit("plottwist-startup-intro-complete");
+            result?.catch?.(() => {});
+          }
+        }, 700);
+      }, { once: true });
+
+      document.querySelector("#copy-log").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(logPath.textContent);
+          copyStatus.textContent = "Log location copied.";
+        } catch {
+          copyStatus.textContent = "Copy was unavailable. Select the log location above.";
+        }
+      });
+    })();
+  </script>
+  <script src="hero-animation.js"></script>
+</body>
+</html>
