@@ -662,7 +662,7 @@ The code has been updated on the feature branch, but no installed Windows WebVie
 
 ### Verification and limitations
 
-- Added unit coverage for first-launch detection based on the presence of the persistent SQLite database file.
+- Added unit coverage for the exact first-launch message and the empty subsequent-launch message, using the persistent SQLite database file as the launch-state signal.
 - [ ] Run desktop-server unit tests and Rust tests.
 - [ ] Run the Windows Tauri workflow and inspect the generated NSIS script to confirm the checkbox state is wired to the custom data path.
 - [ ] On Windows, test a clean first launch, close/reopen, and confirm the database message appears only on first initialization while all other startup copy remains unchanged.
