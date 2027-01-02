@@ -3,7 +3,7 @@
     const toggle = document.querySelector('#native-transpiler-toggle');
     if (!form || !toggle) return;
 
-    // Keep the action derived from the original endpoint so repeated toggles
+    // Derive each request from the original endpoint so repeated toggles
     // cannot retain stale query parameters.
     const baseAction = new URL(form.action, window.location.href);
     baseAction.searchParams.delete('engine');
@@ -14,8 +14,9 @@
         form.action = action.href;
     };
 
-    // The input event updates immediately for pointer, keyboard and assistive
-    // technology interactions. Change remains as a compatibility fallback.
+    // Checkbox activation changes checked state before click is dispatched.
+    // Keep input/change listeners for keyboard and assistive-technology paths.
+    toggle.addEventListener('click', updateEngine);
     toggle.addEventListener('input', updateEngine);
     toggle.addEventListener('change', updateEngine);
 
