@@ -9,6 +9,7 @@ from urllib.request import urlopen
 
 from desktop.prototypes.server import (
     create_server,
+    database_startup_message,
     initialize_database,
     is_first_database_launch,
     wait_for_ready,
@@ -19,8 +20,13 @@ class DesktopServerTests(unittest.TestCase):
     def test_first_database_launch_is_based_on_persistent_database_presence(self):
         with tempfile.TemporaryDirectory(prefix="plottwist-first-run-") as data_dir:
             self.assertTrue(is_first_database_launch(data_dir))
+            self.assertEqual(
+                database_startup_message(data_dir),
+                "Initializing the local database.",
+            )
             (Path(data_dir) / "prototype.sqlite3").touch()
             self.assertFalse(is_first_database_launch(data_dir))
+            self.assertEqual(database_startup_message(data_dir), "")
 
     @classmethod
     def setUpClass(cls):
