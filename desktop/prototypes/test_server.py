@@ -6,10 +6,23 @@ import unittest
 from unittest.mock import patch
 from urllib.request import urlopen
 
-from desktop.prototypes.server import create_server, initialize_database, wait_for_ready
+from desktop.prototypes.server import (
+    create_server,
+    initialize_database,
+    is_initial_database_setup,
+    wait_for_ready,
+)
 
 
 class DesktopServerTests(unittest.TestCase):
+    def test_first_database_setup_requires_empty_migration_history_and_pending_work(self):
+        pending = [("core", "0001_initial")]
+        self.assertTrue(is_initial_database_setup({}, pending))
+        self.assertFalse(
+            is_initial_database_setup({"core": "0001_initial"}, pending)
+        )
+        self.assertFalse(is_initial_database_setup({}, []))
+
     @classmethod
     def setUpClass(cls):
         # Django settings are process-global. Use one isolated database for
@@ -61,9 +74,11 @@ class DesktopServerTests(unittest.TestCase):
             first_count = cursor.fetchone()[0]
         self.assertGreater(first_count, 0)
 
+        preparation_states = []
         with patch("django.db.migrations.executor.MigrationExecutor.migrate") as migrate:
-            initialize_database()
+            initialize_database(on_prepare=preparation_states.append)
             migrate.assert_not_called()
+        self.assertEqual(preparation_states, [False])
 
         with connection.cursor() as cursor:
             cursor.execute("SELECT COUNT(*) FROM django_migrations")
