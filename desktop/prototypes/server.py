@@ -38,6 +38,13 @@ def is_first_database_launch(data_dir):
     return not (Path(data_dir) / "prototype.sqlite3").is_file()
 
 
+def database_startup_message(data_dir):
+    """Return first-run copy only while the persistent database is absent."""
+    if is_first_database_launch(data_dir):
+        return "Initializing the local database."
+    return ""
+
+
 def initialize_database():
     """Apply pending migrations before either shell reports the server ready."""
     import django
@@ -99,10 +106,7 @@ def main():
     if args.json_ready:
         print(json.dumps({
             "event": "starting",
-            "message": (
-                "Initializing the local database."
-                if is_first_database_launch(data_dir) else ""
-            ),
+            "message": database_startup_message(data_dir),
         }), flush=True)
 
     server = create_server()
