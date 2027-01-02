@@ -29,6 +29,6 @@ webview2_check_complete:
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1
     SetShellVarContext current
-    RMDir /r "$LOCALAPPDATA\\Plottwist\\ShellPrototype"
+    RMDir /r "$LOCALAPPDATA\Plottwist\ShellPrototype"
   ${EndIf}
 !macroend
