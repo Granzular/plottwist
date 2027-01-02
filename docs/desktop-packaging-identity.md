@@ -15,9 +15,9 @@
 
 The existing Plottwist emblem in `desktop/prototypes/tauri/icon.svg` remains the single source for generated desktop icon assets. The build generates the Tauri icon set before packaging.
 
-The same brand icon is applied through the relevant Windows surfaces:
+The same brand icon is configured through the relevant Windows surfaces:
 
-1. **Native window and taskbar:** the startup window receives the generated 128px PNG through Tauri's native window icon API.
+1. **Native window and taskbar:** the startup window loads the Windows application icon resource embedded by Tauri from the generated icon set, then applies it through the native window icon API. This uses the same resource as the executable's own application icon.
 2. **Application executable and installed shortcut:** Tauri's `bundle.icon` list embeds the generated icon resources in the Windows application binary; the installed shortcut uses the application executable's icon.
 3. **NSIS installer:** `installerIcon` explicitly points to the generated `icons/icon.ico`.
 4. **Uninstaller:** `uninstallerIcon` explicitly points to the same generated ICO.
@@ -32,9 +32,9 @@ The `npm run build` script generates icons before invoking the Tauri NSIS build,
 - [x] Apply the generated brand icon to the native window/taskbar.
 - [x] Configure NSIS installer and uninstaller icons explicitly.
 - [x] Generate icon assets as part of the normal build command.
-- [ ] Confirm current-head Windows CI build succeeds with the new Tauri configuration.
-- [ ] Inspect the produced executable's embedded icon and the installer/uninstaller icons.
-- [ ] Install on Windows 10/11 and verify taskbar, window corner, Start Menu shortcut, installed executable, installer, and uninstaller all display the Plottwist emblem.
+- [x] Current-head Windows CI build succeeds, including icon generation, Rust compilation/tests, and NSIS installer packaging.
+- [x] Confirmed the build produces `plottwist.exe` and `Plottwist_0.1.0_x64-setup.exe`; Tauri compiled the application with the generated icon resource and NSIS accepted the explicit installer/uninstaller icon paths. Binary-level icon extraction and visual inspection remain pending.
+- [ ] Install on Windows 10/11 and visually verify taskbar, window corner, Start Menu shortcut, installed executable, installer, and uninstaller all display the Plottwist emblem.
 - [ ] Verify Windows icon cache behavior after upgrading over an existing prototype installation.
 
 ## Limitations and acceptance criteria
